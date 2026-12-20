@@ -119,6 +119,12 @@ Pemain memilih satu dari tiga warna kulit di lobi (`POST /api/saya/avatar {"kuli
 - Ruang Kosong dibuat oleh Mudir. Peta awal belum punya Ruang Kosong, jadi Mudir perlu menambahkannya dan menerbitkan peta dulu sebelum santri bisa mengusulkan.
 - Tombol **Peta resmi** di Mode Edit membuang perubahan di perangkat sendiri dan memuat peta resmi.
 
+## Dipasang di HP
+
+- Lobi dan peta punya manifest aplikasi (`/manifest.webmanifest`) dan ikon Kunci Q. Di Chrome Android muncul tombol **Pasang di HP**.
+- Service worker (`/sw.js`) menyimpan lobi, peta, dan skrip di perangkat, jadi peta tetap bisa dijelajahi sendiri tanpa sinyal. Data pemain (`/api`), masuk (`/masuk`), dan main bareng (`/ws`) tidak pernah disimpan di perangkat.
+- Proyek APK Android ada di folder `android/` di akar repo.
+
 ## Alamat
 
 | Alamat | Isi |

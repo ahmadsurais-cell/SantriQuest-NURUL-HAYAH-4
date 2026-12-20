@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SantriQuest</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f1;color:#1d2a22;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .card{background:#fff;border:1px solid #d7dfd8;border-radius:16px;padding:22px;max-width:420px;width:90vw}
+  h1{font-size:1.3rem;margin:0 0 6px;color:#0E7A4F}
+  p{color:#5d6b62;line-height:1.45}
+  input{width:100%;box-sizing:border-box;min-height:46px;border:1px solid #d7dfd8;border-radius:10px;padding:0 12px;font:inherit;font-size:16px}
+  button{margin-top:12px;width:100%;min-height:46px;border:0;border-radius:12px;background:#0E7A4F;color:#fff;font:inherit;font-weight:700}
+  .salah{color:#b02a37;min-height:1.2em}
+</style>
+</head>
+<body>
+<form class="card" id="f">
+  <h1>SantriQuest</h1>
+  <p>Masukkan alamat server game Semesta NURUL HAYAH 4. Alamat ini diberikan oleh pengelola pondok dan cukup diisi sekali.</p>
+  <input id="alamat" type="url" inputmode="url" autocomplete="url" placeholder="https://santriquest.contoh.com" value="https://">
+  <p class="salah" id="salah"></p>
+  <button>Simpan dan buka</button>
+</form>
+<script>
+  document.getElementById('f').onsubmit = e => {
+    e.preventDefault();
+    const v = document.getElementById('alamat').value.trim();
+    let u;
+    try { u = new URL(v); } catch { u = null; }
+    if (!u || u.protocol !== 'https:' || !u.hostname) { document.getElementById('salah').textContent = 'Alamat harus lengkap dan diawali https://'; return; }
+    location.href = 'santriquest://atur?server=' + encodeURIComponent(u.origin);
+  };
+</script>
+</body>
+</html>

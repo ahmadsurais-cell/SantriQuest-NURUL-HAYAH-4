@@ -10,7 +10,7 @@ import { createWorld } from './world.js';
 
 const STATE = 'sq_state', STATE_SECONDS = 600;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+  '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 
 class HttpError extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
 
@@ -71,10 +71,14 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       // Peta 3D yang sama dengan file index.html, ditambah skrip main bareng.
       let html;
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
+      const h = html.indexOf('</head>');
+      if (h > 0) html = html.slice(0, h) + '<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">\n' + html.slice(h);
       const i = html.lastIndexOf('</body>');
-      html = html.slice(0, i) + ['avatar', 'main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('') + html.slice(i);
+      html = html.slice(0, i) + ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('') + html.slice(i);
       send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
     },
+    'GET /sw.js': (req, res) => file(res, join(config.root, 'web', 'sw.js'), { 'service-worker-allowed': '/' }),
+    'GET /manifest.webmanifest': (req, res) => file(res, join(config.root, 'web', 'manifest.webmanifest')),
     'GET /api/config': (req, res) => send(res, 200, { devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES }),
 
     'GET /masuk/carios': (req, res) => {

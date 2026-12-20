@@ -5,7 +5,7 @@ main{max-width:760px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
 .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
 .brand{display:flex;gap:10px;align-items:center}
 .brand small{display:block;color:var(--abu);font-size:.8rem}
-.q{width:42px;height:42px;border-radius:12px;background:var(--hijau);color:var(--emas);display:grid;place-items:center;font-weight:800;font-size:1.4rem}
+.q{width:42px;height:42px;border-radius:12px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .card{background:#fff;border:1px solid var(--garis);border-radius:16px;padding:20px;margin-bottom:16px}
 h1{font-size:1.35rem;margin:0 0 8px}h2{font-size:1.1rem;margin:0 0 12px}
 .muted{color:var(--abu)}

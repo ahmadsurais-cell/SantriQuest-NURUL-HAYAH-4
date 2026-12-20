@@ -6,16 +6,21 @@
 <meta name="theme-color" content="#0f5132">
 <title>SantriQuest · Semesta NURUL HAYAH 4</title>
 <link rel="stylesheet" href="/web/lobi.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/web/ikon/ikon-192.png">
+<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">
 </head>
 <body>
 <main id="app">
   <header class="top">
-    <div class="brand"><span class="q">Q</span><div><b>SantriQuest</b><small>Semesta NURUL HAYAH 4</small></div></div>
+    <div class="brand"><img class="q" src="/web/ikon/ikon-192.png" alt=""><div><b>SantriQuest</b><small>Semesta NURUL HAYAH 4</small></div></div>
+    <button id="pasang" class="btn soft" type="button" hidden>Pasang di HP</button>
   </header>
   <section id="lobi" class="card"><p class="muted">Memuat…</p></section>
   <section id="kelola" class="card" hidden></section>
   <section id="panel" class="card" hidden></section>
 </main>
+<script src="/web/pasang.js"></script>
 <script type="module" src="/web/lobi.js"></script>
 <script type="module" src="/web/kelola.js"></script>
 </body>

@@ -10,6 +10,7 @@ const IZIN = { jelajah: 'Jelajah peta', main: 'Bermain', obrolan: 'Obrolan', mis
   lihat_nilai: 'Lihat nilai', umumkan: 'Pengumuman', moderasi: 'Moderasi obrolan', setujui_bangunan: 'Setujui bangunan',
   usul_bangunan: 'Usul bangunan', atur_peran: 'Atur peran', semua_sisi: 'Masuk putra & putri' };
 
+const OFFLINE = '<p class="salah">Server tidak bisa dihubungi.</p><p class="muted">Tanpa sinyal, peta tetap bisa dijelajahi sendiri.</p><a class="btn" href="/peta">Buka peta</a>';
 const KULIT = ['#f1c7a0', '#d9a77c', '#a8714c'];
 const PAKAIAN = { mudir: "jas gelap, sarung batik, dan peci tinggi (putri: gamis marun dan kerudung hitam)", asatidz: 'jubah putih, sorban hijau, dan kopiah putih (putri: gamis hijau dan kerudung lebar)',
   ospen: 'baju koko dengan rompi biru dan ban lengan emas (putri: gamis biru, kerudung putih, dan ban lengan emas)', santri: 'baju koko putih, sarung hijau, dan peci hitam (putri: gamis ungu dan kerudung merah muda)',
@@ -72,7 +73,7 @@ async function mulai() {
   const gagal = new URLSearchParams(location.search).get('gagal');
   if (gagal) history.replaceState(null, '', '/');
   let me = null;
-  try { me = await api('GET', '/saya'); } catch (e) { if (e.status !== 401) { lobi.innerHTML = '<p class="salah">Server tidak bisa dihubungi.</p>'; return; } }
+  try { me = await api('GET', '/saya'); } catch (e) { if (e.status !== 401) { lobi.innerHTML = OFFLINE; return; } }
   if (!me) {
     lobi.innerHTML = `<h1>Selamat datang di SantriQuest</h1>
       <p>Jelajahi Semesta NURUL HAYAH 4 bersama asatidz, OSPEN, dan teman santri.</p>
@@ -89,7 +90,7 @@ async function mulai() {
     ${me.role === 'tamu' ? `<p class="muted">Akunmu belum tersambung ke data pondok di Carios, jadi kamu masuk sebagai tamu.</p>` : ''}
     <div class="kulit"><span class="muted">Warna kulit avatar:</span>${KULIT.map((c, i) => `<button type="button" data-kulit="${i}" aria-label="Warna kulit ${i + 1}" aria-pressed="${me.avatar?.kulit === i}" style="background:${c}"></button>`).join('')}</div>
     <p class="muted">Pakaianmu di peta mengikuti peran: ${esc(PAKAIAN[me.role] || '')}.</p>
-    <button class="btn soft" type="button" data-keluar>Keluar</button>`;
+    <button class="btn soft" type="button" data-keluar>Keluar</button>${navigator.userAgent.includes('SantriQuestAndroid') ? '<a class="btn soft" href="santriquest://atur-ulang">Ganti server</a>' : ''}`;
   lobi.querySelector('[data-keluar]').onclick = keluar;
   lobi.querySelectorAll('[data-kulit]').forEach(b => b.onclick = async () => {
     try {
@@ -100,4 +101,4 @@ async function mulai() {
   if (me.can.includes('atur_peran')) tampilPanel(config, me);
 }
 
-mulai().catch(() => { lobi.innerHTML = '<p class="salah">Server tidak bisa dihubungi.</p>'; });
+mulai().catch(() => { lobi.innerHTML = OFFLINE; });
