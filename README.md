@@ -13,9 +13,10 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 | `layout_NURUL_HAYAH_4.json` | Data tata letak (gedung, jalan, pagar, pohon) yang dipakai versi 3D dan 2D. |
 | `CATATAN_PETA.md` | Catatan sumber, bagian yang pasti dan yang masih perkiraan, serta riwayat versi. |
 | `server/` | Server game SantriQuest: masuk dengan Carios, peran, putra dan putri. Lihat `server/README.md`. |
+| `asset-kit/` | 65 file `.glb`: peta lengkap, 23 gedung NURUL HAYAH 4, 29 jenis aset, dan 12 avatar peran. Lihat `asset-kit/README.md`. |
 | `android/` | Proyek aplikasi Android (WebView) yang membuka server game. Lihat `android/README.md`. |
 | `web/` | Lobi game (halaman masuk, panel Mudir) dan `avatar.js`, `main-bareng.js`, `misi.js`, dan `bangun.js` untuk peta, `kelola.js` untuk misi. |
-| `sumber/` | `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
+| `sumber/` | `ekspor-glb/` (membuat asset kit), `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
 
 ## Fitur peta 3D (versi 4)
 - Jelajah dengan joystick, WASD, atau ketuk tanah. Shift untuk lari.

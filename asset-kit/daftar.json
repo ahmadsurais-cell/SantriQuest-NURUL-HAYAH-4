@@ -1,0 +1,518 @@
+{
+ "gedung": [
+  {
+   "file": "01-gerbang-utama.glb",
+   "name": "Gerbang Utama",
+   "type": "gerbang",
+   "w": 9,
+   "d": 1.5,
+   "kb": 12
+  },
+  {
+   "file": "02-pos-security.glb",
+   "name": "Pos Security",
+   "type": "pos",
+   "w": 5,
+   "d": 4.5,
+   "kb": 21
+  },
+  {
+   "file": "03-papan-nama-nurul-hayah-4.glb",
+   "name": "Papan Nama NURUL HAYAH 4",
+   "type": "papan",
+   "w": 3.2,
+   "d": 0.4,
+   "kb": 15
+  },
+  {
+   "file": "04-kamar-mandi-masjid.glb",
+   "name": "Kamar Mandi Masjid",
+   "type": "rumah",
+   "w": 8,
+   "d": 6.5,
+   "kb": 13
+  },
+  {
+   "file": "05-tempat-wudhu.glb",
+   "name": "Tempat Wudhu",
+   "type": "rumah",
+   "w": 9,
+   "d": 6,
+   "kb": 27
+  },
+  {
+   "file": "06-masjid-nurul-hayah-4.glb",
+   "name": "Masjid NURUL HAYAH 4",
+   "type": "masjid",
+   "w": 22,
+   "d": 16,
+   "kb": 61
+  },
+  {
+   "file": "07-lapangan-depan.glb",
+   "name": "Lapangan Depan",
+   "type": "lapangan",
+   "w": 46,
+   "d": 32,
+   "kb": 1
+  },
+  {
+   "file": "08-gedung-multimedia-dan-data-center.glb",
+   "name": "Gedung Multimedia & Data Center",
+   "type": "multimedia",
+   "w": 18,
+   "d": 9,
+   "kb": 65
+  },
+  {
+   "file": "09-marhalah-robiah-adawiyah.glb",
+   "name": "Marhalah Robiah Adawiyah",
+   "type": "gedung",
+   "w": 32,
+   "d": 9,
+   "kb": 75
+  },
+  {
+   "file": "10-halaman-asrama-putri.glb",
+   "name": "Halaman Asrama Putri",
+   "type": "lapangan",
+   "w": 30,
+   "d": 17,
+   "kb": 24
+  },
+  {
+   "file": "11-marhalah-fatimah-az-zahra.glb",
+   "name": "Marhalah Fatimah Az-Zahra",
+   "type": "gedung",
+   "w": 26,
+   "d": 10,
+   "kb": 38
+  },
+  {
+   "file": "12-tandon-air.glb",
+   "name": "Tandon Air",
+   "type": "tandon",
+   "w": 3,
+   "d": 3,
+   "kb": 6
+  },
+  {
+   "file": "13-kedai-santri.glb",
+   "name": "Kedai Santri",
+   "type": "rumah",
+   "w": 10,
+   "d": 8,
+   "kb": 22
+  },
+  {
+   "file": "14-marhalah-al-ghozaly.glb",
+   "name": "Marhalah Al-Ghozaly",
+   "type": "gedung",
+   "w": 34,
+   "d": 11,
+   "kb": 45
+  },
+  {
+   "file": "15-gazebo.glb",
+   "name": "Gazebo",
+   "type": "gazebo",
+   "w": 10,
+   "d": 7,
+   "kb": 31
+  },
+  {
+   "file": "16-lapangan-sekolah-smp-sma.glb",
+   "name": "Lapangan Sekolah SMP-SMA",
+   "type": "lapangan",
+   "w": 30,
+   "d": 22,
+   "kb": 87
+  },
+  {
+   "file": "17-lapangan-upacara.glb",
+   "name": "Lapangan Upacara",
+   "type": "lapangan",
+   "w": 26,
+   "d": 22,
+   "kb": 15
+  },
+  {
+   "file": "18-ruang-kelas-diniyah-2.glb",
+   "name": "Ruang Kelas Diniyah 2",
+   "type": "gedung",
+   "w": 22,
+   "d": 9,
+   "kb": 30
+  },
+  {
+   "file": "19-sekolah-smp-sma-dan-kantor-guru.glb",
+   "name": "Sekolah SMP-SMA & Kantor Guru",
+   "type": "gedung",
+   "w": 44,
+   "d": 11,
+   "kb": 49
+  },
+  {
+   "file": "20-ruang-tamu-nurul-hayah-4.glb",
+   "name": "Ruang Tamu NURUL HAYAH 4",
+   "type": "gedung",
+   "w": 12,
+   "d": 8,
+   "kb": 23
+  },
+  {
+   "file": "21-ruang-kelas-diniyah.glb",
+   "name": "Ruang Kelas Diniyah",
+   "type": "gedung",
+   "w": 22,
+   "d": 9,
+   "kb": 30
+  },
+  {
+   "file": "22-marhalah-al-hanafi.glb",
+   "name": "Marhalah Al-Hanafi",
+   "type": "gedung",
+   "w": 34,
+   "d": 11,
+   "kb": 45
+  },
+  {
+   "file": "23-gudang.glb",
+   "name": "Gudang",
+   "type": "gudang",
+   "w": 5,
+   "d": 4,
+   "kb": 6
+  }
+ ],
+ "jenis": [
+  {
+   "file": "ruang-kosong.glb",
+   "name": "Ruang Kosong",
+   "note": "petak lahan rencana",
+   "type": "kosong",
+   "w": 20,
+   "d": 14,
+   "kb": 60
+  },
+  {
+   "file": "gedung-1-lantai.glb",
+   "name": "Gedung 1 Lantai",
+   "note": "kelas, kantor",
+   "type": "gedung",
+   "w": 18,
+   "d": 9,
+   "kb": 29
+  },
+  {
+   "file": "gedung-2-lantai.glb",
+   "name": "Gedung 2 Lantai",
+   "note": "atap pelana",
+   "type": "gedung",
+   "w": 26,
+   "d": 10,
+   "kb": 42
+  },
+  {
+   "file": "gedung-3-lantai.glb",
+   "name": "Gedung 3 Lantai",
+   "note": "atap limas",
+   "type": "gedung",
+   "w": 28,
+   "d": 11,
+   "kb": 46
+  },
+  {
+   "file": "asrama-putra.glb",
+   "name": "Asrama Putra",
+   "note": "2 lantai",
+   "type": "gedung",
+   "w": 30,
+   "d": 11,
+   "kb": 44
+  },
+  {
+   "file": "asrama-putri.glb",
+   "name": "Asrama Putri",
+   "note": "2 lantai",
+   "type": "gedung",
+   "w": 30,
+   "d": 11,
+   "kb": 44
+  },
+  {
+   "file": "rumah-kantor-kecil.glb",
+   "name": "Rumah / Kantor Kecil",
+   "note": "atap genteng",
+   "type": "rumah",
+   "w": 10,
+   "d": 8,
+   "kb": 13
+  },
+  {
+   "file": "kantin-warung.glb",
+   "name": "Kantin / Warung",
+   "note": "dengan spanduk",
+   "type": "rumah",
+   "w": 10,
+   "d": 8,
+   "kb": 21
+  },
+  {
+   "file": "kamar-mandi.glb",
+   "name": "Kamar Mandi",
+   "note": "lubang angin roster",
+   "type": "rumah",
+   "w": 8,
+   "d": 6.5,
+   "kb": 13
+  },
+  {
+   "file": "tempat-wudhu.glb",
+   "name": "Tempat Wudhu",
+   "note": "terbuka",
+   "type": "rumah",
+   "w": 9,
+   "d": 6,
+   "kb": 27
+  },
+  {
+   "file": "mushola.glb",
+   "name": "Mushola",
+   "note": "kubah kecil",
+   "type": "mushola",
+   "w": 10,
+   "d": 10,
+   "kb": 23
+  },
+  {
+   "file": "masjid.glb",
+   "name": "Masjid",
+   "note": "besar dengan menara",
+   "type": "masjid",
+   "w": 22,
+   "d": 16,
+   "kb": 61
+  },
+  {
+   "file": "gazebo.glb",
+   "name": "Gazebo",
+   "note": "tempat duduk",
+   "type": "gazebo",
+   "w": 8,
+   "d": 6,
+   "kb": 31
+  },
+  {
+   "file": "pos-jaga.glb",
+   "name": "Pos Jaga",
+   "note": "pos keamanan",
+   "type": "pos",
+   "w": 5,
+   "d": 4.5,
+   "kb": 21
+  },
+  {
+   "file": "gudang.glb",
+   "name": "Gudang",
+   "note": "kecil",
+   "type": "gudang",
+   "w": 5,
+   "d": 4,
+   "kb": 6
+  },
+  {
+   "file": "tandon-air.glb",
+   "name": "Tandon Air",
+   "note": "tangki biru",
+   "type": "tandon",
+   "w": 3,
+   "d": 3,
+   "kb": 6
+  },
+  {
+   "file": "papan-nama.glb",
+   "name": "Papan Nama",
+   "note": "tulisan bisa diubah",
+   "type": "papan",
+   "w": 3.2,
+   "d": 0.4,
+   "kb": 15
+  },
+  {
+   "file": "gerbang.glb",
+   "name": "Gerbang",
+   "note": "besi hitam",
+   "type": "gerbang",
+   "w": 7,
+   "d": 1.5,
+   "kb": 12
+  },
+  {
+   "file": "lapangan-rumput.glb",
+   "name": "Lapangan Rumput",
+   "note": "tanpa garis",
+   "type": "lapangan",
+   "w": 30,
+   "d": 20,
+   "kb": 1
+  },
+  {
+   "file": "lapangan-olahraga.glb",
+   "name": "Lapangan Olahraga",
+   "note": "dengan garis",
+   "type": "lapangan",
+   "w": 28,
+   "d": 16,
+   "kb": 10
+  },
+  {
+   "file": "taman.glb",
+   "name": "Taman",
+   "note": "pagar bata dan pohon",
+   "type": "taman",
+   "w": 14,
+   "d": 8,
+   "kb": 24
+  },
+  {
+   "file": "parkiran.glb",
+   "name": "Parkiran",
+   "note": "aspal bergaris",
+   "type": "parkir",
+   "w": 20,
+   "d": 12,
+   "kb": 19
+  },
+  {
+   "file": "area-paving.glb",
+   "name": "Area Paving",
+   "note": "halaman",
+   "type": "area",
+   "w": 12,
+   "d": 8,
+   "kb": 1
+  },
+  {
+   "file": "area-tanah.glb",
+   "name": "Area Tanah",
+   "note": "halaman tanah",
+   "type": "area",
+   "w": 12,
+   "d": 8,
+   "kb": 1
+  },
+  {
+   "file": "kolam.glb",
+   "name": "Kolam",
+   "note": "kolam ikan",
+   "type": "kolam",
+   "w": 10,
+   "d": 6,
+   "kb": 8
+  },
+  {
+   "file": "proyek-bangunan.glb",
+   "name": "Proyek Bangunan",
+   "note": "pagar seng",
+   "type": "proyek",
+   "w": 14,
+   "d": 10,
+   "kb": 5
+  },
+  {
+   "file": "tiang-bendera.glb",
+   "name": "Tiang Bendera",
+   "note": "Merah Putih",
+   "type": "bendera",
+   "w": 2,
+   "d": 2,
+   "kb": 14
+  },
+  {
+   "file": "lampu-taman.glb",
+   "name": "Lampu Taman",
+   "note": "tiang lampu",
+   "type": "lampu",
+   "w": 0.6,
+   "d": 0.6,
+   "kb": 6
+  },
+  {
+   "file": "bangku.glb",
+   "name": "Bangku",
+   "note": "kayu",
+   "type": "bangku",
+   "w": 2.2,
+   "d": 0.7,
+   "kb": 8
+  }
+ ],
+ "avatar": [
+  {
+   "file": "mudir-putra.glb",
+   "name": "Mudir 'Aam (putra)",
+   "kb": 42
+  },
+  {
+   "file": "mudir-putri.glb",
+   "name": "Mudir 'Aam (putri)",
+   "kb": 43
+  },
+  {
+   "file": "asatidz-putra.glb",
+   "name": "Asatidz (putra)",
+   "kb": 39
+  },
+  {
+   "file": "asatidz-putri.glb",
+   "name": "Asatidz (putri)",
+   "kb": 40
+  },
+  {
+   "file": "ospen-putra.glb",
+   "name": "OSPEN (putra)",
+   "kb": 48
+  },
+  {
+   "file": "ospen-putri.glb",
+   "name": "OSPEN (putri)",
+   "kb": 43
+  },
+  {
+   "file": "santri-putra.glb",
+   "name": "Santri (putra)",
+   "kb": 39
+  },
+  {
+   "file": "santri-putri.glb",
+   "name": "Santri (putri)",
+   "kb": 40
+  },
+  {
+   "file": "pegawai-putra.glb",
+   "name": "Pegawai (putra)",
+   "kb": 41
+  },
+  {
+   "file": "pegawai-putri.glb",
+   "name": "Pegawai (putri)",
+   "kb": 40
+  },
+  {
+   "file": "tamu-putra.glb",
+   "name": "Tamu (putra)",
+   "kb": 41
+  },
+  {
+   "file": "tamu-putri.glb",
+   "name": "Tamu (putri)",
+   "kb": 40
+  }
+ ],
+ "peta": {
+  "file": "semesta_nurul_hayah_4.glb",
+  "kb": 1186,
+  "parts": 78
+ }
+}
