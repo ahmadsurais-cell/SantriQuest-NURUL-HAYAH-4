@@ -19,4 +19,4 @@ setInterval(cleanup, 3600e3).unref();
 server.listen(config.port, config.host, () => {
   console.log(`SantriQuest berjalan di ${config.publicUrl} (Carios: ${config.cariosUrl}${config.devLogin ? ', login coba aktif' : ''})`);
 });
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { realtime.close(); server.close(() => { db.close(); process.exit(0); }); }));
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { realtime.close(); server.close(() => { db.close(); process.exit(0); }); });
