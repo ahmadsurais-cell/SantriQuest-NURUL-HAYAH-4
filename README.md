@@ -13,7 +13,7 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 | `layout_NURUL_HAYAH_4.json` | Data tata letak (gedung, jalan, pagar, pohon) yang dipakai versi 3D dan 2D. |
 | `CATATAN_PETA.md` | Catatan sumber, bagian yang pasti dan yang masih perkiraan, serta riwayat versi. |
 | `server/` | Server game SantriQuest: masuk dengan Carios, peran, putra dan putri. Lihat `server/README.md`. |
-| `web/` | Lobi game (halaman masuk, panel Mudir) dan `main-bareng.js` untuk peta. |
+| `web/` | Lobi game (halaman masuk, panel Mudir) dan `main-bareng.js` dan `misi.js` untuk peta, `kelola.js` untuk misi. |
 | `sumber/` | `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
 
 ## Fitur peta 3D (versi 4)
@@ -29,7 +29,7 @@ cd server
 DEV_LOGIN=1 npm start     # coba tanpa Carios di http://localhost:8080
 npm test
 ```
-Butuh Node.js 24. Pemain masuk dengan akun Carios dan mendapat peran Mudir 'Aam, Asatidz, OSPEN, Pegawai, Santri, atau Tamu. Santri dan OSPEN hanya masuk dunia putra atau putri sesuai akunnya. Di `/peta` pemain bisa main bareng: melihat pemain lain, bergerak bersama, dan mengobrol per dunia putra atau putri, dengan moderasi oleh Mudir, Asatidz, dan OSPEN. Cara menyambungkan ke Carios ada di `server/README.md`.
+Butuh Node.js 24. Pemain masuk dengan akun Carios dan mendapat peran Mudir 'Aam, Asatidz, OSPEN, Pegawai, Santri, atau Tamu. Santri dan OSPEN hanya masuk dunia putra atau putri sesuai akunnya. Di `/peta` pemain bisa main bareng: melihat pemain lain, bergerak bersama, dan mengobrol per dunia putra atau putri, dengan moderasi oleh Mudir, Asatidz, dan OSPEN. Ada misi dan kuis per gedung, poin, lencana, dan peringkat; Asatidz membuat misinya sendiri di lobi. Cara menyambungkan ke Carios ada di `server/README.md`.
 
 ## Membangun ulang
 ```bash

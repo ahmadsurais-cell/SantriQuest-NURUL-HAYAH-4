@@ -24,3 +24,17 @@ td select{min-height:36px;border:1px solid var(--garis);border-radius:8px;font:i
 .tabel{overflow-x:auto}
 .salah{color:#b02a37}
 input[type=search]{width:100%;min-height:42px;border:1px solid var(--garis);border-radius:10px;padding:0 12px;font:inherit;margin-bottom:10px}
+
+.misi{border:1px solid var(--garis);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.misi b{display:block}
+.misi small{color:var(--abu)}
+.form label{display:block;font-size:.85rem;color:var(--abu);margin:10px 0 4px}
+.form input,.form select,.form textarea{width:100%;min-height:42px;border:1px solid var(--garis);border-radius:10px;padding:8px 10px;font:inherit;font-size:16px}
+.form textarea{min-height:64px;resize:vertical}
+.soal{border:1px dashed var(--garis);border-radius:12px;padding:10px;margin:10px 0;background:#fafcfa}
+.opsi{display:flex;gap:8px;align-items:center;margin:6px 0}
+.opsi input[type=radio]{width:22px;min-height:22px;flex:none}
+.opsi input[type=text]{flex:1}
+.kecil{min-height:36px;padding:0 12px;font-size:.85rem}
+.baris{display:flex;gap:8px;flex-wrap:wrap}
+.baris>*{flex:1;min-width:120px}

@@ -17,7 +17,7 @@ before(async () => {
   config = loadConfig({ PUBLIC_URL: `http://${base}`, DB_PATH: ':memory:', MUDIR_USERNAMES: 'abi' });
   db = openDb(':memory:');
   rt = createRealtime(config, db);
-  server.on('request', createApp(config, db));
+  server.on('request', createApp(config, db, { realtime: rt }));
   server.on('upgrade', rt.upgrade);
 });
 after(() => { open.forEach(w => w.close()); rt.close(); server.close(); db.close(); });
@@ -139,6 +139,6 @@ test('bingkai rusak atau terlalu besar memutus sambungan', async () => {
 
 test('halaman /peta memuat skrip main bareng', async () => {
   const html = await (await fetch(`http://${base}/peta`)).text();
-  assert.match(html, /<script src="\/web\/main-bareng.js"><\/script>\n<\/body>/);
+  assert.match(html, /<script src="\/web\/main-bareng.js"><\/script>\n<script src="\/web\/misi.js"><\/script>\n<\/body>/);
   assert.equal((await fetch(`http://${base}/web/main-bareng.js`)).status, 200);
 });

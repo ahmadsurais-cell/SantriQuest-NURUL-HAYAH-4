@@ -1,0 +1,177 @@
+/* Misi, kuis, poin, lencana, dan peringkat di peta 3D Semesta NURUL HAYAH 4.
+   Dimuat server game setelah main-bareng.js; memakai isi peta (nearest, openModal, closeModal, el, toast, player). */
+(() => {
+  const css = document.createElement('style');
+  css.textContent = `
+  .mq-item{border:1px solid #e3e8e4;border-radius:12px;padding:10px 12px;margin:0 0 8px}
+  .mq-item b{display:block;color:#123326}
+  .mq-item small{color:#5d6b62}
+  .mq-done{color:#0E7A4F;font-weight:700}
+  .mq-q{font-size:15px;font-weight:700;margin:6px 0 10px;color:#123326;user-select:text;-webkit-user-select:text}
+  .mq-opt{display:block;width:100%;text-align:left;margin:0 0 8px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  .mq-opt.pick{background:#0E7A4F;color:#fff}
+  .mq-opt.ok{background:#d9f2e3;color:#0b5a39}
+  .mq-opt.no{background:#fbe0e0;color:#8a1f1f}
+  .mq-bar{height:6px;background:#e6efe8;border-radius:6px;overflow:hidden;margin-bottom:8px}
+  .mq-bar i{display:block;height:100%;background:#F5B301}
+  .mq-big{font-size:28px;font-weight:800;color:#0E7A4F;margin:6px 0}
+  .mq-badges{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+  .mq-badges span{background:#fbf1d3;color:#7a5a00;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+  .mq-rank{width:100%;border-collapse:collapse;font-size:13px}
+  .mq-rank td{padding:6px 4px;border-bottom:1px solid #eef2ef}
+  .mq-rank tr.me td{background:#fff7dd;font-weight:700}
+  .mq-tabs{display:flex;gap:6px;margin-bottom:8px}
+  .mq-tabs button.on{background:#0E7A4F;color:#fff}`;
+  document.head.appendChild(css);
+
+  const api = async (method, path, body) => {
+    const r = await fetch('/api' + path, { method, cache: 'no-store', headers: { 'x-santriquest': '1', ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(data.error || 'server'), { code: data.error || 'server', status: r.status });
+    return data;
+  };
+  const T = (tag, text, cls) => { const e = el(tag, text != null ? { text: String(text) } : {}); if (cls) e.className = cls; return e; };
+  const btn = (text, onclick, cls) => { const b = el('button', { text, onclick }); if (cls) b.className = cls; b.type = 'button'; return b; };
+  const WORLD = { L: 'Putra', P: 'Putri' };
+  const ERR = { jauh: 'Dekati tempat ini dulu, lalu coba lagi.', terlalu_cepat: 'Tunggu beberapa detik sebelum mencoba lagi.', tidak_boleh: 'Peranmu belum bisa mengerjakan misi.' };
+
+  let me = null, missions = [], here = null, shownFor = new Set();
+  let bar = null, btnHere = null, btnAch = null;
+
+  async function load() { try { missions = (await api('GET', '/misi')).missions; } catch { missions = []; } }
+  const at = id => missions.filter(m => m.building === id);
+  const doneTxt = m => !m.best ? '' : m.kind === 'kunjungi' ? 'Sudah dikunjungi' : `Nilai terbaik ${Math.round(m.best.ratio * 100)} (${m.best.points} poin)`;
+
+  function listAt(place) {
+    const box = el('div');
+    const list = at(place.id);
+    if (!list.length) box.appendChild(T('p', 'Belum ada misi di sini.'));
+    for (const m of list) {
+      const it = el('div'); it.className = 'mq-item';
+      it.appendChild(T('b', m.title));
+      it.appendChild(T('small', `${m.kind === 'kuis' ? `Kuis ${m.questions.length} soal` : 'Kunjungan'} · ${m.points} poin`));
+      if (m.best) it.appendChild(T('div', doneTxt(m), 'mq-done'));
+      const can = me.can.includes('misi');
+      if (m.kind === 'kuis') it.appendChild(btn(can ? (m.best ? 'Ulangi' : 'Mulai') : 'Lihat soal', () => quiz(m, place, !can), 'pri'));
+      else if (can && !m.best) it.appendChild(btn('Tandai kunjungan', () => visit(m, place), 'pri'));
+      box.appendChild(it);
+    }
+    if (me.can.includes('buat_misi')) { const a = el('a', { href: '/#kelola', text: 'Kelola misi dan kuis di lobi', target: '_blank' }); a.style.cssText = 'display:inline-block;margin-top:6px;color:#0E7A4F;font-size:13px'; box.appendChild(a); }
+    openModal(`Misi di ${place.name}`, box);
+  }
+
+  async function visit(m, place) {
+    try {
+      const r = await api('POST', `/misi/${m.id}/kunjungi`, {});
+      toast(r.gained ? `Kunjungan tercatat, +${r.gained} poin.` : 'Kunjungan ini sudah tercatat.');
+      await load(); listAt(place); badgeCheck();
+    } catch (e) { toast(ERR[e.code] || 'Belum tersimpan. Coba lagi.'); }
+  }
+
+  function quiz(m, place, preview) {
+    const picks = m.questions.map(() => null);
+    let i = 0;
+    const box = el('div');
+    function show() {
+      box.innerHTML = '';
+      const prog = el('div'); prog.className = 'mq-bar'; const fill = el('i'); fill.style.width = `${(i + 1) / m.questions.length * 100}%`; prog.appendChild(fill); box.appendChild(prog);
+      box.appendChild(T('small', `Soal ${i + 1} dari ${m.questions.length}${preview ? ' · pratinjau' : ''}`));
+      const q = m.questions[i];
+      box.appendChild(T('div', q.q, 'mq-q'));
+      q.options.forEach((o, k) => box.appendChild(btn(o, () => { if (preview) return; picks[i] = k; if (i < m.questions.length - 1) { i++; show(); } else show(); }, 'mq-opt' + (picks[i] === k ? ' pick' : ''))));
+      const nav = el('div'); nav.style.cssText = 'display:flex;gap:8px;margin-top:6px;flex-wrap:wrap';
+      if (i > 0) nav.appendChild(btn('Sebelumnya', () => { i--; show(); }));
+      if (i < m.questions.length - 1) nav.appendChild(btn('Berikutnya', () => { i++; show(); }));
+      else if (!preview) {
+        const left = picks.filter(p => p === null).length;
+        nav.appendChild(btn(left ? `Kirim (${left} belum dijawab)` : 'Kirim jawaban', submit, 'gold'));
+      }
+      nav.appendChild(btn('Kembali ke daftar', () => listAt(place)));
+      box.appendChild(nav);
+    }
+    async function submit(e) {
+      e.target.disabled = true;
+      let r;
+      try { r = await api('POST', `/misi/${m.id}/jawab`, { answers: picks }); } catch (err) { e.target.disabled = false; return toast(ERR[err.code] || 'Jawaban belum terkirim. Coba lagi.'); }
+      box.innerHTML = '';
+      box.appendChild(T('div', `${r.correct} dari ${r.total} benar`, 'mq-big'));
+      box.appendChild(T('p', r.gained ? `+${r.gained} poin` : `Poin terbaikmu tetap. Nilai kali ini ${r.points} poin.`));
+      m.questions.forEach((q, k) => {
+        box.appendChild(T('div', `${k + 1}. ${q.q}`, 'mq-q'));
+        q.options.forEach((o, j) => { const b = T('div', o, 'mq-opt' + (j === r.key[k] ? ' ok' : j === picks[k] ? ' no' : '')); b.style.padding = '8px 12px'; b.style.borderRadius = '10px'; box.appendChild(b); });
+      });
+      box.appendChild(btn('Kembali ke daftar', () => listAt(place), 'pri'));
+      await load(); badgeCheck();
+    }
+    show();
+    openModal(m.title, box);
+  }
+
+  let known = null;
+  async function badgeCheck() {
+    try {
+      const a = await api('GET', '/prestasi');
+      const ids = a.badges.map(b => b.id);
+      if (known) for (const b of a.badges) if (!known.includes(b.id)) toast(`Lencana baru: ${b.name}!`);
+      known = ids;
+      btnAch.textContent = `Prestasi · ${a.points} poin`;
+      return a;
+    } catch { return null; }
+  }
+
+  async function achievements(world) {
+    const box = el('div');
+    openModal('Prestasi dan peringkat', box);
+    const [a, rank] = await Promise.all([badgeCheck(), api('GET', `/peringkat?dunia=${world}`).catch(() => null)]);
+    if (a) {
+      box.appendChild(T('div', `${a.points} poin`, 'mq-big'));
+      box.appendChild(T('small', `${a.done} misi selesai`));
+      const bs = el('div'); bs.className = 'mq-badges';
+      if (!a.badges.length) bs.appendChild(T('small', 'Belum ada lencana. Selesaikan misi pertamamu.'));
+      a.badges.forEach(b => { const s = T('span', b.name); s.title = b.desc; bs.appendChild(s); });
+      box.appendChild(bs);
+    }
+    if (me.worlds.length > 1) {
+      const tabs = el('div'); tabs.className = 'mq-tabs';
+      me.worlds.forEach(w => tabs.appendChild(btn(`Peringkat ${WORLD[w]}`, () => achievements(w), w === world ? 'on' : '')));
+      box.appendChild(tabs);
+    } else box.appendChild(T('b', `Peringkat ${WORLD[world]}`));
+    if (!rank) { box.appendChild(T('p', 'Peringkat belum bisa dimuat.')); return; }
+    if (!rank.top.length) { box.appendChild(T('p', 'Belum ada yang mengumpulkan poin.')); return; }
+    const t = el('table'); t.className = 'mq-rank';
+    for (const r of rank.top) {
+      const tr = el('tr'); if (r.id === me.id) tr.className = 'me';
+      [r.rank, r.name, r.roleLabel, `${r.points} poin`].forEach(v => tr.appendChild(T('td', v)));
+      t.appendChild(tr);
+    }
+    box.appendChild(t);
+    if (rank.mine && rank.mine.rank > rank.top.length) box.appendChild(T('p', `Peringkatmu: ${rank.mine.rank} (${rank.mine.points} poin)`));
+  }
+
+  function loop() {
+    const b = typeof nearest === 'function' ? nearest() : null;
+    const id = b && at(b.id).length ? b.id : null;
+    if (id !== here) {
+      here = id;
+      btnHere.hidden = !id;
+      if (id) {
+        const list = at(id), open = list.filter(m => !m.best).length;
+        btnHere.textContent = `Misi di sini (${list.length})`;
+        if (open && me.can.includes('misi') && !shownFor.has(id)) { shownFor.add(id); toast(`Ada ${open} misi di ${b.name}.`); }
+      }
+    }
+  }
+
+  async function start() {
+    bar = document.querySelector('#mb .bar');
+    if (!bar) return setTimeout(start, 300);
+    try { me = await api('GET', '/saya'); } catch { return; }
+    if (!me.can.includes('misi') && !me.can.includes('buat_misi')) return;
+    btnHere = btn('Misi di sini', () => { const b = nearest(); if (b) listAt(b); }, 'gold'); btnHere.hidden = true;
+    btnAch = btn('Prestasi', () => achievements(me.worlds.includes(me.side) ? me.side : me.worlds[0]));
+    bar.append(btnHere, btnAch);
+    await load(); await badgeCheck();
+    setInterval(loop, 400);
+  }
+  start();
+})();

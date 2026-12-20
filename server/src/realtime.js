@@ -155,6 +155,8 @@ export function createRealtime(config, db) {
 
   return {
     upgrade,
+    /** Posisi terakhir pemain yang sedang tersambung, untuk memeriksa misi kunjungan. */
+    positionOf(id) { for (const w of ['L', 'P']) { const c = worlds[w].get(id); if (c) return { x: c.x, z: c.z, world: w }; } return null; },
     count: w => worlds[w].size,
     close() { clearInterval(tick); clearInterval(ping); for (const w of ['L', 'P']) for (const c of worlds[w].values()) c.close(1001); }
   };

@@ -5,6 +5,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { CariosError, connectUrl, redeem } from './carios.js';
 import { ROLES, SIDES, can, effectiveRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, token } from './session.js';
+import { createMissions, distToPlace, loadPlaces, validMission } from './missions.js';
 
 const STATE = 'sq_state', STATE_SECONDS = 600;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -17,7 +18,9 @@ function sameText(a, b) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-export function createApp(config, db, { fetchImpl = fetch } = {}) {
+export function createApp(config, db, { fetchImpl = fetch, realtime = null, places = loadPlaces(config.root) } = {}) {
+  const missions = createMissions(db, places, config.mudirUsernames);
+  const VISIT_RANGE = 4;
   const cookie = (name, value, seconds, path = '/') =>
     `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${seconds}; HttpOnly; SameSite=Lax${config.secure ? '; Secure' : ''}`;
 
@@ -67,7 +70,7 @@ export function createApp(config, db, { fetchImpl = fetch } = {}) {
       let html;
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
       const i = html.lastIndexOf('</body>');
-      html = html.slice(0, i) + '<script src="/web/main-bareng.js"></script>\n' + html.slice(i);
+      html = html.slice(0, i) + '<script src="/web/main-bareng.js"></script>\n<script src="/web/misi.js"></script>\n' + html.slice(i);
       send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
     },
     'GET /api/config': (req, res) => send(res, 200, { devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES }),
@@ -113,6 +116,59 @@ export function createApp(config, db, { fetchImpl = fetch } = {}) {
     }
   };
 
+  const meOf = p => view(p, config.mudirUsernames);
+  function needsAny(req, ...whats) {
+    const p = needs(req), role = effectiveRole(p, config.mudirUsernames);
+    if (!whats.some(w => can(role, w))) throw new HttpError(403, 'tidak_boleh');
+    return p;
+  }
+  function playable(p, id) {
+    const m = missions.get(id), me = meOf(p);
+    if (!m || !m.active || (m.world !== 'semua' && !me.worlds.includes(m.world))) throw new HttpError(404, 'tidak_ada');
+    return m;
+  }
+  Object.assign(routes, {
+    'GET /api/gedung': (req, res) => send(res, 200, { places: [...places.values()].map(({ id, no, name }) => ({ id, no, name })) }),
+    'GET /api/misi': (req, res, url) => {
+      const p = needsAny(req, 'misi', 'buat_misi');
+      send(res, 200, { missions: missions.list(p, meOf(p), url.searchParams.get('gedung')) }, { 'cache-control': 'no-store' });
+    },
+    'GET /api/prestasi': (req, res) => send(res, 200, missions.achievements(needs(req)), { 'cache-control': 'no-store' }),
+    'GET /api/peringkat': (req, res, url) => {
+      const p = needs(req), me = meOf(p), w = url.searchParams.get('dunia') || me.worlds[0];
+      if (!me.worlds.includes(w)) throw new HttpError(403, 'tidak_boleh');
+      send(res, 200, { world: w, ...missions.leaderboard(w, p.id) }, { 'cache-control': 'no-store' });
+    },
+    'GET /api/kelola/misi': (req, res) => { needs(req, 'buat_misi'); send(res, 200, { missions: missions.all() }, { 'cache-control': 'no-store' }); },
+    'POST /api/kelola/misi': async (req, res) => {
+      const p = needs(req, 'buat_misi');
+      send(res, 200, missions.create(p.id, validMission(await body(req), places)));
+    }
+  });
+  async function missionAction(req, res, id, action) {
+    if (action === 'jawab') {
+      const p = needs(req, 'misi'), m = playable(p, id), input = await body(req);
+      if (m.kind !== 'kuis') throw new HttpError(400, 'jenis');
+      if (!Array.isArray(input.answers) || input.answers.length !== m.questions.length || !input.answers.every(a => a === null || Number.isInteger(a))) throw new HttpError(400, 'jawaban');
+      if (Date.now() - missions.lastAttempt(p, m) < 3000) throw new HttpError(429, 'terlalu_cepat');
+      return send(res, 200, missions.answer(p, m, input.answers));
+    }
+    if (action === 'kunjungi') {
+      const p = needs(req, 'misi'), m = playable(p, id);
+      await body(req);
+      if (m.kind !== 'kunjungi') throw new HttpError(400, 'jenis');
+      const pos = realtime?.positionOf(p.id), place = places.get(m.building);
+      if (!pos || !place || distToPlace(place, pos.x, pos.z) > VISIT_RANGE) throw new HttpError(400, 'jauh');
+      return send(res, 200, missions.visit(p, m));
+    }
+    needs(req, action === 'hasil' ? 'lihat_nilai' : 'buat_misi');
+    const m = missions.get(id);
+    if (!m || !m.active) throw new HttpError(404, 'tidak_ada');
+    if (action === 'hasil') return send(res, 200, { mission: { id: m.id, title: m.title, kind: m.kind }, results: missions.results(m.id) }, { 'cache-control': 'no-store' });
+    if (action === 'ubah') return send(res, 200, missions.update(m.id, validMission(await body(req), places)));
+    if (action === 'hapus') { await body(req); missions.retire(m.id); return send(res, 200, { ok: true }); }
+  }
+
   async function setPlayer(req, res, id) {
     const me = needs(req, 'atur_peran');
     const input = await body(req);
@@ -134,13 +190,19 @@ export function createApp(config, db, { fetchImpl = fetch } = {}) {
       if (route) return await route(req, res, url);
       const m = /^\/api\/admin\/pemain\/(\d+)$/.exec(url.pathname);
       if (m && req.method === 'POST') return await setPlayer(req, res, Number(m[1]));
+      const mm = /^\/api\/misi\/(\d+)\/(jawab|kunjungi)$/.exec(url.pathname) || /^\/api\/kelola\/misi\/(\d+)(?:\/(hasil|hapus))?$/.exec(url.pathname);
+      if (mm) {
+        const action = mm[2] || 'ubah';
+        const method = action === 'hasil' ? 'GET' : 'POST';
+        if (req.method === method) return await missionAction(req, res, Number(mm[1]), action);
+      }
       if (req.method === 'GET' && url.pathname.startsWith('/web/')) {
         const base = join(config.root, 'web'), path = normalize(join(base, url.pathname.slice(5)));
         if (path.startsWith(base + sep)) return await file(res, path);
       }
       send(res, 404, { error: 'tidak_ada' });
     } catch (err) {
-      if (err instanceof HttpError) return send(res, err.status, { error: err.code });
+      if (err instanceof HttpError || (err.status && err.code)) return send(res, err.status, { error: err.code });
       console.error(err);
       if (!res.headersSent) send(res, 500, { error: 'server' });
     }

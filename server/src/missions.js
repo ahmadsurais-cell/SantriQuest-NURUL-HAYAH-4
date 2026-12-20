@@ -1,0 +1,176 @@
+/* Misi dan kuis per gedung: data, penilaian di server, poin, lencana, dan peringkat. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { effectiveRole, ROLES } from './roles.js';
+
+export const BADGES = [
+  { id: 'langkah_pertama', name: 'Langkah Pertama', desc: 'Menyelesaikan 1 misi', test: s => s.done >= 1 },
+  { id: 'rajin', name: 'Santri Rajin', desc: 'Menyelesaikan 5 misi', test: s => s.done >= 5 },
+  { id: 'bintang_kuis', name: 'Bintang Kuis', desc: '3 kuis dengan nilai sempurna', test: s => s.perfect >= 3 },
+  { id: 'penjelajah', name: 'Penjelajah Pondok', desc: 'Mengunjungi 8 tempat', test: s => s.visited >= 8 },
+  { id: 'poin_100', name: '100 Poin', desc: 'Mengumpulkan 100 poin', test: s => s.points >= 100 },
+  { id: 'poin_500', name: '500 Poin', desc: 'Mengumpulkan 500 poin', test: s => s.points >= 500 }
+];
+
+/** Gedung dari layout peta yang sama dengan index.html. Hanya tempat bernomor yang bisa diberi misi. */
+export function loadPlaces(root) {
+  const L = JSON.parse(readFileSync(join(root, 'layout_NURUL_HAYAH_4.json'), 'utf8'));
+  const map = new Map();
+  for (const b of L.buildings) if (b.no && b.name) map.set(b.id, { id: b.id, no: b.no, name: b.name, x: b.x, z: b.z, w: b.w || 4, d: b.d || 4, rot: b.rot || 0, group: b.group || null, parts: b.parts || null });
+  return map;
+}
+
+/** Jarak titik ke tepi gedung (0 bila di dalam), dengan cara yang sama seperti peta (distToBuilding). */
+export function distToPlace(p, x, z) {
+  const r = (p.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), co = Math.cos(-r), si = Math.sin(-r);
+  let best = Infinity;
+  for (const part of p.parts || [{ dx: 0, dz: 0, w: p.w, d: p.d }]) {
+    const cx = p.x + part.dx * c - part.dz * s, cz = p.z + part.dx * s + part.dz * c;
+    const lx = (x - cx) * co - (z - cz) * si, lz = (x - cx) * si + (z - cz) * co;
+    best = Math.min(best, Math.hypot(Math.max(Math.abs(lx) - part.w / 2, 0), Math.max(Math.abs(lz) - part.d / 2, 0)));
+  }
+  return best;
+}
+
+export function validMission(input, places) {
+  const bad = f => { throw Object.assign(new Error(f), { status: 400, code: f }); };
+  const str = (v, lo, hi, f) => { if (typeof v !== 'string') bad(f); const t = v.replace(/\s+/g, ' ').trim(); if (t.length < lo || t.length > hi) bad(f); return t; };
+  const building = typeof input.building === 'string' && places.has(input.building) ? input.building : bad('gedung');
+  const title = str(input.title, 3, 80, 'judul');
+  const kind = input.kind === 'kuis' || input.kind === 'kunjungi' ? input.kind : bad('jenis');
+  const points = Number.isInteger(input.points) && input.points >= 1 && input.points <= 100 ? input.points : bad('poin');
+  const world = ['L', 'P', 'semua'].includes(input.world) ? input.world : bad('dunia');
+  let questions = [];
+  if (kind === 'kuis') {
+    if (!Array.isArray(input.questions) || input.questions.length < 1 || input.questions.length > 20) bad('soal');
+    questions = input.questions.map(q => {
+      if (!q || typeof q !== 'object' || !Array.isArray(q.options) || q.options.length < 2 || q.options.length > 5) bad('soal');
+      const options = q.options.map(o => str(o, 1, 120, 'pilihan'));
+      if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer >= options.length) bad('kunci');
+      return { q: str(q.q, 1, 300, 'soal'), options, answer: q.answer };
+    });
+  }
+  return { building, title, kind, points, world, questions };
+}
+
+const SEED = [
+  { building: 'masjid', title: 'Adab di Masjid', kind: 'kuis', points: 20, world: 'semua', questions: [
+    { q: 'Saat masuk masjid, kaki mana yang didahulukan?', options: ['Kaki kanan', 'Kaki kiri', 'Bebas'], answer: 0 },
+    { q: 'Shalat sunnah dua rakaat saat masuk masjid sebelum duduk disebut…', options: ['Shalat Dhuha', 'Shalat Tahiyatul Masjid', 'Shalat Witir'], answer: 1 },
+    { q: 'Sikap yang benar ketika berada di dalam masjid adalah…', options: ['Berbicara dengan suara keras', 'Berlari-lari', 'Menjaga ketenangan dan kebersihan'], answer: 2 },
+    { q: 'Saat keluar masjid, kaki mana yang didahulukan?', options: ['Kaki kanan', 'Kaki kiri'], answer: 1 }
+  ] },
+  { building: 'wudhu', title: 'Fardhu Wudhu', kind: 'kuis', points: 15, world: 'semua', questions: [
+    { q: 'Berapa jumlah fardhu (rukun) wudhu menurut madzhab Syafi\'i?', options: ['4', '6', '8'], answer: 1 },
+    { q: 'Manakah yang termasuk fardhu wudhu?', options: ['Berkumur', 'Membasuh muka', 'Membasuh telinga'], answer: 1 },
+    { q: 'Fardhu wudhu yang terakhir adalah…', options: ['Tertib', 'Membasuh kaki', 'Niat'], answer: 0 }
+  ] },
+  { building: 'multimedia', title: 'Dasar Informatika', kind: 'kuis', points: 20, world: 'semua', questions: [
+    { q: 'Perangkat untuk memasukkan data ke komputer adalah…', options: ['Monitor', 'Keyboard', 'Speaker'], answer: 1 },
+    { q: 'Satu byte terdiri dari berapa bit?', options: ['4', '8', '16'], answer: 1 },
+    { q: 'Contoh perangkat lunak pengolah kata adalah…', options: ['Microsoft Word', 'Microsoft Excel', 'Paint'], answer: 0 },
+    { q: 'Kata sandi yang kuat sebaiknya…', options: ['Memakai tanggal lahir', 'Campuran huruf besar, huruf kecil, angka, dan simbol', 'Sama untuk semua akun'], answer: 1 }
+  ] },
+  { building: 'lap_upacara', title: 'Pancasila', kind: 'kuis', points: 20, world: 'semua', questions: [
+    { q: 'Bunyi sila ketiga Pancasila adalah…', options: ['Kemanusiaan yang adil dan beradab', 'Persatuan Indonesia', 'Keadilan sosial bagi seluruh rakyat Indonesia'], answer: 1 },
+    { q: 'Lambang sila pertama Pancasila adalah…', options: ['Bintang', 'Rantai', 'Pohon beringin'], answer: 0 },
+    { q: 'Pancasila disahkan sebagai dasar negara pada tanggal…', options: ['17 Agustus 1945', '18 Agustus 1945', '1 Juni 1945'], answer: 1 }
+  ] },
+  ...[['gerbang', 'Gerbang Utama'], ['masjid', 'Masjid'], ['sekolah', 'Sekolah SMP-SMA'], ['ruang_tamu', 'Ruang Tamu'], ['gazebo', 'Gazebo'], ['kedai', 'Kedai Santri']]
+    .map(([building, n]) => ({ building, title: `Kenali Pondok: ${n}`, kind: 'kunjungi', points: 5, world: 'semua', questions: [] }))
+];
+
+export function createMissions(db, places, mudirUsernames) {
+  const sql = db.raw;
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS missions (
+      id INTEGER PRIMARY KEY, building TEXT NOT NULL, title TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('kuis', 'kunjungi')),
+      questions TEXT NOT NULL, points INTEGER NOT NULL, world TEXT NOT NULL CHECK (world IN ('L', 'P', 'semua')),
+      created_by INTEGER, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS attempts (
+      id INTEGER PRIMARY KEY, mission_id INTEGER NOT NULL REFERENCES missions(id), player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      correct INTEGER NOT NULL, total INTEGER NOT NULL, points INTEGER NOT NULL, at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS attempts_player ON attempts (player_id, mission_id);
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+  `);
+  if (!sql.prepare("SELECT 1 FROM meta WHERE key = 'seeded'").get()) {
+    const now = Date.now(), ins = sql.prepare('INSERT INTO missions (building, title, kind, questions, points, world, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)');
+    for (const m of SEED) if (places.has(m.building)) ins.run(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, now, now);
+    sql.prepare("INSERT INTO meta (key, value) VALUES ('seeded', '1')").run();
+  }
+  const q = {
+    active: sql.prepare('SELECT * FROM missions WHERE active = 1 ORDER BY building, id'),
+    one: sql.prepare('SELECT * FROM missions WHERE id = ?'),
+    insert: sql.prepare('INSERT INTO missions (building, title, kind, questions, points, world, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *'),
+    update: sql.prepare('UPDATE missions SET building = ?, title = ?, kind = ?, questions = ?, points = ?, world = ?, updated_at = ? WHERE id = ? RETURNING *'),
+    retire: sql.prepare('UPDATE missions SET active = 0, updated_at = ? WHERE id = ?'),
+    attempt: sql.prepare('INSERT INTO attempts (mission_id, player_id, correct, total, points, at) VALUES (?, ?, ?, ?, ?, ?)'),
+    best: sql.prepare('SELECT MAX(points) AS points, MAX(correct * 1.0 / total) AS ratio, MAX(at) AS last FROM attempts WHERE player_id = ? AND mission_id = ?'),
+    bestAll: sql.prepare(`SELECT a.player_id, a.mission_id, MAX(a.points) AS points, MAX(a.correct = a.total) AS perfect, m.kind, m.building
+      FROM attempts a JOIN missions m ON m.id = a.mission_id WHERE m.active = 1 GROUP BY a.player_id, a.mission_id`),
+    results: sql.prepare(`SELECT a.player_id, p.name, p.username, MAX(a.correct) AS correct, MAX(a.total) AS total, MAX(a.points) AS points, COUNT(*) AS tries, MAX(a.at) AS last
+      FROM attempts a JOIN players p ON p.id = a.player_id WHERE a.mission_id = ? GROUP BY a.player_id ORDER BY points DESC, lower(p.name)`)
+  };
+  const parse = m => m && { ...m, questions: JSON.parse(m.questions) };
+
+  function stats(playerId, rows = q.bestAll.all()) {
+    const s = { points: 0, done: 0, perfect: 0, visited: 0, places: new Set(), finished: new Set() };
+    for (const r of rows) if (r.player_id === playerId) {
+      s.points += r.points; s.done++; s.finished.add(r.mission_id);
+      if (r.kind === 'kuis' && r.perfect) s.perfect++;
+      if (r.kind === 'kunjungi') s.places.add(r.building);
+    }
+    s.visited = s.places.size;
+    return s;
+  }
+  const badges = s => BADGES.filter(b => b.test(s)).map(({ id, name, desc }) => ({ id, name, desc }));
+  const forWorld = (m, w) => m.world === 'semua' || w.includes(m.world);
+
+  return {
+    /** Misi untuk pemain, tanpa kunci jawaban. */
+    list(player, me, building) {
+      return q.active.all().map(parse).filter(m => forWorld(m, me.worlds) && (!building || m.building === building)).map(m => {
+        const b = q.best.get(player.id, m.id);
+        return { id: m.id, building: m.building, place: places.get(m.building)?.name ?? m.building, title: m.title, kind: m.kind, points: m.points, world: m.world,
+          questions: m.questions.map(x => ({ q: x.q, options: x.options })),
+          best: b.last ? { points: b.points, ratio: b.ratio } : null };
+      });
+    },
+    get: id => parse(q.one.get(id)),
+    answer(player, mission, answers) {
+      const total = mission.questions.length;
+      const correct = mission.questions.reduce((n, x, i) => n + (answers[i] === x.answer ? 1 : 0), 0);
+      const before = q.best.get(player.id, mission.id).points ?? 0;
+      const points = Math.round(mission.points * correct / total);
+      q.attempt.run(mission.id, player.id, correct, total, points, Date.now());
+      return { correct, total, points, gained: Math.max(0, points - before), key: mission.questions.map(x => x.answer) };
+    },
+    visit(player, mission) {
+      const before = q.best.get(player.id, mission.id).points;
+      if (before != null) return { points: before, gained: 0, already: true };
+      q.attempt.run(mission.id, player.id, 1, 1, mission.points, Date.now());
+      return { points: mission.points, gained: mission.points };
+    },
+    lastAttempt(player, mission) { return q.best.get(player.id, mission.id).last ?? 0; },
+    achievements(player) { const s = stats(player.id); return { points: s.points, done: s.done, badges: badges(s), finished: [...s.finished] }; },
+    /** Peringkat satu dunia: santri dan OSPEN yang sisinya dunia itu. */
+    leaderboard(world, playerId) {
+      const rows = q.bestAll.all();
+      const list = db.players().filter(p => {
+        const role = effectiveRole(p, mudirUsernames);
+        return (role === 'santri' || role === 'ospen') && (p.side_override ?? p.side) === world;
+      }).map(p => { const s = stats(p.id, rows); return { id: p.id, name: p.name, roleLabel: ROLES[effectiveRole(p, mudirUsernames)].label, points: s.points, badges: badges(s).length }; })
+        .filter(x => x.points > 0).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'id'));
+      const mine = list.findIndex(x => x.id === playerId);
+      return { top: list.slice(0, 20).map((x, i) => ({ rank: i + 1, ...x })), mine: mine >= 0 ? { rank: mine + 1, ...list[mine] } : null };
+    },
+    // Untuk Asatidz dan Mudir.
+    all: () => q.active.all().map(parse).map(m => ({ ...m, place: places.get(m.building)?.name ?? m.building })),
+    create(by, m) { const now = Date.now(); return parse(q.insert.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, by, now, now)); },
+    update(id, m) { return parse(q.update.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, Date.now(), id)); },
+    retire(id) { q.retire.run(Date.now(), id); },
+    results: id => q.results.all(id)
+  };
+}

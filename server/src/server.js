@@ -7,8 +7,8 @@ import { createRealtime } from './realtime.js';
 
 const config = loadConfig();
 const db = openDb(config.dbPath);
-const server = createServer(createApp(config, db));
 const realtime = createRealtime(config, db);
+const server = createServer(createApp(config, db, { realtime }));
 server.on('upgrade', realtime.upgrade);
 setInterval(() => db.purge(), 3600e3).unref();
 server.listen(config.port, config.host, () => {

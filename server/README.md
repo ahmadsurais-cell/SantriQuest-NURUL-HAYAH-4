@@ -83,6 +83,16 @@ Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket
 Pesan di `/ws` berupa JSON. Dari pemain: `gerak {x,z,d,m}`, `obrol {teks}`, `bisukan {id,menit}`, `hapus {id,at}`.
 Dari server: `halo`, `masuk`, `keluar`, `posisi` (dikirim 10 kali sedetik), `obrol`, `hapus`, `info`, `tolak`.
 
+## Misi, kuis, dan peringkat
+
+- Misi terikat pada tempat bernomor di peta. Tombol **Misi di sini** muncul saat pemain berada di dekat tempat itu.
+- Dua jenis: **kuis** pilihan ganda (1 sampai 20 soal, 2 sampai 5 pilihan) dan **kunjungi tempat** (server memeriksa posisi pemain dari main bareng, maksimal 4 meter dari tempatnya).
+- Jawaban dinilai di server; kunci jawaban tidak pernah dikirim sebelum pemain menjawab. Kuis boleh diulang setelah 3 detik, poin terbaik yang dihitung.
+- Lencana: Langkah Pertama, Santri Rajin, Bintang Kuis, Penjelajah Pondok, 100 Poin, 500 Poin.
+- Peringkat per dunia (putra atau putri), hanya santri dan OSPEN.
+- Asatidz dan Mudir membuat, mengubah, dan menghapus misi di lobi (bagian **Kelola misi dan kuis**), serta melihat hasil tiap santri.
+- Saat pertama dijalankan, server mengisi contoh misi: Adab di Masjid, Fardhu Wudhu, Dasar Informatika, Pancasila, dan kunjungan ke 6 tempat. Contoh ini bisa diubah atau dihapus.
+
 ## Alamat
 
 | Alamat | Isi |
@@ -93,6 +103,9 @@ Dari server: `halo`, `masuk`, `keluar`, `posisi` (dikirim 10 kali sedetik), `obr
 | `GET /masuk/carios`, `GET /masuk` | alur masuk Carios |
 | `GET /api/saya` | data pemain yang sedang masuk |
 | `POST /api/keluar` | keluar |
+| `GET /api/misi?gedung=…`, `POST /api/misi/:id/jawab`, `POST /api/misi/:id/kunjungi` | misi untuk pemain |
+| `GET /api/prestasi`, `GET /api/peringkat?dunia=L` | poin, lencana, peringkat |
+| `GET/POST /api/kelola/misi`, `POST /api/kelola/misi/:id`, `…/hapus`, `GET …/hasil` | kelola misi (Asatidz, Mudir) |
 | `GET /api/admin/pemain`, `POST /api/admin/pemain/:id` | panel Mudir (`{ "role": "ospen" \| null, "side": "L" \| "P" \| null }`) |
 
 Permintaan POST wajib membawa header `x-santriquest: 1` dan JSON.
