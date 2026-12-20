@@ -139,6 +139,6 @@ test('bingkai rusak atau terlalu besar memutus sambungan', async () => {
 
 test('halaman /peta memuat skrip main bareng', async () => {
   const html = await (await fetch(`http://${base}/peta`)).text();
-  assert.match(html, /<script src="\/web\/main-bareng.js"><\/script>\n<script src="\/web\/misi.js"><\/script>\n<\/body>/);
+  assert.match(html, /<script src="\/web\/main-bareng.js"><\/script>\n<script src="\/web\/misi.js"><\/script>\n<script src="\/web\/bangun.js"><\/script>\n<\/body>/);
   assert.equal((await fetch(`http://${base}/web/main-bareng.js`)).status, 200);
 });

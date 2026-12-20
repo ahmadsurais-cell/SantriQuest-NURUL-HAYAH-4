@@ -1,0 +1,141 @@
+/* Peta resmi Semesta NURUL HAYAH 4 di server, dan usulan bangunan di Ruang Kosong.
+   Mudir 'Aam menerbitkan peta (seluruh hasil Mode Edit) dan menyetujui atau menolak usulan.
+   Santri, OSPEN, dan Asatidz hanya mengusulkan bangunan baru yang seluruhnya berada di dalam Ruang Kosong. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const KEYS = ['title', 'game', 'version', 'status', 'note', 'world', 'spawn', 'buildings', 'roads', 'fences', 'trees', 'plazas', 'banana', 'streets', 'rev'];
+const LIMIT = { buildings: 600, roads: 400, fences: 400, trees: 4000 };
+export const PROPOSABLE = ['gedung', 'rumah', 'mushola', 'pos', 'gudang', 'gazebo', 'tandon', 'papan', 'taman', 'area', 'parkir', 'kolam', 'proyek', 'bendera', 'lampu', 'bangku', 'koperasi', 'ruangmakan'];
+const MAX_ADD = 12, MAX_LAYOUT = 1_500_000;
+
+const fail = code => { throw Object.assign(new Error(code), { status: 400, code }); };
+const finite = (v, lim) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim;
+
+/** Peta dari Mode Edit: bentuknya diperiksa, isinya tetap seperti yang dibuat di editor. */
+export function validLayout(L) {
+  if (!L || typeof L !== 'object' || Array.isArray(L)) fail('peta');
+  if (JSON.stringify(L).length > MAX_LAYOUT) fail('peta_besar');
+  const out = {};
+  for (const k of KEYS) if (k in L) out[k] = L[k];
+  for (const [k, max] of Object.entries(LIMIT)) {
+    if (out[k] === undefined) out[k] = [];
+    if (!Array.isArray(out[k]) || out[k].length > max) fail('peta');
+  }
+  const ids = new Set();
+  for (const b of out.buildings) {
+    if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(b.id) || ids.has(b.id)) fail('peta');
+    if (typeof b.type !== 'string' || b.type.length > 24 || !finite(b.x, 400) || !finite(b.z, 400)) fail('peta');
+    if (b.name != null && (typeof b.name !== 'string' || b.name.length > 120)) fail('peta');
+    ids.add(b.id);
+  }
+  for (const r of [...out.roads, ...out.fences]) {
+    if (!r || !Array.isArray(r.pts) || r.pts.length > 200 || !r.pts.every(p => Array.isArray(p) && finite(p[0], 400) && finite(p[1], 400))) fail('peta');
+  }
+  // Pohon disimpan sebagai [x, z, ukuran, jenis].
+  for (const t of out.trees) if (!Array.isArray(t) || t.length > 6 || !t.every(v => finite(v, 400))) fail('peta');
+  return out;
+}
+
+/** Sudut tapak bangunan di dunia, dengan aturan putar yang sama seperti peta (partsWorld). */
+function corners(b) {
+  const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), hw = (b.w || 4) / 2, hd = (b.d || 4) / 2;
+  return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([dx, dz]) => [b.x + dx * c - dz * s, b.z + dx * s + dz * c]);
+}
+function inside(plot, x, z) {
+  const r = (plot.rot || 0) * Math.PI / 180, co = Math.cos(-r), si = Math.sin(-r);
+  const lx = (x - plot.x) * co - (z - plot.z) * si, lz = (x - plot.x) * si + (z - plot.z) * co;
+  return Math.abs(lx) <= (plot.w || 4) / 2 + 0.05 && Math.abs(lz) <= (plot.d || 4) / 2 + 0.05;
+}
+
+/** Bangunan yang diusulkan: hanya nilai sederhana, jenis yang boleh, dan seluruh tapaknya di dalam satu Ruang Kosong. */
+export function validAdditions(add, layout) {
+  if (!Array.isArray(add) || add.length < 1 || add.length > MAX_ADD) fail('usulan');
+  const taken = new Set(layout.buildings.map(b => b.id)), plots = layout.buildings.filter(b => b.type === 'kosong');
+  if (!plots.length) fail('tidak_ada_ruang_kosong');
+  return add.map(raw => {
+    if (!raw || typeof raw !== 'object') fail('usulan');
+    const b = {};
+    for (const [k, v] of Object.entries(raw).slice(0, 40)) {
+      if (!/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(k)) continue;
+      if (typeof v === 'string' && v.length <= 120) b[k] = v;
+      else if (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1000) b[k] = v;
+      else if (typeof v === 'boolean') b[k] = v;
+    }
+    if (typeof b.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(b.id) || taken.has(b.id)) fail('usulan');
+    if (!PROPOSABLE.includes(b.type)) fail('jenis');
+    if (!finite(b.x, 400) || !finite(b.z, 400) || !(b.w > 0 && b.w <= 60) || !(b.d > 0 && b.d <= 60)) fail('usulan');
+    const pts = corners(b);
+    if (!plots.some(p => pts.every(([x, z]) => inside(p, x, z)))) fail('luar_petak');
+    taken.add(b.id);
+    return b;
+  });
+}
+
+export function createWorld(db, root) {
+  const sql = db.raw;
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS layouts (rev INTEGER PRIMARY KEY, layout TEXT NOT NULL, by_player INTEGER, note TEXT, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS proposals (
+      id INTEGER PRIMARY KEY, by_player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, base_rev INTEGER NOT NULL,
+      additions TEXT NOT NULL, note TEXT, status TEXT NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu', 'disetujui', 'ditolak')),
+      decided_by INTEGER, decided_at INTEGER, reason TEXT, applied_rev INTEGER, created_at INTEGER NOT NULL
+    );
+  `);
+  const q = {
+    latest: sql.prepare('SELECT * FROM layouts ORDER BY rev DESC LIMIT 1'),
+    rev: sql.prepare('SELECT * FROM layouts WHERE rev = ?'),
+    insert: sql.prepare('INSERT INTO layouts (layout, by_player, note, at) VALUES (?, ?, ?, ?) RETURNING rev'),
+    history: sql.prepare(`SELECT l.rev, l.note, l.at, p.name FROM layouts l LEFT JOIN players p ON p.id = l.by_player ORDER BY l.rev DESC LIMIT 30`),
+    propose: sql.prepare('INSERT INTO proposals (by_player, base_rev, additions, note, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id'),
+    proposal: sql.prepare('SELECT * FROM proposals WHERE id = ?'),
+    list: sql.prepare(`SELECT pr.*, p.name, p.username FROM proposals pr JOIN players p ON p.id = pr.by_player WHERE pr.status = ? ORDER BY pr.created_at`),
+    mine: sql.prepare('SELECT * FROM proposals WHERE by_player = ? ORDER BY created_at DESC LIMIT 20'),
+    pendingBy: sql.prepare("SELECT COUNT(*) AS n FROM proposals WHERE by_player = ? AND status = 'menunggu'"),
+    decide: sql.prepare('UPDATE proposals SET status = ?, decided_by = ?, decided_at = ?, reason = ?, applied_rev = ? WHERE id = ?')
+  };
+  if (!q.latest.get()) q.insert.get(readFileSync(join(root, 'layout_NURUL_HAYAH_4.json'), 'utf8'), null, 'Peta awal dari repo', Date.now());
+
+  const current = () => { const r = q.latest.get(); return { rev: r.rev, layout: JSON.parse(r.layout), at: r.at }; };
+  const conflict = () => { throw Object.assign(new Error('versi'), { status: 409, code: 'versi' }); };
+  const note = n => (typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, 200) : '') || null;
+  const save = (layout, by, text) => q.insert.get(JSON.stringify(layout), by, text, Date.now()).rev;
+  const out = p => ({ id: p.id, by: p.by_player, name: p.name, username: p.username, base: p.base_rev, additions: JSON.parse(p.additions), note: p.note,
+    status: p.status, reason: p.reason, appliedRev: p.applied_rev, at: p.created_at, decidedAt: p.decided_at });
+
+  return {
+    current,
+    publish(by, base, layout, text) {
+      if (base !== current().rev) conflict();
+      return save(validLayout(layout), by, note(text) || 'Diterbitkan dari Mode Edit');
+    },
+    revert(by, rev) {
+      const old = q.rev.get(rev);
+      if (!old) throw Object.assign(new Error('tidak_ada'), { status: 404, code: 'tidak_ada' });
+      return save(JSON.parse(old.layout), by, `Dikembalikan ke versi ${rev}`);
+    },
+    history: () => q.history.all(),
+    propose(by, base, add, text) {
+      const cur = current();
+      if (base !== cur.rev) conflict();
+      if (q.pendingBy.get(by).n >= 5) fail('terlalu_banyak');
+      const items = validAdditions(add, cur.layout);
+      return q.propose.get(by, cur.rev, JSON.stringify(items), note(text), Date.now()).id;
+    },
+    proposals: (status = 'menunggu') => q.list.all(status).map(out),
+    mine: by => q.mine.all(by).map(p => out({ ...p, name: null, username: null })),
+    decide(id, by, approve, reason) {
+      const p = q.proposal.get(id);
+      if (!p || p.status !== 'menunggu') throw Object.assign(new Error('tidak_ada'), { status: 404, code: 'tidak_ada' });
+      let rev = null;
+      if (approve) {
+        // Diperiksa lagi terhadap peta resmi saat ini, karena peta bisa sudah berubah sejak usulan dikirim.
+        const cur = current(), items = validAdditions(JSON.parse(p.additions), cur.layout);
+        cur.layout.buildings.push(...items);
+        rev = save(cur.layout, by, `Usulan #${p.id} disetujui`);
+      }
+      q.decide.run(approve ? 'disetujui' : 'ditolak', by, Date.now(), note(reason), rev, id);
+      return { rev, proposer: p.by_player };
+    }
+  };
+}

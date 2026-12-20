@@ -155,6 +155,12 @@ export function createRealtime(config, db) {
 
   return {
     upgrade,
+    /** Pesan ke semua pemain di kedua dunia, misalnya saat peta resmi berubah. */
+    broadcast(obj) { for (const w of ['L', 'P']) everyone(w, obj); },
+    /** Pesan ke satu pemain bila sedang tersambung. */
+    notify(id, obj) { for (const w of ['L', 'P']) worlds[w].get(id)?.send(obj); },
+    /** Pesan ke pemain yang punya izin tertentu, misalnya Mudir saat ada usulan baru. */
+    notifyCan(what, obj) { for (const w of ['L', 'P']) for (const c of worlds[w].values()) if (can(c.me.role, what)) c.send(obj); },
     /** Posisi terakhir pemain yang sedang tersambung, untuk memeriksa misi kunjungan. */
     positionOf(id) { for (const w of ['L', 'P']) { const c = worlds[w].get(id); if (c) return { x: c.x, z: c.z, world: w }; } return null; },
     count: w => worlds[w].size,

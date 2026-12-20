@@ -110,6 +110,9 @@
     ws.onopen = () => { wait = 1000; dot.classList.add('on'); };
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
+      // Skrip lain di peta (misalnya bangun.js) ikut mendengar pesan server.
+      dispatchEvent(new CustomEvent('sq:pesan', { detail: m }));
+      if (m.t === 'layout' || m.t === 'usulan') return;
       if (m.t === 'halo') {
         me = m.saya; clearOthers(); log.textContent = '';
         m.pemain.forEach(makeOther); m.obrolan.forEach(chatLine);

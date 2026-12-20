@@ -57,7 +57,7 @@ Rahasia acak bisa dibuat dengan `node -e "console.log(require('crypto').randomBy
 | Peran SantriQuest | Asal | Boleh |
 |---|---|---|
 | Mudir 'Aam | `MUDIR_USERNAMES` atau ditetapkan Mudir di panel | semua, termasuk atur peran dan setujui bangunan, masuk putra dan putri |
-| Asatidz | guru di Carios | buat misi dan kuis, lihat nilai, pengumuman, moderasi, masuk putra dan putri |
+| Asatidz | guru di Carios | buat misi dan kuis, lihat nilai, pengumuman, moderasi, usul bangunan, masuk putra dan putri |
 | OSPEN | ospen di Carios | misi, pengumuman, moderasi obrolan, usul bangunan |
 | Pegawai | pegawai di Carios | bermain dan obrolan, masuk putra dan putri |
 | Santri | santri di Carios | bermain, obrolan, misi, usul bangunan |
@@ -93,6 +93,17 @@ Dari server: `halo`, `masuk`, `keluar`, `posisi` (dikirim 10 kali sedetik), `obr
 - Asatidz dan Mudir membuat, mengubah, dan menghapus misi di lobi (bagian **Kelola misi dan kuis**), serta melihat hasil tiap santri.
 - Saat pertama dijalankan, server mengisi contoh misi: Adab di Masjid, Fardhu Wudhu, Dasar Informatika, Pancasila, dan kunjungan ke 6 tempat. Contoh ini bisa diubah atau dihapus.
 
+## Peta resmi dan mode bangun
+
+- Server menyimpan **peta resmi**. Saat pertama dijalankan, isinya `layout_NURUL_HAYAH_4.json` (versi 1). Semua pemain di `/peta` melihat peta resmi ini, dan peta berganti di layar semua orang begitu ada versi baru.
+- **Mudir 'Aam** mengedit dengan Mode Edit seperti biasa, lalu menekan **Terbitkan**. Setiap terbitan menjadi versi baru dengan catatan; versi lama bisa dikembalikan dari **Riwayat versi**.
+- **Santri, OSPEN, dan Asatidz** hanya bisa mengusulkan **bangunan baru yang seluruhnya berada di dalam Ruang Kosong**. Caranya: Mode Edit, + Aset, letakkan di Ruang Kosong, lalu **Kirim usulan**. Memindah atau menghapus bangunan yang sudah ada, jalan, pagar, dan pohon tidak ikut diusulkan.
+- Jenis yang bisa diusulkan: gedung, rumah, mushola, pos, gudang, gazebo, tandon, papan, taman, area, parkir, kolam, proyek, tiang bendera, lampu, bangku, koperasi, ruang makan.
+- Mudir mendapat pemberitahuan, membuka **Usulan**, bisa **Lihat di peta** dulu, lalu **Setujui** atau **Tolak** (dengan alasan). Pengusul diberi tahu hasilnya. Satu orang paling banyak 5 usulan yang menunggu.
+- Saat disetujui, usulan diperiksa lagi terhadap peta resmi terbaru. Bila Ruang Kosongnya sudah tidak ada, usulan tidak bisa diterapkan.
+- Ruang Kosong dibuat oleh Mudir. Peta awal belum punya Ruang Kosong, jadi Mudir perlu menambahkannya dan menerbitkan peta dulu sebelum santri bisa mengusulkan.
+- Tombol **Peta resmi** di Mode Edit membuang perubahan di perangkat sendiri dan memuat peta resmi.
+
 ## Alamat
 
 | Alamat | Isi |
@@ -106,6 +117,8 @@ Dari server: `halo`, `masuk`, `keluar`, `posisi` (dikirim 10 kali sedetik), `obr
 | `GET /api/misi?gedung=…`, `POST /api/misi/:id/jawab`, `POST /api/misi/:id/kunjungi` | misi untuk pemain |
 | `GET /api/prestasi`, `GET /api/peringkat?dunia=L` | poin, lencana, peringkat |
 | `GET/POST /api/kelola/misi`, `POST /api/kelola/misi/:id`, `…/hapus`, `GET …/hasil` | kelola misi (Asatidz, Mudir) |
+| `GET /api/peta`, `POST /api/peta/terbitkan`, `GET /api/peta/riwayat`, `POST /api/peta/kembalikan` | peta resmi (terbitkan dan riwayat: Mudir) |
+| `POST /api/peta/usul`, `GET /api/peta/usulanku`, `GET /api/peta/usulan`, `POST /api/peta/usulan/:id/setujui\|tolak` | usulan bangunan |
 | `GET /api/admin/pemain`, `POST /api/admin/pemain/:id` | panel Mudir (`{ "role": "ospen" \| null, "side": "L" \| "P" \| null }`) |
 
 Permintaan POST wajib membawa header `x-santriquest: 1` dan JSON.

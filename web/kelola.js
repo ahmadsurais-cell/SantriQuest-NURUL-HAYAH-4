@@ -36,7 +36,7 @@ async function daftar() {
 }
 
 function form(m) {
-  const data = m ? structuredClone({ building: m.building, title: m.title, kind: m.kind, points: m.points, world: m.world, questions: m.questions })
+  const data = m ? JSON.parse(JSON.stringify({ building: m.building, title: m.title, kind: m.kind, points: m.points, world: m.world, questions: m.questions }))
     : { building: places[0]?.id, title: '', kind: 'kuis', points: 10, world: 'semua', questions: [{ q: '', options: ['', ''], answer: 0 }] };
   if (!data.questions.length) data.questions = [{ q: '', options: ['', ''], answer: 0 }];
   function draw() {

@@ -1,0 +1,115 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+import { openDb } from '../src/db.js';
+import { createRealtime } from '../src/realtime.js';
+import { hash, token } from '../src/session.js';
+
+let server, base, db, rt;
+before(async () => {
+  server = createServer(); await new Promise(r => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  const config = loadConfig({ PUBLIC_URL: base, DB_PATH: ':memory:', MUDIR_USERNAMES: 'abi' });
+  db = openDb(':memory:'); rt = createRealtime(config, db);
+  server.on('request', createApp(config, db, { realtime: rt })); server.on('upgrade', rt.upgrade);
+});
+after(() => { rt.close(); server.close(); db.close(); });
+
+function account(name, role, side) {
+  const p = db.savePerson({ id: 'id-' + name, name, username: name.toLowerCase(), role, side });
+  const t = token(); db.newSession(hash(t), p.id, Date.now() + 1e8);
+  return { cookie: `sq_sesi=${t}`, id: p.id };
+}
+const get = async (path, a) => { const r = await fetch(base + path, { headers: a ? { cookie: a.cookie } : {} }); return { status: r.status, body: await r.json() }; };
+const post = async (path, a, body = {}) => { const r = await fetch(base + path, { method: 'POST', headers: { cookie: a.cookie, 'x-santriquest': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
+function listen(a) {
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/ws?dunia=L`, { headers: { cookie: a.cookie } });
+  ws.got = []; ws.onmessage = e => ws.got.push(JSON.parse(e.data));
+  ws.ready = new Promise(r => ws.onopen = r);
+  return ws;
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const plot = { id: 'kosong_utara', type: 'kosong', name: 'Ruang Kosong Utara', x: 60, z: 50, w: 20, d: 14, rot: 0 };
+const gazebo = (id, x = 60, z = 50, extra = {}) => ({ id, type: 'gazebo', name: 'Gazebo Baru', x, z, w: 6, d: 5, rot: 0, ...extra });
+
+let mudir, santri;
+test('peta resmi bisa dibaca siapa saja, mulai dari layout repo', async () => {
+  const { body } = await get('/api/peta');
+  assert.equal(body.rev, 1);
+  assert.ok(body.layout.buildings.some(b => b.id === 'masjid'));
+});
+
+test('hanya Mudir yang menerbitkan peta, dengan pemeriksaan versi', async () => {
+  mudir = account('Abi', 'guru', 'L'); santri = account('Fahri', 'santri', 'L');
+  const cur = (await get('/api/peta')).body;
+  const layout = { ...cur.layout, buildings: [...cur.layout.buildings, plot] };
+  assert.equal((await post('/api/peta/terbitkan', santri, { base: 1, layout })).status, 403);
+  assert.equal((await post('/api/peta/terbitkan', account('UstadzAde', 'guru', 'L'), { base: 1, layout })).status, 403);
+  assert.equal((await post('/api/peta/terbitkan', mudir, { base: 1, layout: { buildings: 'bukan daftar' } })).body.error, 'peta');
+  const ws = listen(santri); await ws.ready;
+  const r = await post('/api/peta/terbitkan', mudir, { base: 1, layout, note: 'Tambah Ruang Kosong utara' });
+  assert.equal(r.body.rev, 2);
+  assert.equal((await post('/api/peta/terbitkan', mudir, { base: 1, layout })).status, 409);
+  await wait(100);
+  assert.ok(ws.got.some(m => m.t === 'layout' && m.rev === 2 && m.by === 'Abi'));
+  ws.close();
+  const hist = (await get('/api/peta/riwayat', mudir)).body.history;
+  assert.equal(hist[0].note, 'Tambah Ruang Kosong utara'); assert.equal(hist[0].name, 'Abi');
+});
+
+test('santri mengusulkan bangunan di dalam Ruang Kosong saja', async () => {
+  const add = [gazebo('gazebo_baru')];
+  assert.equal((await post('/api/peta/usul', santri, { base: 1, add })).status, 409);
+  assert.equal((await post('/api/peta/usul', santri, { base: 2, add: [gazebo('g_luar', 0, 0)] })).body.error, 'luar_petak');
+  assert.equal((await post('/api/peta/usul', santri, { base: 2, add: [gazebo('g_pinggir', 68, 50)] })).body.error, 'luar_petak');
+  assert.equal((await post('/api/peta/usul', santri, { base: 2, add: [{ ...gazebo('m'), type: 'masjid' }] })).body.error, 'jenis');
+  assert.equal((await post('/api/peta/usul', santri, { base: 2, add: [gazebo('masjid')] })).body.error, 'usulan');
+  assert.equal((await post('/api/peta/usul', account('Tamu', null, 'L'), { base: 2, add })).status, 403);
+  const ws = listen(mudir); await ws.ready;
+  const r = await post('/api/peta/usul', santri, { base: 2, add: [gazebo('gazebo_baru', 60, 50, { onclick: 'alert(1)', parts: [{}] })], note: 'Tempat istirahat' });
+  assert.equal(r.status, 200);
+  await wait(100);
+  assert.ok(ws.got.some(m => m.t === 'usulan' && m.name === 'Fahri'));
+  ws.close();
+  const list = (await get('/api/peta/usulan', mudir)).body.proposals;
+  assert.equal(list.length, 1); assert.equal(list[0].name, 'Fahri'); assert.equal(list[0].note, 'Tempat istirahat');
+  assert.equal(list[0].additions[0].onclick, 'alert(1)');   // teks biasa, tidak pernah dijalankan peta
+  assert.ok(!('parts' in list[0].additions[0]));
+  assert.equal((await get('/api/peta/usulan', santri)).status, 403);
+});
+
+test('Mudir menyetujui: bangunan masuk peta resmi dan pengusul diberi tahu', async () => {
+  const ws = listen(santri); await ws.ready;
+  const [p] = (await get('/api/peta/usulan', mudir)).body.proposals;
+  assert.equal((await post(`/api/peta/usulan/${p.id}/setujui`, santri)).status, 403);
+  const r = await post(`/api/peta/usulan/${p.id}/setujui`, mudir);
+  assert.equal(r.body.rev, 3);
+  const cur = (await get('/api/peta')).body;
+  assert.ok(cur.layout.buildings.some(b => b.id === 'gazebo_baru'));
+  await wait(100);
+  assert.ok(ws.got.some(m => m.t === 'info' && /disetujui Abi/.test(m.teks)));
+  assert.ok(ws.got.some(m => m.t === 'layout' && m.rev === 3));
+  assert.equal((await post(`/api/peta/usulan/${p.id}/setujui`, mudir)).status, 404);
+  const mine = (await get('/api/peta/usulanku', santri)).body.proposals;
+  assert.equal(mine[0].status, 'disetujui'); assert.equal(mine[0].appliedRev, 3);
+  ws.close();
+});
+
+test('usulan ditolak dengan alasan, atau gagal bila tempatnya sudah terpakai', async () => {
+  const a = await post('/api/peta/usul', santri, { base: 3, add: [gazebo('gazebo_dua', 54, 46)] });
+  const b = await post('/api/peta/usul', santri, { base: 3, add: [gazebo('gazebo_tiga', 66, 54)] });
+  await post(`/api/peta/usulan/${a.body.id}/tolak`, mudir, { alasan: 'Terlalu dekat pohon' });
+  const mine = (await get('/api/peta/usulanku', santri)).body.proposals;
+  assert.equal(mine.find(x => x.id === a.body.id).status, 'ditolak');
+  assert.equal(mine.find(x => x.id === a.body.id).reason, 'Terlalu dekat pohon');
+  // Mudir menghapus Ruang Kosong sebelum menyetujui: usulan yang tersisa tidak bisa diterapkan.
+  const cur = (await get('/api/peta')).body;
+  await post('/api/peta/terbitkan', mudir, { base: cur.rev, layout: { ...cur.layout, buildings: cur.layout.buildings.filter(x => x.type !== 'kosong') } });
+  assert.equal((await post(`/api/peta/usulan/${b.body.id}/setujui`, mudir)).body.error, 'tidak_ada_ruang_kosong');
+  // Mengembalikan versi lama.
+  const back = await post('/api/peta/kembalikan', mudir, { rev: 3 });
+  assert.equal(back.body.rev, 5);
+  assert.ok((await get('/api/peta')).body.layout.buildings.some(x => x.id === 'kosong_utara'));
+});

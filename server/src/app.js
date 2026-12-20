@@ -6,6 +6,7 @@ import { CariosError, connectUrl, redeem } from './carios.js';
 import { ROLES, SIDES, can, effectiveRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, token } from './session.js';
 import { createMissions, distToPlace, loadPlaces, validMission } from './missions.js';
+import { createWorld } from './world.js';
 
 const STATE = 'sq_state', STATE_SECONDS = 600;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -20,6 +21,7 @@ function sameText(a, b) {
 
 export function createApp(config, db, { fetchImpl = fetch, realtime = null, places = loadPlaces(config.root) } = {}) {
   const missions = createMissions(db, places, config.mudirUsernames);
+  const world = createWorld(db, config.root);
   const VISIT_RANGE = 4;
   const cookie = (name, value, seconds, path = '/') =>
     `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${seconds}; HttpOnly; SameSite=Lax${config.secure ? '; Secure' : ''}`;
@@ -47,11 +49,11 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     return cookie(SESSION, t, config.sessionDays * 86400);
   }
 
-  async function body(req) {
+  async function body(req, max = 10_000) {
     if (req.headers['x-santriquest'] !== '1') throw new HttpError(403, 'csrf');
     if (!(req.headers['content-type'] || '').startsWith('application/json')) throw new HttpError(415, 'json');
     let size = 0; const chunks = [];
-    for await (const c of req) { size += c.length; if (size > 10_000) throw new HttpError(413, 'terlalu_besar'); chunks.push(c); }
+    for await (const c of req) { size += c.length; if (size > max) throw new HttpError(413, 'terlalu_besar'); chunks.push(c); }
     try { return JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { throw new HttpError(400, 'json'); }
   }
 
@@ -70,7 +72,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       let html;
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
       const i = html.lastIndexOf('</body>');
-      html = html.slice(0, i) + '<script src="/web/main-bareng.js"></script>\n<script src="/web/misi.js"></script>\n' + html.slice(i);
+      html = html.slice(0, i) + ['main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('') + html.slice(i);
       send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
     },
     'GET /api/config': (req, res) => send(res, 200, { devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES }),
@@ -145,6 +147,44 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       send(res, 200, missions.create(p.id, validMission(await body(req), places)));
     }
   });
+  Object.assign(routes, {
+    'GET /api/peta': (req, res) => send(res, 200, world.current(), { 'cache-control': 'no-cache' }),
+    'POST /api/peta/terbitkan': async (req, res) => {
+      const p = needs(req, 'setujui_bangunan'), input = await body(req, 2_000_000);
+      const rev = world.publish(p.id, input.base, input.layout, input.note);
+      realtime?.broadcast({ t: 'layout', rev, by: p.name });
+      send(res, 200, { rev });
+    },
+    'GET /api/peta/riwayat': (req, res) => { needs(req, 'setujui_bangunan'); send(res, 200, { history: world.history() }, { 'cache-control': 'no-store' }); },
+    'POST /api/peta/kembalikan': async (req, res) => {
+      const p = needs(req, 'setujui_bangunan'), input = await body(req);
+      if (!Number.isInteger(input.rev)) throw new HttpError(400, 'versi');
+      const rev = world.revert(p.id, input.rev);
+      realtime?.broadcast({ t: 'layout', rev, by: p.name });
+      send(res, 200, { rev });
+    },
+    'POST /api/peta/usul': async (req, res) => {
+      const p = needs(req, 'usul_bangunan'), input = await body(req, 200_000);
+      const id = world.propose(p.id, input.base, input.add, input.note);
+      realtime?.notifyCan('setujui_bangunan', { t: 'usulan', id, name: p.name });
+      send(res, 200, { id });
+    },
+    'GET /api/peta/usulan': (req, res, url) => {
+      needs(req, 'setujui_bangunan');
+      const st = url.searchParams.get('status') || 'menunggu';
+      if (!['menunggu', 'disetujui', 'ditolak'].includes(st)) throw new HttpError(400, 'status');
+      send(res, 200, { proposals: world.proposals(st) }, { 'cache-control': 'no-store' });
+    },
+    'GET /api/peta/usulanku': (req, res) => send(res, 200, { proposals: world.mine(needs(req, 'usul_bangunan').id) }, { 'cache-control': 'no-store' })
+  });
+  async function decide(req, res, id, approve) {
+    const p = needs(req, 'setujui_bangunan'), input = await body(req);
+    const r = world.decide(id, p.id, approve, input.alasan);
+    if (r.rev) realtime?.broadcast({ t: 'layout', rev: r.rev, by: p.name });
+    realtime?.notify(r.proposer, { t: 'info', teks: approve ? `Usulan bangunanmu disetujui ${p.name} dan sudah ada di peta.` : `Usulan bangunanmu belum disetujui ${p.name}${input.alasan ? `: ${String(input.alasan).slice(0, 200)}` : '.'}` });
+    send(res, 200, { rev: r.rev });
+  }
+
   async function missionAction(req, res, id, action) {
     if (action === 'jawab') {
       const p = needs(req, 'misi'), m = playable(p, id), input = await body(req);
@@ -190,6 +230,8 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (route) return await route(req, res, url);
       const m = /^\/api\/admin\/pemain\/(\d+)$/.exec(url.pathname);
       if (m && req.method === 'POST') return await setPlayer(req, res, Number(m[1]));
+      const pd = /^\/api\/peta\/usulan\/(\d+)\/(setujui|tolak)$/.exec(url.pathname);
+      if (pd && req.method === 'POST') return await decide(req, res, Number(pd[1]), pd[2] === 'setujui');
       const mm = /^\/api\/misi\/(\d+)\/(jawab|kunjungi)$/.exec(url.pathname) || /^\/api\/kelola\/misi\/(\d+)(?:\/(hasil|hapus))?$/.exec(url.pathname);
       if (mm) {
         const action = mm[2] || 'ubah';

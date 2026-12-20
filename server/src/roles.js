@@ -4,7 +4,7 @@
 
 export const ROLES = {
   mudir:   { label: "Mudir 'Aam", rank: 5, can: ['jelajah', 'main', 'obrolan', 'misi', 'buat_misi', 'lihat_nilai', 'umumkan', 'moderasi', 'setujui_bangunan', 'atur_peran', 'semua_sisi'] },
-  asatidz: { label: 'Asatidz',    rank: 4, can: ['jelajah', 'main', 'obrolan', 'misi', 'buat_misi', 'lihat_nilai', 'umumkan', 'moderasi', 'semua_sisi'] },
+  asatidz: { label: 'Asatidz',    rank: 4, can: ['jelajah', 'main', 'obrolan', 'misi', 'buat_misi', 'lihat_nilai', 'umumkan', 'moderasi', 'usul_bangunan', 'semua_sisi'] },
   ospen:   { label: 'OSPEN',      rank: 3, can: ['jelajah', 'main', 'obrolan', 'misi', 'umumkan', 'moderasi', 'usul_bangunan'] },
   pegawai: { label: 'Pegawai',    rank: 2, can: ['jelajah', 'main', 'obrolan', 'semua_sisi'] },
   santri:  { label: 'Santri',     rank: 1, can: ['jelajah', 'main', 'obrolan', 'misi', 'usul_bangunan'] },
