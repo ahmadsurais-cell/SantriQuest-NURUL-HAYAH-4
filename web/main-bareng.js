@@ -70,8 +70,10 @@
   }
   const sys = t => line('sys', [t]);
 
+  // Avatar sesuai peran dari avatar.js; tanpa itu memakai tokoh asli peta.
+  const build = (role, female, avatar) => typeof makeAvatar === 'function' ? makeAvatar(role, female, avatar) : makeChar(female);
   function makeOther(p) {
-    const obj = makeChar(p.side === 'P');
+    const obj = build(p.role, p.side === 'P', p.avatar);
     obj.traverse(x => { if (x.geometry && x.geometry.type === 'RingGeometry') x.visible = false; });
     obj.position.set(p.x, 0, p.z); obj.rotation.y = p.d || 0;
     scene.add(obj);
@@ -115,6 +117,11 @@
       if (m.t === 'layout' || m.t === 'usulan') return;
       if (m.t === 'halo') {
         me = m.saya; clearOthers(); log.textContent = '';
+        if (!charObj || charObj.userData.role !== me.role) {
+          if (charObj) scene.remove(charObj);
+          charObj = build(me.role, me.side === 'P', me.avatar); charObj.userData.role = me.role; scene.add(charObj);
+          charObj.visible = !(mode === 'follow' && pov === 'mata');
+        }
         m.pemain.forEach(makeOther); m.obrolan.forEach(chatLine);
         unread = 0; badge.hidden = true;
         sys(`Kamu masuk ${WORLD[world]} sebagai ${me.roleLabel}.`);

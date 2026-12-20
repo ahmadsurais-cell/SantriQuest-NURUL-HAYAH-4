@@ -10,6 +10,10 @@ const IZIN = { jelajah: 'Jelajah peta', main: 'Bermain', obrolan: 'Obrolan', mis
   lihat_nilai: 'Lihat nilai', umumkan: 'Pengumuman', moderasi: 'Moderasi obrolan', setujui_bangunan: 'Setujui bangunan',
   usul_bangunan: 'Usul bangunan', atur_peran: 'Atur peran', semua_sisi: 'Masuk putra & putri' };
 
+const KULIT = ['#f1c7a0', '#d9a77c', '#a8714c'];
+const PAKAIAN = { mudir: "jas gelap, sarung batik, dan peci tinggi (putri: gamis marun dan kerudung hitam)", asatidz: 'jubah putih, sorban hijau, dan kopiah putih (putri: gamis hijau dan kerudung lebar)',
+  ospen: 'baju koko dengan rompi biru dan ban lengan emas (putri: gamis biru, kerudung putih, dan ban lengan emas)', santri: 'baju koko putih, sarung hijau, dan peci hitam (putri: gamis ungu dan kerudung merah muda)',
+  pegawai: 'seragam krem dan celana gelap (putri: gamis krem dan kerudung abu-abu)', tamu: 'pakaian abu-abu (putri: gamis abu-abu dan kerudung krem)' };
 async function api(method, path, body) {
   const res = await fetch(`/api${path}`, { method, headers: { 'x-santriquest': '1', ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
@@ -83,8 +87,16 @@ async function mulai() {
     <ul class="izin">${me.can.map(c => `<li>${esc(IZIN[c] || c)}</li>`).join('')}</ul>
     ${bisaMain ? `<a class="btn" href="/peta">Masuk ke Semesta NURUL HAYAH 4</a>` : `<p class="muted">Akunmu belum tercatat sebagai putra atau putri. Mudir 'Aam bisa menetapkannya.</p>`}
     ${me.role === 'tamu' ? `<p class="muted">Akunmu belum tersambung ke data pondok di Carios, jadi kamu masuk sebagai tamu.</p>` : ''}
+    <div class="kulit"><span class="muted">Warna kulit avatar:</span>${KULIT.map((c, i) => `<button type="button" data-kulit="${i}" aria-label="Warna kulit ${i + 1}" aria-pressed="${me.avatar?.kulit === i}" style="background:${c}"></button>`).join('')}</div>
+    <p class="muted">Pakaianmu di peta mengikuti peran: ${esc(PAKAIAN[me.role] || '')}.</p>
     <button class="btn soft" type="button" data-keluar>Keluar</button>`;
   lobi.querySelector('[data-keluar]').onclick = keluar;
+  lobi.querySelectorAll('[data-kulit]').forEach(b => b.onclick = async () => {
+    try {
+      const r = await api('POST', '/saya/avatar', { kulit: Number(b.dataset.kulit) });
+      lobi.querySelectorAll('[data-kulit]').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.kulit) === r.avatar.kulit)));
+    } catch {}
+  });
   if (me.can.includes('atur_peran')) tampilPanel(config, me);
 }
 

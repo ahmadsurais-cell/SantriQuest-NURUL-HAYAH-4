@@ -119,6 +119,14 @@ test('Mudir mengatur peran dan sisi, santri tidak boleh', async () => {
   assert.equal(me.name, 'Hani Putri'); assert.equal(me.role, 'ospen'); assert.equal(me.side, 'P');
 });
 
+test('pemain memilih warna kulit avatar', async () => {
+  const c = await login({ id: 'p-avatar', name: 'Athar', username: 'athar', role: 'santri', side: 'L' }, 'h'.repeat(43));
+  assert.deepEqual((await (await get('/api/saya', c)).json()).avatar, { kulit: 0 });
+  assert.equal((await post('/api/saya/avatar', c, { kulit: 5 })).status, 400);
+  assert.deepEqual((await (await post('/api/saya/avatar', c, { kulit: 2 })).json()).avatar, { kulit: 2 });
+  assert.deepEqual((await (await get('/api/saya', c)).json()).avatar, { kulit: 2 });
+});
+
 test('keluar mengakhiri sesi', async () => {
   const c = await login({ id: 'p-guru', name: 'Ustadz Ade', username: 'ade', role: 'guru', side: 'L' }, 'g'.repeat(43));
   assert.equal((await post('/api/keluar', c, {})).status, 200);

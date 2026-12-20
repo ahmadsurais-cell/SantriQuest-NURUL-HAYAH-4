@@ -38,3 +38,6 @@ input[type=search]{width:100%;min-height:42px;border:1px solid var(--garis);bord
 .kecil{min-height:36px;padding:0 12px;font-size:.85rem}
 .baris{display:flex;gap:8px;flex-wrap:wrap}
 .baris>*{flex:1;min-width:120px}
+.kulit{display:flex;align-items:center;gap:10px;margin:12px 0 4px;flex-wrap:wrap}
+.kulit button{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--garis);cursor:pointer}
+.kulit button[aria-pressed=true]{box-shadow:0 0 0 3px var(--hijau)}

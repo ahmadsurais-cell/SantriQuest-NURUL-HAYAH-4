@@ -93,6 +93,21 @@ Dari server: `halo`, `masuk`, `keluar`, `posisi` (dikirim 10 kali sedetik), `obr
 - Asatidz dan Mudir membuat, mengubah, dan menghapus misi di lobi (bagian **Kelola misi dan kuis**), serta melihat hasil tiap santri.
 - Saat pertama dijalankan, server mengisi contoh misi: Adab di Masjid, Fardhu Wudhu, Dasar Informatika, Pancasila, dan kunjungan ke 6 tempat. Contoh ini bisa diubah atau dihapus.
 
+## Avatar sesuai peran
+
+Di peta, pakaian setiap pemain mengikuti perannya (file `web/avatar.js`):
+
+| Peran | Putra | Putri |
+|---|---|---|
+| Mudir 'Aam | jas gelap, sarung batik, peci tinggi, pin emas | gamis marun, kerudung hitam, pin emas |
+| Asatidz | jubah putih, sorban hijau, kopiah putih | gamis hijau, kerudung lebar krem |
+| OSPEN | baju koko, rompi biru, ban lengan emas, peci | gamis biru, kerudung putih, ban lengan emas |
+| Santri | baju koko putih, sarung hijau, peci hitam | gamis ungu, kerudung merah muda |
+| Pegawai | seragam krem, celana gelap | gamis krem, kerudung abu-abu |
+| Tamu | pakaian abu-abu | gamis abu-abu, kerudung krem |
+
+Pemain memilih satu dari tiga warna kulit di lobi (`POST /api/saya/avatar {"kulit": 0|1|2}`). Perubahan terlihat saat masuk peta berikutnya.
+
 ## Peta resmi dan mode bangun
 
 - Server menyimpan **peta resmi**. Saat pertama dijalankan, isinya `layout_NURUL_HAYAH_4.json` (versi 1). Semua pemain di `/peta` melihat peta resmi ini, dan peta berganti di layar semua orang begitu ada versi baru.

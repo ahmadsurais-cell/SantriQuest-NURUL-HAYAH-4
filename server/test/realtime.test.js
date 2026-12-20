@@ -52,7 +52,7 @@ test('dua santri putra saling melihat dan bergerak', async () => {
   assert.equal(ha.saya.role, 'santri'); assert.equal(ha.dunia, 'L');
   const wb = join(b, 'L'); await wb.ready;
   const hb = await wb.next('halo');
-  assert.ok(hb.pemain.some(p => p.name === 'Fahri'));
+  assert.ok(hb.pemain.some(p => p.name === 'Fahri' && p.avatar.kulit === 0));
   assert.equal((await wa.next('masuk')).p.name, 'Andra');
   wa.say({ t: 'gerak', x: 12.345, z: -999, d: 1, m: 1 });
   const pos = await wb.next('posisi');
@@ -139,6 +139,6 @@ test('bingkai rusak atau terlalu besar memutus sambungan', async () => {
 
 test('halaman /peta memuat skrip main bareng', async () => {
   const html = await (await fetch(`http://${base}/peta`)).text();
-  assert.match(html, /<script src="\/web\/main-bareng.js"><\/script>\n<script src="\/web\/misi.js"><\/script>\n<script src="\/web\/bangun.js"><\/script>\n<\/body>/);
+  assert.match(html, /<script src="\/web\/avatar.js"><\/script>\n<script src="\/web\/main-bareng.js"><\/script>\n<script src="\/web\/misi.js"><\/script>\n<script src="\/web\/bangun.js"><\/script>\n<\/body>/);
   assert.equal((await fetch(`http://${base}/web/main-bareng.js`)).status, 200);
 });

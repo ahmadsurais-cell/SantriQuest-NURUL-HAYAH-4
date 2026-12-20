@@ -35,7 +35,10 @@ export function openDb(path) {
       at INTEGER NOT NULL
     );
   `);
+  // Kolom tambahan untuk data lama: avatar (pilihan warna kulit, JSON).
+  if (!db.prepare('PRAGMA table_info(players)').all().some(c => c.name === 'avatar')) db.exec('ALTER TABLE players ADD COLUMN avatar TEXT');
   const q = {
+    setAvatar: db.prepare('UPDATE players SET avatar = ? WHERE id = ?'),
     upsert: db.prepare(`INSERT INTO players (carios_id, name, username, carios_role, side, created_at, last_seen)
       VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (carios_id) DO UPDATE SET name = excluded.name, username = excluded.username,
@@ -56,6 +59,7 @@ export function openDb(path) {
     player: id => q.player.get(id),
     players: () => q.players.all(),
     setOverride(id, role, side) { q.setOverride.run(role, side, id); },
+    setAvatar(id, avatar) { q.setAvatar.run(JSON.stringify(avatar), id); },
     newSession(hash, playerId, expiresAt) { q.newSession.run(hash, playerId, expiresAt); },
     bySession: (hash, now = Date.now()) => q.session.get(hash, now),
     endSession(hash) { q.endSession.run(hash); },

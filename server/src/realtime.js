@@ -63,7 +63,7 @@ export function createRealtime(config, db) {
   const dirty = { L: new Set(), P: new Set() };
   const origin = new URL(config.publicUrl).origin;
 
-  const card = c => ({ id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, side: c.me.side, x: c.x, z: c.z, d: c.d });
+  const card = c => ({ id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, side: c.me.side, avatar: c.me.avatar, x: c.x, z: c.z, d: c.d });
   const everyone = (w, obj, except) => { const f = frame(JSON.stringify(obj)); for (const c of worlds[w].values()) if (c !== except) c.raw(f); };
   const info = (w, teks) => everyone(w, { t: 'info', teks });
 

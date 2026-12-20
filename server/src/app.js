@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { CariosError, connectUrl, redeem } from './carios.js';
-import { ROLES, SIDES, can, effectiveRole, view } from './roles.js';
+import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, token } from './session.js';
 import { createMissions, distToPlace, loadPlaces, validMission } from './missions.js';
 import { createWorld } from './world.js';
@@ -72,7 +72,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       let html;
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
       const i = html.lastIndexOf('</body>');
-      html = html.slice(0, i) + ['main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('') + html.slice(i);
+      html = html.slice(0, i) + ['avatar', 'main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('') + html.slice(i);
       send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
     },
     'GET /api/config': (req, res) => send(res, 200, { devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES }),
@@ -109,6 +109,12 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const t = cookies(req)[SESSION];
       if (t) db.endSession(hash(t));
       send(res, 200, { ok: true }, { 'set-cookie': cookie(SESSION, '', 0) });
+    },
+    'POST /api/saya/avatar': async (req, res) => {
+      const p = needs(req), input = await body(req);
+      if (!Number.isInteger(input.kulit) || input.kulit < 0 || input.kulit >= SKIN_TONES) throw new HttpError(400, 'avatar');
+      db.setAvatar(p.id, { kulit: input.kulit });
+      send(res, 200, view(db.player(p.id), config.mudirUsernames));
     },
     'GET /api/saya': (req, res) => send(res, 200, view(needs(req), config.mudirUsernames), { 'cache-control': 'no-store' }),
 
