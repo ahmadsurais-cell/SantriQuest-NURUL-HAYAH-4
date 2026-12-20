@@ -1,8 +1,11 @@
 /* Peta resmi dan mode bangun di Semesta NURUL HAYAH 4.
    Dimuat server game setelah misi.js. Semua pemain melihat peta resmi dari server.
    Mudir 'Aam menerbitkan hasil Mode Edit dan memutuskan usulan; Santri, OSPEN, dan Asatidz mengusulkan bangunan baru di Ruang Kosong.
-   Memakai isi peta: L, applySnapshot, rebuildEverything, fullLayout, editing, endEdit, histInit, setMode, focusOn, openModal, closeModal, el, toast, TYPES. */
+   Memakai isi peta lewat window.SQ: L, applySnapshot, rebuildEverything, fullLayout, editing, endEdit, histInit, setMode, focusOn, openModal, closeModal, el, toast, TYPES. */
 (() => {
+  const S = window.SQ;
+  if (!S) return;
+  const { L, applySnapshot, rebuildEverything, fullLayout, endEdit, histInit, setMode, focusOn, openModal, closeModal, el, toast, TYPES } = S;
   const css = document.createElement('style');
   css.textContent = `
   body.editing #mb{display:none}
@@ -28,7 +31,7 @@
   };
   const T = (tag, text, cls) => { const e = el(tag, text != null ? { text: String(text) } : {}); if (cls) e.className = cls; return e; };
   const btn = (text, onclick, cls) => { const b = el('button', { text, onclick }); b.type = 'button'; if (cls) b.className = cls; return b; };
-  const typeName = t => (typeof TYPES === 'object' && TYPES[t]) || t;
+  const typeName = t => (TYPES && TYPES[t]) || t;
   const when = t => new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
   const ERR = {
     versi: 'Peta resmi sudah berubah sejak kamu mulai. Muat peta resmi dulu, lalu ulangi perubahanmu.',
@@ -49,7 +52,7 @@
   }
   async function loadOfficial() {
     official = await api('GET', '/peta');
-    if (!editing && !preview) applyOfficial(); else pending = official.rev;
+    if (!S.editing && !preview) applyOfficial(); else pending = official.rev;
   }
 
   // ---------- perubahan dibanding peta resmi ----------
@@ -162,7 +165,7 @@
   // ---------- pratinjau usulan di peta ----------
   const banner = document.createElement('div'); banner.id = 'sq-preview'; banner.hidden = true; document.body.appendChild(banner);
   function startPreview(p) {
-    if (editing) endEdit();
+    if (S.editing) endEdit();
     preview = p;
     applySnapshot(official.layout);
     L.buildings.push(...JSON.parse(JSON.stringify(p.additions)));

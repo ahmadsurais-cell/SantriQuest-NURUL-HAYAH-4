@@ -1,5 +1,5 @@
 /* Memasang SantriQuest seperti aplikasi dari peramban HP, dan menyalakan service worker. */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if (navigator.serviceWorker && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 let ajakan = null;
 addEventListener('beforeinstallprompt', e => {
   e.preventDefault(); ajakan = e;

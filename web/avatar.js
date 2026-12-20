@@ -1,6 +1,7 @@
 /* Avatar sesuai peran untuk Semesta NURUL HAYAH 4.
-   Dimuat server game sebelum main-bareng.js; memakai pembuat bentuk dari peta (THREE, mat, mesh, cyl, box).
+   Dimuat server game sebelum main-bareng.js; memakai pembuat bentuk dari peta lewat window.SQ (THREE, mat, mesh, cyl, box).
    Bentuk dasarnya sama dengan tokoh asli peta (makeChar), jadi gerak tangan dan lompat kecil tetap jalan. */
+(() => {
 const SKIN = ['#f1c7a0', '#d9a77c', '#a8714c'];
 const OUTFIT = {
   // putra: bawah (sarung/celana), atas (baju), lengan, kepala (peci, kopiah, rambut), hiasan
@@ -18,7 +19,8 @@ const OUTFIT = {
              P: { gamis: '#9aa7b3', hijab: '#e4d7c3' } }
 };
 
-function makeAvatar(role, female, avatar) {
+window.makeAvatar = function makeAvatar(role, female, avatar) {
+  const { THREE, mat, mesh, cyl, box } = window.SQ;
   const o = (OUTFIT[role] || OUTFIT.tamu)[female ? 'P' : 'L'];
   const skin = mat(SKIN[(avatar && avatar.kulit) | 0] || SKIN[0]);
   const g = new THREE.Group();
@@ -65,4 +67,5 @@ function makeAvatar(role, female, avatar) {
   g.userData.arms = arms;
   g.userData.role = role;
   return g;
-}
+};
+})();

@@ -1,6 +1,9 @@
 /* Misi, kuis, poin, lencana, dan peringkat di peta 3D Semesta NURUL HAYAH 4.
-   Dimuat server game setelah main-bareng.js; memakai isi peta (nearest, openModal, closeModal, el, toast, player). */
+   Dimuat server game setelah main-bareng.js; memakai isi peta lewat window.SQ (nearest, openModal, closeModal, el, toast). */
 (() => {
+  const S = window.SQ;
+  if (!S) return;
+  const { nearest, openModal, el, toast } = S;
   const css = document.createElement('style');
   css.textContent = `
   .mq-item{border:1px solid #e3e8e4;border-radius:12px;padding:10px 12px;margin:0 0 8px}
@@ -149,7 +152,7 @@
   }
 
   function loop() {
-    const b = typeof nearest === 'function' ? nearest() : null;
+    const b = nearest();
     const id = b && at(b.id).length ? b.id : null;
     if (id !== here) {
       here = id;

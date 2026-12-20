@@ -1,7 +1,10 @@
 /* Main bareng di peta 3D Semesta NURUL HAYAH 4.
-   Dimuat oleh server game di akhir halaman /peta, jadi bisa memakai isi peta (THREE, scene, player, camera, makeChar, setChar, labelBox).
+   Dimuat oleh server game di akhir halaman /peta; memakai isi peta lewat window.SQ (THREE, scene, player, camera, makeChar, setChar, labelBox).
    Tanpa server (file peta dibuka langsung), skrip ini tidak dimuat dan peta tetap bisa dipakai sendirian. */
 (() => {
+  const S = window.SQ;
+  if (!S) return;
+  const { THREE, scene, camera, player, labelBox, toast, isTouch, makeChar, setChar } = S;
   const ROLE_COL = { mudir: '#8a5a00', asatidz: '#0E7A4F', ospen: '#2a5d8a', pegawai: '#5b5b5b', santri: '#3d7a3d', tamu: '#777' };
   const css = document.createElement('style');
   css.textContent = `
@@ -71,7 +74,7 @@
   const sys = t => line('sys', [t]);
 
   // Avatar sesuai peran dari avatar.js; tanpa itu memakai tokoh asli peta.
-  const build = (role, female, avatar) => typeof makeAvatar === 'function' ? makeAvatar(role, female, avatar) : makeChar(female);
+  const build = (role, female, avatar) => typeof window.makeAvatar === 'function' ? window.makeAvatar(role, female, avatar) : makeChar(female);
   function makeOther(p) {
     const obj = build(p.role, p.side === 'P', p.avatar);
     obj.traverse(x => { if (x.geometry && x.geometry.type === 'RingGeometry') x.visible = false; });
@@ -117,10 +120,11 @@
       if (m.t === 'layout' || m.t === 'usulan') return;
       if (m.t === 'halo') {
         me = m.saya; clearOthers(); log.textContent = '';
-        if (!charObj || charObj.userData.role !== me.role) {
-          if (charObj) scene.remove(charObj);
-          charObj = build(me.role, me.side === 'P', me.avatar); charObj.userData.role = me.role; scene.add(charObj);
-          charObj.visible = !(mode === 'follow' && pov === 'mata');
+        if (!S.charObj || S.charObj.userData.role !== me.role) {
+          if (S.charObj) scene.remove(S.charObj);
+          const own = build(me.role, me.side === 'P', me.avatar); own.userData.role = me.role; scene.add(own);
+          own.visible = !(S.mode === 'follow' && S.pov === 'mata');
+          S.charObj = own;
         }
         m.pemain.forEach(makeOther); m.obrolan.forEach(chatLine);
         unread = 0; badge.hidden = true;

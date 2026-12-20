@@ -2084,6 +2084,15 @@ player.dir = Math.PI;
 resize();
 setNear();
 desiredCam(camPos, camLook);
+// ---------- jembatan untuk skrip server game (main bareng, misi, mode bangun, avatar) ----------
+// Peta tetap jalan sendiri tanpa server; skrip server memakai isi peta hanya lewat window.SQ.
+window.SQ = Object.freeze({
+  THREE, scene, camera, player, labelBox, L, TYPES, isTouch,
+  get charObj() { return charObj; }, set charObj(v) { charObj = v; },
+  get mode() { return mode; }, get pov() { return pov; }, get editing() { return editing; },
+  makeChar, setChar, mat, mesh, box, cyl, nearest, openModal, closeModal, el, toast,
+  applySnapshot, rebuildEverything, fullLayout, endEdit, histInit, setMode, focusOn
+});
 requestAnimationFrame(tick);
 })();
 </script>
