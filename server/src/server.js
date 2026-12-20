@@ -3,12 +3,15 @@ import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
+import { createRealtime } from './realtime.js';
 
 const config = loadConfig();
 const db = openDb(config.dbPath);
 const server = createServer(createApp(config, db));
+const realtime = createRealtime(config, db);
+server.on('upgrade', realtime.upgrade);
 setInterval(() => db.purge(), 3600e3).unref();
 server.listen(config.port, config.host, () => {
   console.log(`SantriQuest berjalan di ${config.publicUrl} (Carios: ${config.cariosUrl}${config.devLogin ? ', login coba aktif' : ''})`);
 });
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => { db.close(); process.exit(0); }));
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { realtime.close(); server.close(() => { db.close(); process.exit(0); }); }));

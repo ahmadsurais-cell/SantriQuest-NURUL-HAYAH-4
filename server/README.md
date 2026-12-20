@@ -67,12 +67,29 @@ Santri dan OSPEN hanya masuk dunia sisinya sendiri (putra atau putri). Akun tanp
 Mudir di `MUDIR_USERNAMES` tidak bisa diubah dari panel, dan Mudir tidak bisa mengubah peran dirinya sendiri.
 Setiap perubahan dari panel dicatat di tabel `role_log`.
 
+## Main bareng
+
+Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket) memakai sesi yang sama.
+
+- Ada dua dunia: **Dunia Putra** (L) dan **Dunia Putri** (P). Pemain hanya melihat dan mengobrol dengan yang satu dunia.
+- Mudir, Asatidz, dan Pegawai bisa pindah dunia dengan tombol "Pindah ke…". Santri dan OSPEN tetap di dunianya.
+- Pemain lain tampil dengan nama berwarna sesuai peran, berjalan halus, dan pesannya muncul sebagai gelembung di atas kepala.
+- Obrolan: maksimal 200 huruf, satu pesan tiap 0,8 detik dan 5 pesan tiap 10 detik. 40 pesan terakhir tiap dunia hanya disimpan di memori server (hilang saat server dimulai ulang).
+- Tamu bisa berjalan-jalan tapi tidak bisa mengobrol.
+- Moderator (Mudir, Asatidz, OSPEN) bisa **hapus** pesan dan **bisukan 10 menit**, hanya untuk peran di bawahnya.
+- Satu akun hanya satu sambungan per dunia: membuka di tempat lain menutup yang lama.
+- File peta yang dibuka langsung tanpa server tetap bisa dipakai sendirian.
+
+Pesan di `/ws` berupa JSON. Dari pemain: `gerak {x,z,d,m}`, `obrol {teks}`, `bisukan {id,menit}`, `hapus {id,at}`.
+Dari server: `halo`, `masuk`, `keluar`, `posisi` (dikirim 10 kali sedetik), `obrol`, `hapus`, `info`, `tolak`.
+
 ## Alamat
 
 | Alamat | Isi |
 |---|---|
 | `GET /` | lobi: masuk, peran, panel Mudir |
-| `GET /peta` | peta 3D Semesta NURUL HAYAH 4 |
+| `GET /peta` | peta 3D Semesta NURUL HAYAH 4, dengan main bareng |
+| `GET /ws?dunia=L` | saluran main bareng (WebSocket) |
 | `GET /masuk/carios`, `GET /masuk` | alur masuk Carios |
 | `GET /api/saya` | data pemain yang sedang masuk |
 | `POST /api/keluar` | keluar |

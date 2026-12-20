@@ -1,0 +1,161 @@
+/* Main bareng: saluran WebSocket di /ws, satu dunia untuk putra (L) dan satu untuk putri (P).
+   WebSocket ditulis sendiri (RFC 6455, hanya pesan teks pendek) supaya server tetap tanpa paket tambahan. */
+import { createHash } from 'node:crypto';
+import { ROLES, can, effectiveRole, view } from './roles.js';
+import { playerOf } from './session.js';
+
+const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const MAX_FRAME = 2048, LIMIT = 150, HISTORY = 40, TICK_MS = 100, IDLE_MS = 60_000, PING_MS = 25_000;
+const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
+const clean = s => String(s).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+
+function frame(text, opcode = 1) {
+  const data = Buffer.from(text);
+  const len = data.length;
+  const head = len < 126 ? Buffer.from([0x80 | opcode, len])
+    : len < 65536 ? Buffer.from([0x80 | opcode, 126, len >> 8, len & 255])
+    : (() => { const b = Buffer.alloc(10); b[0] = 0x80 | opcode; b[1] = 127; b.writeBigUInt64BE(BigInt(len), 2); return b; })();
+  return Buffer.concat([head, data]);
+}
+
+class Conn {
+  constructor(socket, onText, onClose) {
+    this.socket = socket; this.buf = Buffer.alloc(0); this.open = true; this.seen = Date.now();
+    socket.on('data', d => this.read(d));
+    socket.on('close', () => { if (this.open) { this.open = false; onClose(this); } });
+    socket.on('error', () => socket.destroy());
+    this.onText = onText;
+  }
+  read(d) {
+    this.buf = Buffer.concat([this.buf, d]);
+    if (this.buf.length > MAX_FRAME + 14) return this.close(1009);
+    while (this.buf.length >= 2) {
+      const b0 = this.buf[0], b1 = this.buf[1], fin = b0 & 0x80, op = b0 & 0x0f, masked = b1 & 0x80;
+      let len = b1 & 0x7f, off = 2;
+      if (!masked || (b0 & 0x70)) return this.close(1002);
+      if (len === 126) { if (this.buf.length < 4) return; len = this.buf.readUInt16BE(2); off = 4; }
+      else if (len === 127) return this.close(1009);
+      if (len > MAX_FRAME) return this.close(1009);
+      if (this.buf.length < off + 4 + len) return;
+      const mask = this.buf.subarray(off, off + 4), data = Buffer.from(this.buf.subarray(off + 4, off + 4 + len));
+      for (let i = 0; i < len; i++) data[i] ^= mask[i & 3];
+      this.buf = this.buf.subarray(off + 4 + len);
+      this.seen = Date.now();
+      if (!fin || op === 0) return this.close(1003);
+      if (op === 8) return this.close(1000);
+      if (op === 9) { this.raw(frame(data, 10)); continue; }
+      if (op === 10) continue;
+      if (op !== 1) return this.close(1003);
+      this.onText(this, data.toString('utf8'));
+    }
+  }
+  raw(b) { if (this.open && this.socket.writable) this.socket.write(b); }
+  send(obj) { this.raw(frame(JSON.stringify(obj))); }
+  close(code = 1000) {
+    if (!this.socket.destroyed) { const b = Buffer.alloc(2); b.writeUInt16BE(code); this.raw(frame(b, 8)); this.socket.end(); setTimeout(() => this.socket.destroy(), 1000).unref(); }
+  }
+}
+
+export function createRealtime(config, db) {
+  const worlds = { L: new Map(), P: new Map() };   // dunia -> id pemain -> Conn
+  const history = { L: [], P: [] };
+  const muted = new Map();                          // id pemain -> sampai kapan (ms)
+  const dirty = { L: new Set(), P: new Set() };
+  const origin = new URL(config.publicUrl).origin;
+
+  const card = c => ({ id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, side: c.me.side, x: c.x, z: c.z, d: c.d });
+  const everyone = (w, obj, except) => { const f = frame(JSON.stringify(obj)); for (const c of worlds[w].values()) if (c !== except) c.raw(f); };
+  const info = (w, teks) => everyone(w, { t: 'info', teks });
+
+  function onText(c, text) {
+    let m; try { m = JSON.parse(text); } catch { return c.close(1007); }
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'gerak') {
+      const x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT), d = num(m.d, -1e3, 1e3);
+      if (x === null || z === null || d === null) return;
+      c.x = Math.round(x * 100) / 100; c.z = Math.round(z * 100) / 100; c.d = Math.round(d * 100) / 100; c.m = m.m ? 1 : 0;
+      dirty[c.world].add(c.me.id);
+    } else if (m.t === 'obrol') {
+      if (!can(c.me.role, 'obrolan')) return c.send({ t: 'tolak', alasan: 'Peranmu belum bisa mengobrol.' });
+      const until = muted.get(c.me.id) || 0, now = Date.now();
+      if (until > now) return c.send({ t: 'tolak', alasan: `Kamu dibisukan sampai ${new Date(until).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}.` });
+      c.chat = (c.chat || []).filter(at => now - at < 10_000);
+      if (c.chat.length >= 5 || now - (c.chat.at(-1) || 0) < 800) return c.send({ t: 'tolak', alasan: 'Terlalu cepat. Tunggu sebentar.' });
+      const teks = typeof m.teks === 'string' ? clean(m.teks).slice(0, 200) : '';
+      if (!teks) return;
+      c.chat.push(now);
+      const msg = { t: 'obrol', id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, teks, at: now };
+      history[c.world].push(msg); if (history[c.world].length > HISTORY) history[c.world].shift();
+      everyone(c.world, msg);
+    } else if (m.t === 'bisukan') {
+      if (!can(c.me.role, 'moderasi')) return c.send({ t: 'tolak', alasan: 'Hanya moderator yang bisa membisukan.' });
+      const target = worlds[c.world].get(m.id), menit = num(m.menit, 0, 60);
+      if (!target || menit === null) return;
+      if (ROLES[target.me.role].rank >= ROLES[c.me.role].rank) return c.send({ t: 'tolak', alasan: 'Tidak bisa membisukan peran yang setara atau lebih tinggi.' });
+      if (menit === 0) { muted.delete(target.me.id); info(c.world, `${target.me.name} boleh mengobrol lagi.`); return; }
+      muted.set(target.me.id, Date.now() + menit * 60_000);
+      info(c.world, `${target.me.name} dibisukan ${menit} menit oleh ${c.me.name}.`);
+    } else if (m.t === 'hapus') {
+      // Moderator menghapus pesan dari riwayat dan layar semua orang.
+      if (!can(c.me.role, 'moderasi')) return;
+      const i = history[c.world].findIndex(h => h.at === m.at && h.id === m.id);
+      if (i >= 0) { history[c.world].splice(i, 1); everyone(c.world, { t: 'hapus', id: m.id, at: m.at }); }
+    }
+  }
+
+  function onClose(c) {
+    if (worlds[c.world].get(c.me.id) !== c) return;
+    worlds[c.world].delete(c.me.id); dirty[c.world].delete(c.me.id);
+    everyone(c.world, { t: 'keluar', id: c.me.id });
+  }
+
+  const tick = setInterval(() => {
+    for (const w of ['L', 'P']) {
+      if (!dirty[w].size) continue;
+      const d = [...dirty[w]].map(id => worlds[w].get(id)).filter(Boolean).map(c => [c.me.id, c.x, c.z, c.d, c.m]);
+      dirty[w].clear();
+      if (d.length) everyone(w, { t: 'posisi', d });
+    }
+  }, TICK_MS);
+  const ping = setInterval(() => {
+    const now = Date.now(), f = frame('', 9);
+    for (const w of ['L', 'P']) for (const c of worlds[w].values()) { if (now - c.seen > IDLE_MS) c.socket.destroy(); else c.raw(f); }
+    for (const [id, until] of muted) if (until < now) muted.delete(id);
+  }, PING_MS);
+  tick.unref(); ping.unref();
+
+  function refuse(socket, status, text) {
+    socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+  }
+
+  function upgrade(req, socket) {
+    socket.on('error', () => socket.destroy());
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname !== '/ws') return refuse(socket, 404, 'Not Found');
+    const o = req.headers.origin;
+    if (o && o !== origin && (config.production || o !== `http://${req.headers.host}`)) return refuse(socket, 403, 'Forbidden');
+    const key = req.headers['sec-websocket-key'];
+    if (req.headers.upgrade?.toLowerCase() !== 'websocket' || !key || req.headers['sec-websocket-version'] !== '13') return refuse(socket, 400, 'Bad Request');
+    const player = playerOf(db, req);
+    if (!player) return refuse(socket, 401, 'Unauthorized');
+    const me = view(player, config.mudirUsernames);
+    const w = url.searchParams.get('dunia') || me.worlds[0];
+    if (!me.worlds.includes(w) || !can(me.role, 'jelajah')) return refuse(socket, 403, 'Forbidden');
+    const accept = createHash('sha1').update(key + GUID).digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    socket.setNoDelay(true);
+    const c = new Conn(socket, onText, onClose);
+    Object.assign(c, { me, world: w, x: num(Number(url.searchParams.get('x')), -LIMIT, LIMIT) ?? 0, z: num(Number(url.searchParams.get('z')), -LIMIT, LIMIT) ?? 0, d: 0, m: 0 });
+    const old = worlds[w].get(me.id);
+    worlds[w].set(me.id, c);
+    if (old) { old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(4000); }
+    c.send({ t: 'halo', saya: me, dunia: w, pemain: [...worlds[w].values()].filter(x => x !== c).map(card), obrolan: history[w] });
+    if (!old) everyone(w, { t: 'masuk', p: card(c) }, c);
+  }
+
+  return {
+    upgrade,
+    count: w => worlds[w].size,
+    close() { clearInterval(tick); clearInterval(ping); for (const w of ['L', 'P']) for (const c of worlds[w].values()) c.close(1001); }
+  };
+}

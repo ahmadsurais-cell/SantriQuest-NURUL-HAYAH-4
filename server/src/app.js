@@ -1,27 +1,16 @@
 /* Server HTTP SantriQuest. Tanpa paket tambahan: hanya modul bawaan Node 24. */
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { CariosError, connectUrl, redeem } from './carios.js';
 import { ROLES, SIDES, can, effectiveRole, view } from './roles.js';
+import { SESSION, cookies, hash, playerOf, token } from './session.js';
 
-const SESSION = 'sq_sesi', STATE = 'sq_state', STATE_SECONDS = 600;
+const STATE = 'sq_state', STATE_SECONDS = 600;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
-const hash = token => createHash('sha256').update(token).digest('base64url');
-const token = () => randomBytes(32).toString('base64url');
-
 class HttpError extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
-
-function cookies(req) {
-  const out = {};
-  for (const part of (req.headers.cookie || '').split(';')) {
-    const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
-  }
-  return out;
-}
 
 function sameText(a, b) {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
@@ -42,10 +31,7 @@ export function createApp(config, db, { fetchImpl = fetch } = {}) {
   }
   const redirect = (res, to, headers = {}) => send(res, 302, '', { location: to, 'cache-control': 'no-store', ...headers });
 
-  function who(req) {
-    const t = cookies(req)[SESSION];
-    return t ? db.bySession(hash(t)) ?? null : null;
-  }
+  const who = req => playerOf(db, req);
   function needs(req, what) {
     const p = who(req);
     if (!p) throw new HttpError(401, 'belum_masuk');
@@ -76,7 +62,14 @@ export function createApp(config, db, { fetchImpl = fetch } = {}) {
 
   const routes = {
     'GET /': (req, res) => file(res, join(config.root, 'web', 'index.html'), page),
-    'GET /peta': (req, res) => file(res, join(config.root, 'index.html'), { 'x-frame-options': 'SAMEORIGIN' }),
+    'GET /peta': async (req, res) => {
+      // Peta 3D yang sama dengan file index.html, ditambah skrip main bareng.
+      let html;
+      try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
+      const i = html.lastIndexOf('</body>');
+      html = html.slice(0, i) + '<script src="/web/main-bareng.js"></script>\n' + html.slice(i);
+      send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
+    },
     'GET /api/config': (req, res) => send(res, 200, { devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES }),
 
     'GET /masuk/carios': (req, res) => {
