@@ -141,6 +141,8 @@ test('login coba mati bila DEV_LOGIN tidak dinyalakan, berkas di luar web tidak 
   const page = await get('/');
   assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
   assert.equal((await get('/peta')).status, 200);
+  const priv = await get('/privasi');
+  assert.equal(priv.status, 200); assert.match(await priv.text(), /Kebijakan Privasi SantriQuest/);
 });
 
 test('konfigurasi menolak rahasia pendek dan production tanpa https', () => {

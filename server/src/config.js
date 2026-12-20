@@ -19,7 +19,9 @@ export function loadConfig(env = process.env) {
     dbPath: env.DB_PATH || fileURLToPath(new URL('../data/santriquest.db', import.meta.url)),
     devLogin: !production && env.DEV_LOGIN === '1',
     root,
-    sessionDays: Number(env.SESSION_DAYS || 30)
+    sessionDays: Number(env.SESSION_DAYS || 30),
+    // Hapus otomatis data pemain yang tidak masuk selama sekian hari (0 = tidak pernah).
+    retentionDays: Number(env.DATA_RETENTION_DAYS || 0)
   };
   config.redirect = `${publicUrl}/masuk`;
   if (production && !config.appSecret) throw new Error('CARIOS_APP_SECRET wajib diisi di production.');

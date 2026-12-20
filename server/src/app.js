@@ -120,6 +120,32 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       db.setAvatar(p.id, { kulit: input.kulit });
       send(res, 200, view(db.player(p.id), config.mudirUsernames));
     },
+    'GET /api/saya/data': (req, res) => {
+      const p = needs(req);
+      const data = {
+        diunduh: new Date().toISOString(),
+        profil: { nama: p.name, username: p.username, peranCarios: p.carios_role, sisiCarios: p.side, peranDariMudir: p.role_override, sisiDariMudir: p.side_override,
+          avatar: view(p, config.mudirUsernames).avatar, sembunyikanDariPeringkat: !!p.hide_rank, dibuat: new Date(p.created_at).toISOString(), terakhirMasuk: new Date(p.last_seen).toISOString() },
+        prestasi: missions.achievements(p),
+        jawabanMisi: missions.attemptsOf(p.id).map(a => ({ ...a, at: new Date(a.at).toISOString() })),
+        usulanBangunan: world.mine(p.id),
+        catatan: 'Obrolan dan posisi di peta tidak disimpan di server. Kata sandi tetap di Carios.'
+      };
+      send(res, 200, data, { 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="data-santriquest.json"' });
+    },
+    'POST /api/saya/privasi': async (req, res) => {
+      const p = needs(req), input = await body(req);
+      if (typeof input.sembunyikanPeringkat !== 'boolean') throw new HttpError(400, 'privasi');
+      db.setHideRank(p.id, input.sembunyikanPeringkat);
+      send(res, 200, view(db.player(p.id), config.mudirUsernames));
+    },
+    'POST /api/saya/hapus': async (req, res) => {
+      const p = needs(req), input = await body(req);
+      if (input.konfirmasi !== 'HAPUS') throw new HttpError(400, 'konfirmasi');
+      db.removePlayer(p.id);
+      send(res, 200, { ok: true }, { 'set-cookie': cookie(SESSION, '', 0) });
+    },
+    'GET /privasi': (req, res) => file(res, join(config.root, 'web', 'privasi.html'), page),
     'GET /api/saya': (req, res) => send(res, 200, view(needs(req), config.mudirUsernames), { 'cache-control': 'no-store' }),
 
     'GET /api/admin/pemain': (req, res) => {

@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { ROLES, can, effectiveRole, view } from './roles.js';
 import { playerOf } from './session.js';
+import { filterChat } from './privacy.js';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_FRAME = 2048, LIMIT = 150, HISTORY = 40, TICK_MS = 100, IDLE_MS = 60_000, PING_MS = 25_000;
@@ -60,6 +61,7 @@ export function createRealtime(config, db) {
   const worlds = { L: new Map(), P: new Map() };   // dunia -> id pemain -> Conn
   const history = { L: [], P: [] };
   const muted = new Map();                          // id pemain -> sampai kapan (ms)
+  const pendingReports = [];                        // laporan saat tidak ada moderator, disampaikan saat moderator masuk
   const dirty = { L: new Set(), P: new Set() };
   const origin = new URL(config.publicUrl).origin;
 
@@ -81,8 +83,10 @@ export function createRealtime(config, db) {
       if (until > now) return c.send({ t: 'tolak', alasan: `Kamu dibisukan sampai ${new Date(until).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}.` });
       c.chat = (c.chat || []).filter(at => now - at < 10_000);
       if (c.chat.length >= 5 || now - (c.chat.at(-1) || 0) < 800) return c.send({ t: 'tolak', alasan: 'Terlalu cepat. Tunggu sebentar.' });
-      const teks = typeof m.teks === 'string' ? clean(m.teks).slice(0, 200) : '';
-      if (!teks) return;
+      const raw = typeof m.teks === 'string' ? clean(m.teks).slice(0, 200) : '';
+      if (!raw) return;
+      const { text: teks, changed } = filterChat(raw, ROLES[c.me.role].rank);
+      if (changed) c.send({ t: 'info', teks: 'Sebagian pesanmu disamarkan: kata kasar, nomor HP, email, dan tautan tidak ditampilkan.' });
       c.chat.push(now);
       const msg = { t: 'obrol', id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, teks, at: now };
       history[c.world].push(msg); if (history[c.world].length > HISTORY) history[c.world].shift();
@@ -95,6 +99,18 @@ export function createRealtime(config, db) {
       if (menit === 0) { muted.delete(target.me.id); info(c.world, `${target.me.name} boleh mengobrol lagi.`); return; }
       muted.set(target.me.id, Date.now() + menit * 60_000);
       info(c.world, `${target.me.name} dibisukan ${menit} menit oleh ${c.me.name}.`);
+    } else if (m.t === 'lapor') {
+      // Siapa saja boleh melaporkan pesan; laporan dikirim ke moderator yang sedang di dunia yang sama.
+      const msg = history[c.world].find(h => h.at === m.at && h.id === m.id);
+      if (!msg || msg.id === c.me.id) return;
+      const now = Date.now();
+      if (now - (c.lastReport || 0) < 5000) return c.send({ t: 'tolak', alasan: 'Tunggu sebentar sebelum melapor lagi.' });
+      c.lastReport = now;
+      let sent = 0;
+      for (const x of worlds[c.world].values()) if (x !== c && can(x.me.role, 'moderasi')) { x.send({ t: 'laporan', id: msg.id, at: msg.at, name: msg.name, teks: msg.teks, oleh: c.me.name }); sent++; }
+      c.send({ t: 'info', teks: sent ? 'Laporan terkirim ke moderator.' : 'Laporan dicatat, tetapi belum ada moderator yang sedang masuk.' });
+      if (!sent) pendingReports.push({ world: c.world, id: msg.id, at: msg.at, name: msg.name, teks: msg.teks, oleh: c.me.name });
+      if (pendingReports.length > 50) pendingReports.shift();
     } else if (m.t === 'hapus') {
       // Moderator menghapus pesan dari riwayat dan layar semua orang.
       if (!can(c.me.role, 'moderasi')) return;
@@ -150,6 +166,11 @@ export function createRealtime(config, db) {
     worlds[w].set(me.id, c);
     if (old) { old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(4000); }
     c.send({ t: 'halo', saya: me, dunia: w, pemain: [...worlds[w].values()].filter(x => x !== c).map(card), obrolan: history[w] });
+    db.touch?.(me.id);
+    if (can(me.role, 'moderasi')) for (let i = pendingReports.length - 1; i >= 0; i--) {
+      const r = pendingReports[i];
+      if (r.world === w && history[w].some(h => h.at === r.at && h.id === r.id)) { c.send({ t: 'laporan', ...r }); pendingReports.splice(i, 1); }
+    }
     if (!old) everyone(w, { t: 'masuk', p: card(c) }, c);
   }
 

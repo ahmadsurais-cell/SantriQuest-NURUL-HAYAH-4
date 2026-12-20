@@ -41,3 +41,8 @@ input[type=search]{width:100%;min-height:42px;border:1px solid var(--garis);bord
 .kulit{display:flex;align-items:center;gap:10px;margin:12px 0 4px;flex-wrap:wrap}
 .kulit button{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--garis);cursor:pointer}
 .kulit button[aria-pressed=true]{box-shadow:0 0 0 3px var(--hijau)}
+.privasi{margin:12px 0;border:1px solid var(--garis);border-radius:12px;padding:8px 12px}
+.privasi summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.cek{display:flex;gap:8px;align-items:center;margin:8px 0}
+.cek input{width:20px;height:20px}
+a{color:var(--hijau)}

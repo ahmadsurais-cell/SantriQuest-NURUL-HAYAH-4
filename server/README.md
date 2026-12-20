@@ -21,7 +21,7 @@ DEV_LOGIN=1 npm start
 Buka http://localhost:8080, pilih nama, peran, dan putra atau putri di bagian "Login coba".
 Login coba tidak pernah aktif jika `NODE_ENV=production`.
 
-Uji otomatis: `npm test`.
+Uji otomatis: `npm test` (server, tanpa paket tambahan). Uji peta 3D asli di peramban tiruan: `npm install`, lalu `npm run test:klien`.
 
 ## Menyambungkan ke Carios
 
@@ -124,6 +124,16 @@ Pemain memilih satu dari tiga warna kulit di lobi (`POST /api/saya/avatar {"kuli
 - Lobi dan peta punya manifest aplikasi (`/manifest.webmanifest`) dan ikon Kunci Q. Di Chrome Android muncul tombol **Pasang di HP**.
 - Service worker (`/sw.js`) menyimpan lobi, peta, dan skrip di perangkat, jadi peta tetap bisa dijelajahi sendiri tanpa sinyal. Data pemain (`/api`), masuk (`/masuk`), dan main bareng (`/ws`) tidak pernah disimpan di perangkat.
 - Proyek APK Android ada di folder `android/` di akar repo.
+
+## Privasi
+
+Kebijakan lengkap ada di halaman `/privasi` (file `web/privasi.html`). Ringkasnya:
+
+- Dari Carios hanya diterima id samaran, nama, username, peran, dan putra atau putri. Kata sandi tidak pernah sampai ke SantriQuest.
+- Obrolan dan posisi di peta tidak disimpan ke disk. Riwayat 40 pesan terakhir hanya ada di memori server.
+- Saringan obrolan (`server/src/privacy.js`): kata kasar disamarkan; nomor HP, email, dan tautan disembunyikan (Mudir dan Asatidz boleh tautan). Pemain bisa **lapor** pesan; laporan dikirim ke moderator di dunia yang sama, atau disimpan di memori sampai ada moderator yang masuk.
+- Di lobi, bagian **Privasi dan dataku**: unduh data sendiri (`GET /api/saya/data`), sembunyikan nama dari peringkat (`POST /api/saya/privasi`), dan hapus data (`POST /api/saya/hapus {"konfirmasi":"HAPUS"}`).
+- `DATA_RETENTION_DAYS` di `.env` menghapus otomatis data pemain yang lama tidak masuk (0 = tidak pernah).
 
 ## Alamat
 

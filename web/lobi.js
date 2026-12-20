@@ -70,16 +70,17 @@ async function tampilPanel(config, me) {
 
 async function mulai() {
   const config = await api('GET', '/config');
-  const gagal = new URLSearchParams(location.search).get('gagal');
-  if (gagal) history.replaceState(null, '', '/');
+  const q = new URLSearchParams(location.search), gagal = q.get('gagal'), dihapus = q.has('dihapus');
+  if (gagal || dihapus) history.replaceState(null, '', '/');
   let me = null;
   try { me = await api('GET', '/saya'); } catch (e) { if (e.status !== 401) { lobi.innerHTML = OFFLINE; return; } }
   if (!me) {
     lobi.innerHTML = `<h1>Selamat datang di SantriQuest</h1>
       <p>Jelajahi Semesta NURUL HAYAH 4 bersama asatidz, OSPEN, dan teman santri.</p>
       ${gagal ? `<p class="salah">${esc(GAGAL[gagal] || 'Gagal masuk. Silakan coba lagi.')}</p>` : ''}
+      ${dihapus ? '<p class="muted">Datamu di SantriQuest sudah dihapus.</p>' : ''}
       <a class="btn" href="/masuk/carios">Masuk dengan Carios</a>
-      <p class="muted">Kata sandi tetap di Carios. SantriQuest hanya menerima nama, username, peran, dan putra atau putri.</p>${coba(config)}`;
+      <p class="muted">Kata sandi tetap di Carios. SantriQuest hanya menerima nama, username, peran, dan putra atau putri. <a href="/privasi">Kebijakan privasi</a>.</p>${coba(config)}`;
     return;
   }
   const bisaMain = me.worlds.length > 0;
@@ -90,8 +91,31 @@ async function mulai() {
     ${me.role === 'tamu' ? `<p class="muted">Akunmu belum tersambung ke data pondok di Carios, jadi kamu masuk sebagai tamu.</p>` : ''}
     <div class="kulit"><span class="muted">Warna kulit avatar:</span>${KULIT.map((c, i) => `<button type="button" data-kulit="${i}" aria-label="Warna kulit ${i + 1}" aria-pressed="${me.avatar?.kulit === i}" style="background:${c}"></button>`).join('')}</div>
     <p class="muted">Pakaianmu di peta mengikuti peran: ${esc(PAKAIAN[me.role] || '')}.</p>
+    <details class="privasi"><summary>Privasi dan dataku</summary>
+      <p class="muted">Obrolan dan posisimu di peta tidak disimpan. Yang disimpan: nama, peran, nilai misi, usulan bangunan, dan pilihan avatar. <a href="/privasi">Baca kebijakan privasi</a>.</p>
+      ${me.role === 'santri' || me.role === 'ospen' ? `<label class="cek"><input type="checkbox" data-sembunyi${me.hideRank ? ' checked' : ''}> Sembunyikan namaku dari papan peringkat</label>` : ''}
+      <a class="btn soft kecil" href="/api/saya/data" download="data-santriquest.json">Unduh dataku</a>
+      <button class="btn soft kecil" type="button" data-hapus-data>Hapus dataku dari SantriQuest</button>
+      <p class="salah" data-hapus-ket hidden></p>
+    </details>
     <button class="btn soft" type="button" data-keluar>Keluar</button>${navigator.userAgent.includes('SantriQuestAndroid') ? '<a class="btn soft" href="santriquest://atur-ulang">Ganti server</a>' : ''}`;
   lobi.querySelector('[data-keluar]').onclick = keluar;
+  const sembunyi = lobi.querySelector('[data-sembunyi]');
+  if (sembunyi) sembunyi.onchange = async () => {
+    try { await api('POST', '/saya/privasi', { sembunyikanPeringkat: sembunyi.checked }); } catch { sembunyi.checked = !sembunyi.checked; }
+  };
+  const hapus = lobi.querySelector('[data-hapus-data]'), ket = lobi.querySelector('[data-hapus-ket]');
+  hapus.onclick = async () => {
+    if (!hapus.dataset.yakin) {
+      hapus.dataset.yakin = '1'; hapus.textContent = 'Tekan lagi: hapus permanen';
+      ket.textContent = 'Nilai misi, poin, lencana, usulan, dan pilihan avatarmu akan dihapus dan tidak bisa dikembalikan. Akun Carios-mu tetap ada.'; ket.hidden = false;
+      setTimeout(() => { delete hapus.dataset.yakin; hapus.textContent = 'Hapus dataku dari SantriQuest'; ket.hidden = true; }, 8000);
+      return;
+    }
+    hapus.disabled = true;
+    try { await api('POST', '/saya/hapus', { konfirmasi: 'HAPUS' }); location.replace('/?dihapus=1'); }
+    catch { hapus.disabled = false; ket.textContent = 'Belum terhapus. Coba lagi.'; }
+  };
   lobi.querySelectorAll('[data-kulit]').forEach(b => b.onclick = async () => {
     try {
       const r = await api('POST', '/saya/avatar', { kulit: Number(b.dataset.kulit) });

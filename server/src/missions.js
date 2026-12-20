@@ -110,6 +110,7 @@ export function createMissions(db, places, mudirUsernames) {
     best: sql.prepare('SELECT MAX(points) AS points, MAX(correct * 1.0 / total) AS ratio, MAX(at) AS last FROM attempts WHERE player_id = ? AND mission_id = ?'),
     bestAll: sql.prepare(`SELECT a.player_id, a.mission_id, MAX(a.points) AS points, MAX(a.correct = a.total) AS perfect, m.kind, m.building
       FROM attempts a JOIN missions m ON m.id = a.mission_id WHERE m.active = 1 GROUP BY a.player_id, a.mission_id`),
+    mine: sql.prepare(`SELECT a.correct, a.total, a.points, a.at, m.title, m.kind, m.building FROM attempts a JOIN missions m ON m.id = a.mission_id WHERE a.player_id = ? ORDER BY a.at`),
     results: sql.prepare(`SELECT a.player_id, p.name, p.username, MAX(a.correct) AS correct, MAX(a.total) AS total, MAX(a.points) AS points, COUNT(*) AS tries, MAX(a.at) AS last
       FROM attempts a JOIN players p ON p.id = a.player_id WHERE a.mission_id = ? GROUP BY a.player_id ORDER BY points DESC, lower(p.name)`)
   };
@@ -160,17 +161,22 @@ export function createMissions(db, places, mudirUsernames) {
       const rows = q.bestAll.all();
       const list = db.players().filter(p => {
         const role = effectiveRole(p, mudirUsernames);
-        return (role === 'santri' || role === 'ospen') && (p.side_override ?? p.side) === world;
-      }).map(p => { const s = stats(p.id, rows); return { id: p.id, name: p.name, roleLabel: ROLES[effectiveRole(p, mudirUsernames)].label, points: s.points, badges: badges(s).length }; })
+        return (role === 'santri' || role === 'ospen') && (p.side_override ?? p.side) === world && (!p.hide_rank || p.id === playerId);
+      }).map(p => { const s = stats(p.id, rows); return { id: p.id, hidden: !!p.hide_rank, name: p.name, roleLabel: ROLES[effectiveRole(p, mudirUsernames)].label, points: s.points, badges: badges(s).length }; })
         .filter(x => x.points > 0).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'id'));
-      const mine = list.findIndex(x => x.id === playerId);
-      return { top: list.slice(0, 20).map((x, i) => ({ rank: i + 1, ...x })), mine: mine >= 0 ? { rank: mine + 1, ...list[mine] } : null };
+      // Pemain yang menyembunyikan nama tetap melihat poinnya sendiri, tetapi tidak muncul di daftar orang lain.
+      const shown = list.filter(x => !x.hidden);
+      const mine = list.find(x => x.id === playerId);
+      const rank = shown.findIndex(x => x.id === playerId);
+      return { top: shown.slice(0, 20).map((x, i) => ({ rank: i + 1, ...x })), mine: mine ? { rank: rank >= 0 ? rank + 1 : null, ...mine } : null };
     },
     // Untuk Asatidz dan Mudir.
     all: () => q.active.all().map(parse).map(m => ({ ...m, place: places.get(m.building)?.name ?? m.building })),
     create(by, m) { const now = Date.now(); return parse(q.insert.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, by, now, now)); },
     update(id, m) { return parse(q.update.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, Date.now(), id)); },
     retire(id) { q.retire.run(Date.now(), id); },
-    results: id => q.results.all(id)
+    results: id => q.results.all(id),
+    /** Semua jawaban dan kunjungan seorang pemain, untuk fitur Unduh dataku. */
+    attemptsOf: playerId => q.mine.all(playerId).map(a => ({ ...a, place: places.get(a.building)?.name ?? a.building }))
   };
 }

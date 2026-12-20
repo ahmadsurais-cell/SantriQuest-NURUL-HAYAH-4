@@ -42,7 +42,8 @@ export function view(player, mudirUsernames) {
     role, roleLabel: ROLES[role].label, side, sideLabel: SIDES[side] ?? null,
     can: ROLES[role].can, worlds: worldsFor(role, side),
     lockedMudir: !!(player.username && mudirUsernames.has(player.username.toLowerCase())),
-    avatar: readAvatar(player.avatar)
+    avatar: readAvatar(player.avatar),
+    hideRank: !!player.hide_rank
   };
 }
 

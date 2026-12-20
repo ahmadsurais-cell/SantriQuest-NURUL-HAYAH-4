@@ -67,6 +67,10 @@
       const mute = document.createElement('button'); mute.type = 'button'; mute.className = 'mod'; mute.textContent = 'bisukan 10 menit';
       mute.onclick = () => send({ t: 'bisukan', id: m.id, menit: 10 });
       p.append(del, mute);
+    } else if (me && m.id !== me.id) {
+      const rep = document.createElement('button'); rep.type = 'button'; rep.className = 'mod'; rep.textContent = 'lapor';
+      rep.onclick = () => { send({ t: 'lapor', id: m.id, at: m.at }); rep.remove(); };
+      p.append(rep);
     }
     const o = others.get(m.id);
     if (o) say(o, m.teks);
@@ -138,6 +142,16 @@
         for (const [id, x, z, d, mv] of m.d) { const o = others.get(id); if (o) { o.tx = x; o.tz = z; o.td = d; o.m = mv; } }
       } else if (m.t === 'obrol') chatLine(m);
       else if (m.t === 'hapus') { for (const p of log.querySelectorAll('p')) if (p.dataset.id == m.id && p.dataset.at == m.at) { p.textContent = '(pesan dihapus moderator)'; p.className = 'sys'; } }
+      else if (m.t === 'laporan') {
+        const b = document.createElement('b'); b.textContent = `Laporan dari ${m.oleh}: `;
+        const p = line('sys', [b, document.createTextNode(`${m.name}: "${m.teks}"`)]);
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'mod'; del.textContent = 'hapus';
+        del.onclick = () => send({ t: 'hapus', id: m.id, at: m.at });
+        const mute = document.createElement('button'); mute.type = 'button'; mute.className = 'mod'; mute.textContent = 'bisukan 10 menit';
+        mute.onclick = () => send({ t: 'bisukan', id: m.id, menit: 10 });
+        p.append(del, mute);
+        toast(`Ada laporan obrolan dari ${m.oleh}.`);
+      }
       else if (m.t === 'info' || m.t === 'tolak') { sys(m.teks || m.alasan); if (m.t === 'tolak') toast(m.alasan); }
       updateStat();
     };

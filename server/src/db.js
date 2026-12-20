@@ -36,9 +36,17 @@ export function openDb(path) {
     );
   `);
   // Kolom tambahan untuk data lama: avatar (pilihan warna kulit, JSON).
-  if (!db.prepare('PRAGMA table_info(players)').all().some(c => c.name === 'avatar')) db.exec('ALTER TABLE players ADD COLUMN avatar TEXT');
+  const cols = db.prepare('PRAGMA table_info(players)').all().map(c => c.name);
+  if (!cols.includes('avatar')) db.exec('ALTER TABLE players ADD COLUMN avatar TEXT');
+  // Pemain bisa menyembunyikan namanya dari papan peringkat.
+  if (!cols.includes('hide_rank')) db.exec('ALTER TABLE players ADD COLUMN hide_rank INTEGER NOT NULL DEFAULT 0');
   const q = {
     setAvatar: db.prepare('UPDATE players SET avatar = ? WHERE id = ?'),
+    setHide: db.prepare('UPDATE players SET hide_rank = ? WHERE id = ?'),
+    touch: db.prepare('UPDATE players SET last_seen = ? WHERE id = ?'),
+    remove: db.prepare('DELETE FROM players WHERE id = ?'),
+    removeLog: db.prepare('DELETE FROM role_log WHERE player_id = ?'),
+    stale: db.prepare('SELECT id FROM players WHERE last_seen < ?'),
     upsert: db.prepare(`INSERT INTO players (carios_id, name, username, carios_role, side, created_at, last_seen)
       VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (carios_id) DO UPDATE SET name = excluded.name, username = excluded.username,
@@ -60,6 +68,12 @@ export function openDb(path) {
     players: () => q.players.all(),
     setOverride(id, role, side) { q.setOverride.run(role, side, id); },
     setAvatar(id, avatar) { q.setAvatar.run(JSON.stringify(avatar), id); },
+    setHideRank(id, hide) { q.setHide.run(hide ? 1 : 0, id); },
+    touch(id) { q.touch.run(Date.now(), id); },
+    /** Menghapus pemain beserta sesi, nilai, dan usulannya (ikut terhapus lewat kunci asing). */
+    removePlayer(id) { q.removeLog.run(id); q.remove.run(id); },
+    /** Pemain yang tidak masuk sejak waktu itu, untuk batas penyimpanan data. */
+    staleSince: t => q.stale.all(t).map(r => r.id),
     newSession(hash, playerId, expiresAt) { q.newSession.run(hash, playerId, expiresAt); },
     bySession: (hash, now = Date.now()) => q.session.get(hash, now),
     endSession(hash) { q.endSession.run(hash); },
