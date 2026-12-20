@@ -1,0 +1,46 @@
+/* Peran di SantriQuest dan apa yang boleh dilakukan tiap peran.
+   Peran awal datang dari Carios (guru, santri, ospen, pegawai). Mudir 'Aam ditetapkan lewat MUDIR_USERNAMES
+   atau oleh Mudir lain di panel, karena Carios tidak punya peran itu. */
+
+export const ROLES = {
+  mudir:   { label: "Mudir 'Aam", rank: 5, can: ['jelajah', 'main', 'obrolan', 'misi', 'buat_misi', 'lihat_nilai', 'umumkan', 'moderasi', 'setujui_bangunan', 'atur_peran', 'semua_sisi'] },
+  asatidz: { label: 'Asatidz',    rank: 4, can: ['jelajah', 'main', 'obrolan', 'misi', 'buat_misi', 'lihat_nilai', 'umumkan', 'moderasi', 'semua_sisi'] },
+  ospen:   { label: 'OSPEN',      rank: 3, can: ['jelajah', 'main', 'obrolan', 'misi', 'umumkan', 'moderasi', 'usul_bangunan'] },
+  pegawai: { label: 'Pegawai',    rank: 2, can: ['jelajah', 'main', 'obrolan', 'semua_sisi'] },
+  santri:  { label: 'Santri',     rank: 1, can: ['jelajah', 'main', 'obrolan', 'misi', 'usul_bangunan'] },
+  tamu:    { label: 'Tamu',       rank: 0, can: ['jelajah'] }
+};
+
+export const SIDES = { L: 'Putra', P: 'Putri' };
+
+/** Peran Carios menjadi peran SantriQuest. Akun tanpa peran (belum tersambung ke Dirosah/SIRI) menjadi tamu. */
+export function fromCarios(role) {
+  return { guru: 'asatidz', santri: 'santri', ospen: 'ospen', pegawai: 'pegawai' }[role] ?? 'tamu';
+}
+
+/** Peran yang berlaku: daftar Mudir di konfigurasi, lalu ketetapan Mudir di panel, lalu peran dari Carios. */
+export function effectiveRole(player, mudirUsernames) {
+  if (player.username && mudirUsernames.has(player.username.toLowerCase())) return 'mudir';
+  if (player.role_override && ROLES[player.role_override]) return player.role_override;
+  return fromCarios(player.carios_role);
+}
+
+export const can = (role, what) => ROLES[role]?.can.includes(what) ?? false;
+
+/** Dunia yang boleh dimasuki: putra (L), putri (P), atau keduanya untuk peran yang boleh melihat semua sisi. */
+export function worldsFor(role, side) {
+  if (can(role, 'semua_sisi')) return ['L', 'P'];
+  return side === 'L' || side === 'P' ? [side] : [];
+}
+
+/** Ringkasan pemain untuk klien. Id Carios tidak ikut keluar dari server. */
+export function view(player, mudirUsernames) {
+  const role = effectiveRole(player, mudirUsernames);
+  const side = player.side_override ?? player.side ?? null;
+  return {
+    id: player.id, name: player.name, username: player.username,
+    role, roleLabel: ROLES[role].label, side, sideLabel: SIDES[side] ?? null,
+    can: ROLES[role].can, worlds: worldsFor(role, side),
+    lockedMudir: !!(player.username && mudirUsernames.has(player.username.toLowerCase()))
+  };
+}

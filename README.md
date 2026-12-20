@@ -12,6 +12,8 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 | `Denah_NURUL_HAYAH_4.png` | Denah 2D tampak atas, 23 tempat bernomor. |
 | `layout_NURUL_HAYAH_4.json` | Data tata letak (gedung, jalan, pagar, pohon) yang dipakai versi 3D dan 2D. |
 | `CATATAN_PETA.md` | Catatan sumber, bagian yang pasti dan yang masih perkiraan, serta riwayat versi. |
+| `server/` | Server game SantriQuest: masuk dengan Carios, peran, putra dan putri. Lihat `server/README.md`. |
+| `web/` | Lobi game: halaman masuk dan panel Mudir. |
 | `sumber/` | `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
 
 ## Fitur peta 3D (versi 4)
@@ -20,6 +22,14 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 - Peta Atas yang bisa diputar, Daftar Tempat, dan peta mini.
 - **Mode Edit**: ubah, tambah (29 jenis aset, termasuk Ruang Kosong), salin, dan hapus aset; gambar jalan dan pagar; tanam pohon; batalkan dan ulangi.
 - Menu **Berkas**: unduh file HTML peta hasil edit, denah 2D (PNG), simpan atau buka JSON.
+
+## Game SantriQuest (server)
+```bash
+cd server
+DEV_LOGIN=1 npm start     # coba tanpa Carios di http://localhost:8080
+npm test
+```
+Butuh Node.js 24. Pemain masuk dengan akun Carios dan mendapat peran Mudir 'Aam, Asatidz, OSPEN, Pegawai, Santri, atau Tamu. Santri dan OSPEN hanya masuk dunia putra atau putri sesuai akunnya. Cara menyambungkan ke Carios ada di `server/README.md`.
 
 ## Membangun ulang
 ```bash

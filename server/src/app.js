@@ -1,0 +1,155 @@
+/* Server HTTP SantriQuest. Tanpa paket tambahan: hanya modul bawaan Node 24. */
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
+import { CariosError, connectUrl, redeem } from './carios.js';
+import { ROLES, SIDES, can, effectiveRole, view } from './roles.js';
+
+const SESSION = 'sq_sesi', STATE = 'sq_state', STATE_SECONDS = 600;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+
+const hash = token => createHash('sha256').update(token).digest('base64url');
+const token = () => randomBytes(32).toString('base64url');
+
+class HttpError extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
+
+function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function sameText(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+export function createApp(config, db, { fetchImpl = fetch } = {}) {
+  const cookie = (name, value, seconds, path = '/') =>
+    `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${seconds}; HttpOnly; SameSite=Lax${config.secure ? '; Secure' : ''}`;
+
+  function send(res, status, body, headers = {}) {
+    const isJson = typeof body !== 'string' && !Buffer.isBuffer(body);
+    res.writeHead(status, {
+      'content-type': isJson ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
+      'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...headers
+    });
+    res.end(isJson ? JSON.stringify(body) : body);
+  }
+  const redirect = (res, to, headers = {}) => send(res, 302, '', { location: to, 'cache-control': 'no-store', ...headers });
+
+  function who(req) {
+    const t = cookies(req)[SESSION];
+    return t ? db.bySession(hash(t)) ?? null : null;
+  }
+  function needs(req, what) {
+    const p = who(req);
+    if (!p) throw new HttpError(401, 'belum_masuk');
+    if (what && !can(effectiveRole(p, config.mudirUsernames), what)) throw new HttpError(403, 'tidak_boleh');
+    return p;
+  }
+  function startSession(res, playerId) {
+    const t = token();
+    db.newSession(hash(t), playerId, Date.now() + config.sessionDays * 86400e3);
+    return cookie(SESSION, t, config.sessionDays * 86400);
+  }
+
+  async function body(req) {
+    if (req.headers['x-santriquest'] !== '1') throw new HttpError(403, 'csrf');
+    if (!(req.headers['content-type'] || '').startsWith('application/json')) throw new HttpError(415, 'json');
+    let size = 0; const chunks = [];
+    for await (const c of req) { size += c.length; if (size > 10_000) throw new HttpError(413, 'terlalu_besar'); chunks.push(c); }
+    try { return JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { throw new HttpError(400, 'json'); }
+  }
+
+  async function file(res, path, extra = {}) {
+    try {
+      const data = await readFile(path);
+      send(res, 200, data, { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-cache', ...extra });
+    } catch { send(res, 404, { error: 'tidak_ada' }); }
+  }
+  const page = { 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
+
+  const routes = {
+    'GET /': (req, res) => file(res, join(config.root, 'web', 'index.html'), page),
+    'GET /peta': (req, res) => file(res, join(config.root, 'index.html'), { 'x-frame-options': 'SAMEORIGIN' }),
+    'GET /api/config': (req, res) => send(res, 200, { devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES }),
+
+    'GET /masuk/carios': (req, res) => {
+      const state = token();
+      redirect(res, connectUrl(config, state), { 'set-cookie': cookie(STATE, state, STATE_SECONDS, '/masuk') });
+    },
+    'GET /masuk': async (req, res, url) => {
+      const expected = cookies(req)[STATE], got = url.searchParams.get('state') || '';
+      const clear = cookie(STATE, '', 0, '/masuk');
+      if (!expected || !sameText(expected, got)) return redirect(res, '/?gagal=state', { 'set-cookie': clear });
+      if (url.searchParams.get('error')) return redirect(res, '/?gagal=batal', { 'set-cookie': clear });
+      const code = url.searchParams.get('code') || '';
+      if (!/^[A-Za-z0-9_-]{43}$/.test(code)) return redirect(res, '/?gagal=code', { 'set-cookie': clear });
+      let person;
+      try { person = await redeem(config, code, fetchImpl); } catch (err) {
+        return redirect(res, `/?gagal=${err instanceof CariosError ? err.code : 'carios'}`, { 'set-cookie': clear });
+      }
+      const player = db.savePerson(person);
+      redirect(res, '/', { 'set-cookie': [clear, startSession(res, player.id)] });
+    },
+    'GET /masuk/coba': (req, res, url) => {
+      if (!config.devLogin) return send(res, 404, { error: 'tidak_ada' });
+      const role = url.searchParams.get('peran') || 'santri', side = url.searchParams.get('sisi');
+      const name = (url.searchParams.get('nama') || `Coba ${role}`).slice(0, 60);
+      const carios = { asatidz: 'guru', santri: 'santri', ospen: 'ospen', pegawai: 'pegawai' }[role] ?? null;
+      const player = db.savePerson({ id: `coba-${role}-${side || 'x'}-${name}`, name, username: role === 'mudir' ? null : `coba_${role}`, role: carios, side: side === 'L' || side === 'P' ? side : null });
+      if (role === 'mudir') db.setOverride(player.id, 'mudir', player.side_override);
+      redirect(res, '/', { 'set-cookie': startSession(res, player.id) });
+    },
+    'POST /api/keluar': async (req, res) => {
+      await body(req);
+      const t = cookies(req)[SESSION];
+      if (t) db.endSession(hash(t));
+      send(res, 200, { ok: true }, { 'set-cookie': cookie(SESSION, '', 0) });
+    },
+    'GET /api/saya': (req, res) => send(res, 200, view(needs(req), config.mudirUsernames), { 'cache-control': 'no-store' }),
+
+    'GET /api/admin/pemain': (req, res) => {
+      needs(req, 'atur_peran');
+      send(res, 200, { players: db.players().map(p => ({ ...view(p, config.mudirUsernames), roleOverride: p.role_override, sideOverride: p.side_override, cariosRole: p.carios_role, cariosSide: p.side })) }, { 'cache-control': 'no-store' });
+    }
+  };
+
+  async function setPlayer(req, res, id) {
+    const me = needs(req, 'atur_peran');
+    const input = await body(req);
+    const target = db.player(id);
+    if (!target) throw new HttpError(404, 'tidak_ada');
+    const role = 'role' in input ? input.role : target.role_override, side = 'side' in input ? input.side : target.side_override;
+    if (role !== null && !ROLES[role]) throw new HttpError(400, 'peran');
+    if (side !== null && side !== 'L' && side !== 'P') throw new HttpError(400, 'sisi');
+    if (target.id === me.id && role !== target.role_override) throw new HttpError(400, 'peran_sendiri');
+    db.setOverride(target.id, role, side);
+    db.log(me.id, target.id, { role, side });
+    send(res, 200, view(db.player(target.id), config.mudirUsernames));
+  }
+
+  return async function handle(req, res) {
+    const url = new URL(req.url, 'http://x');
+    try {
+      const route = routes[`${req.method} ${url.pathname}`];
+      if (route) return await route(req, res, url);
+      const m = /^\/api\/admin\/pemain\/(\d+)$/.exec(url.pathname);
+      if (m && req.method === 'POST') return await setPlayer(req, res, Number(m[1]));
+      if (req.method === 'GET' && url.pathname.startsWith('/web/')) {
+        const base = join(config.root, 'web'), path = normalize(join(base, url.pathname.slice(5)));
+        if (path.startsWith(base + sep)) return await file(res, path);
+      }
+      send(res, 404, { error: 'tidak_ada' });
+    } catch (err) {
+      if (err instanceof HttpError) return send(res, err.status, { error: err.code });
+      console.error(err);
+      if (!res.headersSent) send(res, 500, { error: 'server' });
+    }
+  };
+}
