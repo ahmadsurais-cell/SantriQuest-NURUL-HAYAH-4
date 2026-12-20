@@ -1,0 +1,37 @@
+# Peta NURUL HAYAH 4 untuk SantriQuest (versi 4, editor lengkap)
+
+Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru adalah editor, POV 360, dan perbaikan.
+
+## Baru di versi 4
+- Mode Edit (di Peta Atas): pilih, geser, putar, ubah ukuran, tinggi, lantai, warna dinding/aksen/atap, model atap, gaya gedung, tulisan papan, nomor, nama, kelompok, keterangan; salin dan hapus; batalkan/ulangi (Ctrl+Z/Ctrl+Y); snap 0,5/1/2 m; kamera tegak.
+- + Aset: 29 jenis, termasuk Ruang Kosong, gedung 1 sampai 3 lantai, asrama putra/putri, kantin, kamar mandi, wudhu, mushola, masjid, gazebo, pos, gudang, tandon, papan, gerbang, lapangan, taman, parkiran, area paving/tanah, kolam, proyek, tiang bendera, lampu, bangku.
+- Alat Jalan (aspal/tanah/paving/beton, lebar bebas), alat Pagar (tembok/pagar besi/seng/bambu), titik bisa digeser, disisipkan, dihapus; alat Pohon (4 jenis, tanam/hapus dengan kuas).
+- Berkas: unduh file HTML peta baru, unduh denah 2D PNG, simpan/buka JSON, salin tata letak, kembalikan susunan awal.
+- POV 360: geser layar kanan atau seret mouse, tombol putar, Q/E; POV Mata (orang pertama); Peta Atas bisa diputar dua jari/klik kanan; Daftar Tempat untuk langsung ke depan gedung; Shift untuk lari.
+- Perbaikan: atap Data Center tidak lagi berkedip (lapisan atap dipisah), lapisan tanah/jalan/lapangan diberi jarak tinggi, pohon yang tertimpa gedung atau jalan otomatis disembunyikan.
+- Data: plaza jadi aset "area", pisang jadi pohon jenis 3, Jl. Prabu Siliwangi jadi jalan aspal, lampu taman jadi aset.
+
+## File
+- `Peta_3D_NURUL_HAYAH_4_SantriQuest.html`: peta 3D satu file (Three.js r159 di dalamnya, jalan tanpa internet). Salinan daring pribadi: artifact "SantriQuest · Peta NURUL HAYAH 4".
+- `Denah_NURUL_HAYAH_4.png`: denah 2D dari atas, 23 tempat bernomor, sumber tiap tempat di panel kanan.
+- `layout_NURUL_HAYAH_4.json`: data tata letak bersama (dipakai versi 3D dan 2D).
+- `sumber/`: `build.py`, `layout_src.py`, `template.html`.
+- Gambaran game: Claude Doc "SantriQuest: Peta NURUL HAYAH 4 dan Gambaran Game 3D dan 2D".
+
+## Sumber
+Folder Drive "19fZPGt..." milik Ahmad: VIDEO 1 (3:54), VIDEO 2 (1:20), VIDEO 3 (8:21), 23 foto bernama. Semua diperiksa lewat Chrome Ahmad (foto lewat thumbnail Drive, video lewat pemutar Drive, gambar tiap 4 sampai 24 detik).
+
+## Pasti dan perkiraan
+- Pasti: nama 22 tempat (dari nama foto), bentuk, warna, jumlah lantai, atap, tiang, roster, lengkung (dari foto), urutan dan kedekatan antar-tempat (dari video).
+- Perkiraan: jarak, arah hadap, arah utara, ukuran, batas pagar putra-putri, "Lapangan Depan" dan "Halaman Asrama Putri" (nama buatan saya).
+
+## Perubahan dari versi 2
+- Gedung Tiang Kuning = Masjid NURUL HAYAH 4, dipindah ke timur gerbang (Video 3 0:12, 2:12).
+- Rumah atap merah muda = Kamar Mandi Masjid dan Tempat Wudhu.
+- "Asrama A" dan "asrama putri" video 1 = satu gedung, Marhalah Al-Ghozaly.
+- Atap ungu = Marhalah Al-Hanafi; atap merah 2 lt = Sekolah SMP-SMA & Kantor Guru; deretan 1 lt = Ruang Kelas Diniyah 1 dan 2.
+- Pagar seng biru = Kedai Santri; gedung jendela tinggi = bagian belakang Marhalah Robiah Adawiyah.
+- Baru: papan nama, tandon, gazebo, lapangan upacara + tiang bendera, ruang tamu, halaman cemara putri.
+
+## Belum
+- Asset kit .glb (ditunda). Belum dilihat di layar sungguhan (tidak ada peramban di sini); logika editor, kamera, dan tabrakan diuji di Node.
