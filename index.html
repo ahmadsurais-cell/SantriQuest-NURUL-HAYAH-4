@@ -165,7 +165,7 @@
       <li><b>Zoom:</b> cubit dua jari atau roda mouse.</li>
       <li><b>Putar 360&deg;:</b> geser jari di layar kanan atau seret mouse. Tombol &#8634; &#8635; atau Q dan E juga memutar. <b>POV Mata</b> mengganti ke pandangan orang pertama.</li>
       <li><b>Peta Atas:</b> lihat seluruh pondok, putar dengan dua jari atau klik kanan.</li>
-      <li><b>Mode Edit</b> (di Peta Atas): ubah, tambah, salin, dan hapus semua aset, gambar jalan dan pagar, tanam pohon, tambah Ruang Kosong, lalu simpan sebagai file.</li>
+      <li><b>Mode Edit</b> (di Peta Atas): ubah, tambah, salin, dan hapus semua aset, gambar jalan dan pagar, tanam, pindahkan, ubah, dan hapus pohon, tambah Ruang Kosong, lalu simpan sebagai file.</li>
     </ul>
     <div class="note">Nama dan bentuk gedung dari foto dan video keliling pondok. Jarak dan arah masih perkiraan. Label abu-abu bergaris putus artinya nama belum pasti. Hasil edit tersimpan otomatis di perangkat ini. Menu <b>Berkas</b> bisa menyimpan file JSON, file HTML peta baru, dan denah 2D (PNG).</div>
     <p style="text-align:center;margin:14px 0 2px"><button id="b-start" class="pri" style="padding:12px 28px;font-size:15px">Mulai Jelajah</button></p>
@@ -189,12 +189,27 @@ const LAYOUT_DEFAULT = JSON.parse(document.getElementById('layout-data').textCon
 const STORE = 'santriquest_nh4_v4_' + (LAYOUT_DEFAULT.rev || 'dasar');
 const EDITKEYS = ['buildings', 'roads', 'fences', 'trees'];
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
+/** Letak sebaris pohon di tepi lapangan (cemara 5 pohon, lainnya 8), dalam koordinat peta. */
+function fieldTreeSpots(b, kind) {
+  const n = kind === 1 ? 5 : 8, r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), out = [];
+  for (let i = 0; i < n; i++) {
+    const x = -b.w / 2 + 3 + (i % 4) * (b.w - 6) / 3 + (i > 3 ? 2 : 0), z = (i < 4 ? -1 : 1) * b.d * 0.22;
+    out.push([Math.round((b.x + x * c - z * s) * 10) / 10, Math.round((b.z + x * s + z * c) * 10) / 10, kind === 1 ? 1.2 : 1, kind]);
+  }
+  return out;
+}
 function migrate(o) {
   o.buildings = o.buildings || []; o.roads = o.roads || []; o.fences = o.fences || []; o.trees = o.trees || [];
   if (o.plazas) { o.plazas.forEach((p, i) => o.buildings.push({ id: 'area_' + i, name: p.kind === 'tanah' ? 'Halaman Tanah' : 'Halaman Paving', type: 'area', kind: p.kind || 'paving', x: p.x, z: p.z, w: p.w, d: p.d, h: 0.1, rot: 0, solid: false, label: false, sure: true })); delete o.plazas; }
   if (o.banana) { o.banana.forEach(p => o.trees.push([p[0], p[1], 1, 3])); delete o.banana; }
   if (o.streets) { o.streets.forEach(s => o.roads.push({ name: s.name, kind: 'aspal', w: s.w, pts: s.pts })); delete o.streets; }
   o.buildings.forEach(b => { b.style = b.style || {}; if (b.rot == null) b.rot = 0; });
+  // Pohon hiasan yang dulu menempel di lapangan dijadikan pohon biasa, supaya bisa dipilih, diubah, dan dihapus satu per satu.
+  o.buildings.forEach(b => {
+    if (b.type !== 'lapangan' || !(b.cemara || b.mango)) return;
+    o.trees.push(...fieldTreeSpots(b, b.cemara ? 1 : 0));
+    delete b.cemara; delete b.mango;
+  });
   o.roads.forEach(r => { r.kind = r.kind || 'tanah'; });
   o.fences.forEach(f => { f.kind = f.kind || 'tembok'; f.h = f.h || 2; });
   return o;
@@ -1343,6 +1358,7 @@ function selObj() {
   if (sel.k === 'b') return L.buildings.find(b => b.id === sel.id) || null;
   if (sel.k === 'r') return L.roads[sel.i] || null;
   if (sel.k === 'f') return L.fences[sel.i] || null;
+  if (sel.k === 't') return L.trees[sel.i] || null;
   return null;
 }
 function select(k, v) {
@@ -1365,6 +1381,11 @@ function drawSel() {
     });
     bGroups[o.id].add(fr); bGroups[o.id].userData.frame = fr;
   }
+  if (editing && o && sel.k === 't') {
+    const sz = o[2] || 1, gm = new THREE.MeshBasicMaterial({ color: '#F5B301', transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+    const ring = mesh(new THREE.RingGeometry(2.4 * sz, 2.9 * sz, 32), gm, o[0], 0.3, o[1], gSel, false, false); ring.rotation.x = -Math.PI / 2;
+    const ar = mesh(new THREE.ConeGeometry(0.8, 1.6, 4), new THREE.MeshBasicMaterial({ color: '#F5B301' }), o[0], (o[3] === 1 ? 8.5 : 7.5) * sz, o[1], gSel, false, false); ar.rotation.x = Math.PI;
+  }
   const lines = [];
   if (editing && o && (sel.k === 'r' || sel.k === 'f')) lines.push([o, true]);
   if (draft) lines.push([draft.obj, false]);
@@ -1385,7 +1406,7 @@ function startEdit() {
   editing = true; document.body.classList.add('editing');
   $('editbar').hidden = false; $('panel').hidden = false; $('btns').style.display = 'none';
   setTool('pilih'); histInit(); refreshPanel();
-  toast('Ketuk aset, jalan, atau pagar untuk mengubahnya. Tersimpan otomatis di perangkat ini.');
+  toast('Ketuk aset, jalan, pagar, atau pohon untuk mengubahnya. Tersimpan otomatis di perangkat ini.');
 }
 function endEdit() {
   if (!editing) return;
@@ -1476,6 +1497,10 @@ function duplicateSel() {
   if (sel.k === 'b') {
     const b = clone(o); b.id = newId(o.type); b.x = snap(o.x + 6); b.z = snap(o.z + 6); if (b.no) b.no = nextNo(); b.name = o.name + ' (salinan)';
     L.buildings.push(b); buildOne(b); syncLabels(); rebuildColliders(); markDirty('trees', 'mini'); select('b', b.id);
+  } else if (sel.k === 't') {
+    const t = o.slice(); t[0] = snap(t[0] + 4); t[1] = snap(t[1] + 4);
+    L.trees.push(t); markDirty('trees', 'mini'); select('t', L.trees.length - 1);
+    commit(); toast('Pohon disalin. Salinan digeser 4 m.'); return;
   } else {
     const c = clone(o); c.pts = c.pts.map(p => [p[0] + 6, p[1] + 6]);
     const list = sel.k === 'r' ? L.roads : L.fences; list.push(c); markDirty('lines', 'coll', 'mini', 'trees'); select(sel.k, list.length - 1);
@@ -1485,12 +1510,14 @@ function duplicateSel() {
 function deleteSel() {
   const o = selObj(); if (!o) return;
   if (sel.k === 'b') { L.buildings.splice(L.buildings.indexOf(o), 1); removeOne(o.id); syncLabels(); rebuildColliders(); markDirty('trees', 'mini'); }
+  else if (sel.k === 't') { L.trees.splice(sel.i, 1); markDirty('trees', 'mini'); }
   else { (sel.k === 'r' ? L.roads : L.fences).splice(sel.i, 1); markDirty('lines', 'coll', 'mini', 'trees'); }
   select(null); commit(); toast('Dihapus. Tekan tombol batalkan untuk mengembalikan.');
 }
 function rebuildSel() {
   if (draft) markDirty('lines', 'sel');
   const o = selObj(); if (!o) return;
+  if (sel.k === 't') { markDirty('trees', 'mini', 'sel'); commitSoon(); return; }
   if (sel.k === 'b') { buildOne(o); syncLabels(); markDirty('coll', 'mini', 'sel', 'trees'); }
   else markDirty('lines', 'coll', 'mini', 'sel', 'trees');
   commitSoon();
@@ -1518,6 +1545,17 @@ const HAS_ROOF = { gedung: 1, rumah: 1, asrama: 1, masjid: 1, mushola: 1, multim
 const HAS_TRIM = { gedung: 1, rumah: 1, asrama: 1, masjid: 1, mushola: 1, multimedia: 1 };
 const TEXT_KEY = { papan: 'text', kosong: 'text', gedung: 'text', rumah: 'banner', masjid: 'text', mushola: 'text', pos: 'text', multimedia: 'text', asrama: 'text' };
 const GEDUNG_STYLE = [['pillars', 'Teras bertiang'], ['arch', 'Lengkung teras'], ['balcony', 'Balkon roster'], ['windowArch', 'Jendela lengkung'], ['porch', 'Kanopi pintu'], ['backWindows', 'Jendela belakang'], ['whiteDoor', 'Pintu putih'], ['pediment', 'Segitiga depan'], ['bigWindows', 'Jendela besar'], ['highWindows', 'Jendela tinggi']];
+let treeWipeArm = 0;
+/** Tombol untuk membersihkan pohon: yang tersembunyi, atau semuanya (tekan dua kali). */
+function treeTools() {
+  const list = [['Pilih Pohon', () => { setTool('pilih'); toast('Ketuk satu pohon untuk mengubah atau menghapusnya.'); }]];
+  if (hiddenTrees) list.push(['Hapus ' + hiddenTrees + ' Pohon Tersembunyi', () => { const n = L.trees.length; L.trees = L.trees.filter(t => !treeBlocked(t[0], t[1])); if (sel && sel.k === 't') sel = null; markDirty('trees', 'mini', 'sel'); commit(); refreshPanel(); toast((n - L.trees.length) + ' pohon tersembunyi dihapus.'); }]);
+  if (L.trees.length) list.push([Date.now() - treeWipeArm < 4000 ? 'Tekan Lagi: Hapus Semua' : 'Hapus Semua Pohon', () => {
+    if (Date.now() - treeWipeArm > 4000) { treeWipeArm = Date.now(); refreshPanel(); toast('Tekan sekali lagi untuk menghapus semua ' + L.trees.length + ' pohon.'); return; }
+    treeWipeArm = 0; L.trees = []; if (sel && sel.k === 't') sel = null; markDirty('trees', 'mini', 'sel'); commit(); refreshPanel(); toast('Semua pohon dihapus. Tombol batalkan bisa mengembalikannya.');
+  }, 'del']);
+  return fBtns(list);
+}
 function refreshPanel() {
   if (!editing) return;
   pBody.innerHTML = '';
@@ -1546,11 +1584,13 @@ function refreshPanel() {
     add(fNum('Ukuran', () => drawOpt.treeSize, v => drawOpt.treeSize = v, 0.1, 0.5, 2.5));
     add(fNum('Jarak antar pohon (m)', () => drawOpt.treeGap, v => drawOpt.treeGap = v, 0.5, 2, 20));
     add(hint('Jumlah pohon: ' + L.trees.length + (hiddenTrees ? ' (' + hiddenTrees + ' tersembunyi di bawah gedung atau jalan)' : '')));
+    add(hint('Untuk mengubah jenis, ukuran, atau letak satu pohon: pilih alat Pilih, lalu ketuk pohonnya.'));
+    add(treeTools());
     return;
   }
   if (!o) {
     $('p-title').textContent = 'Mode Edit';
-    add(hint('Ketuk gedung, lapangan, jalan, atau pagar untuk mengubahnya. Seret untuk memindahkan. Tombol + Aset menambah bangunan baru, termasuk Ruang Kosong.'));
+    add(hint('Ketuk gedung, lapangan, jalan, pagar, atau pohon untuk mengubahnya. Seret untuk memindahkan. Tombol + Aset menambah bangunan baru, termasuk Ruang Kosong; alat Pohon menanam pohon.'));
     add(sec('Daftar aset (' + L.buildings.length + ')'));
     const l = el('div', { class: 'lst' });
     L.buildings.slice().sort((p, q) => (p.no || 999) - (q.no || 999)).forEach(b => {
@@ -1560,6 +1600,24 @@ function refreshPanel() {
     L.roads.forEach((r, i) => l.appendChild(el('button', { onclick: () => { const p = r.pts[0] || [0, 0]; focusOn(p[0], p[1]); select('r', i); } }, [el('i'), document.createTextNode(r.name || ('Jalan ' + (i + 1))), el('small', { text: (ROAD[r.kind] || ROAD.tanah).n })])));
     L.fences.forEach((f, i) => l.appendChild(el('button', { onclick: () => { const p = f.pts[0] || [0, 0]; focusOn(p[0], p[1]); select('f', i); } }, [el('i'), document.createTextNode(FENCE[f.kind] || 'Pagar'), el('small', { text: f.pts.length + ' titik' })])));
     add(l);
+    const kinds = TREE_KIND.map((n, k) => [n, L.trees.filter(t => (t[3] || 0) === k).length]).filter(x => x[1]);
+    add(sec('Pohon (' + L.trees.length + ')'));
+    add(hint((kinds.map(([n, c]) => n + ' ' + c).join(', ') || 'Belum ada pohon.') + (hiddenTrees ? '. ' + hiddenTrees + ' tersembunyi di bawah gedung atau jalan.' : '.') + ' Ketuk satu pohon untuk memilihnya.'));
+    add(fBtns([['Tanam Pohon', () => setTool('pohon')]]));
+    add(treeTools());
+    return;
+  }
+  if (sel.k === 't') {
+    const t = o;
+    $('p-title').textContent = TREE_KIND[t[3] || 0] + ' #' + (sel.i + 1);
+    add(hint('Seret pohon untuk memindahkannya. Tombol panah menggeser sedikit demi sedikit, Delete menghapus.'));
+    if (treeBlocked(t[0], t[1])) add(el('div', { class: 'hint', text: 'Pohon ini tersembunyi karena tertimpa gedung atau jalan. Pindahkan atau hapus.' }));
+    add(fSel('Jenis pohon', Object.fromEntries(TREE_KIND.map((n, i) => [i, n])), () => t[3] || 0, v => { t[3] = +v; }));
+    add(fNum('Ukuran', () => t[2] || 1, v => { t[2] = Math.round(v * 100) / 100; }, 0.1, 0.3, 3));
+    add(sec('Posisi'));
+    add(fNum('X (timur +)', () => t[0], v => { t[0] = v; }, snapStep || 0.1));
+    add(fNum('Z (selatan +)', () => t[1], v => { t[1] = v; }, snapStep || 0.1));
+    add(fBtns([['Salin', duplicateSel], ['Ke Tengah Layar', () => { t[0] = snap(ov.x); t[1] = snap(ov.z); rebuildSel(); refreshPanel(); }], ['Hapus Pohon', deleteSel, 'del'], ['Batal Pilih', () => select(null)]]));
     return;
   }
   if (sel.k === 'b') {
@@ -1589,7 +1647,10 @@ function refreshPanel() {
       add(fChecks(GEDUNG_STYLE, st));
     }
     if (b.type === 'rumah') add(fChecks([['open', 'Terbuka (wudhu)'], ['roster', 'Roster']], st));
-    if (b.type === 'lapangan') add(fChecks([['lines', 'Garis lapangan'], ['flag', 'Tiang bendera'], ['cemara', 'Pohon cemara'], ['mango', 'Pohon mangga']], b));
+    if (b.type === 'lapangan') {
+      add(fChecks([['lines', 'Garis lapangan'], ['flag', 'Tiang bendera']], b));
+      add(fBtns([['Tanam Baris Cemara', () => { L.trees.push(...fieldTreeSpots(b, 1)); markDirty('trees', 'mini'); commit(); toast('5 cemara ditanam. Ketuk tiap pohon untuk mengubahnya.'); }], ['Tanam Baris Mangga', () => { L.trees.push(...fieldTreeSpots(b, 0)); markDirty('trees', 'mini'); commit(); toast('8 pohon ditanam. Ketuk tiap pohon untuk mengubahnya.'); }]]));
+    }
     if (TEXT_KEY[b.type]) add(fText(b.type === 'rumah' ? 'Tulisan spanduk' : 'Tulisan papan', () => st[TEXT_KEY[b.type]], v => { if (v) st[TEXT_KEY[b.type]] = v; else delete st[TEXT_KEY[b.type]]; }));
     add(fColor('Warna di denah', () => b.mapColor, v => { if (v) b.mapColor = v; else delete b.mapColor; }, planColor(b)));
     add(sec('Lainnya'));
@@ -1739,6 +1800,15 @@ function pickBuilding(cx, cy) {
   const solid = hits.find(h => { const b = L.buildings.find(x => x.id === h.object.userData.bid); return b && !FLAT[b.type]; });
   return { id: (solid || hits[0]).object.userData.bid, flat: !solid };
 }
+/** Pohon terdekat yang terlihat di titik tanah itu, atau -1. */
+function pickTree(x, z) {
+  let best = -1, bd = 1e9;
+  L.trees.forEach((t, i) => {
+    const d = Math.hypot(t[0] - x, t[1] - z), lim = Math.max(1.8, 2.2 * (t[2] || 1)) + zoomO;
+    if (d < lim && d < bd && !treeBlocked(t[0], t[1])) { bd = d; best = i; }
+  });
+  return best;
+}
 function pickLine(x, z) {
   const tol = 1.2 + 2 * zoomO;
   let best = null, bd = 1e9;
@@ -1764,6 +1834,12 @@ addEventListener('keydown', e => {
     if (k === 'escape') { if (draft) finishDraft(); else select(null); return; }
     if (k === 'enter' && draft) { finishDraft(); return; }
     if (k === 'r' && sel && sel.k === 'b') { const b = selObj(); b.rot = ((b.rot || 0) + (e.shiftKey ? 345 : 15)) % 360; rebuildSel(); refreshPanel(); return; }
+    if (sel && sel.k === 't' && k.startsWith('arrow')) {
+      e.preventDefault(); const t = selObj(), st = snapStep || 0.5;
+      const dx = k === 'arrowleft' ? -st : k === 'arrowright' ? st : 0, dz = k === 'arrowup' ? -st : k === 'arrowdown' ? st : 0;
+      const c = Math.cos(ovYaw), s = Math.sin(ovYaw);
+      t[0] = snap(t[0] + dx * c + dz * s); t[1] = snap(t[1] - dx * s + dz * c); markDirty('trees', 'sel', 'mini'); commitSoon(); refreshPanel(); return;
+    }
     if (sel && sel.k === 'b' && k.startsWith('arrow')) {
       e.preventDefault(); const b = selObj(), st = snapStep || 0.5;
       const dx = k === 'arrowleft' ? -st : k === 'arrowright' ? st : 0, dz = k === 'arrowup' ? -st : k === 'arrowdown' ? st : 0;
@@ -1833,6 +1909,13 @@ function editDown(e) {
   }
   const pb = pickBuilding(e.clientX, e.clientY);
   if (pb && !pb.flat) return startDragB(pb.id, e, gp);
+  const ti = gp ? pickTree(gp.x, gp.z) : -1;
+  if (ti >= 0) {
+    if (!sel || sel.k !== 't' || sel.i !== ti) select('t', ti);
+    const t = L.trees[ti];
+    drag = { id: e.pointerId, type: 'tree', t, ox: gp.x - t[0], oz: gp.z - t[1], moved: false };
+    return true;
+  }
   const pl = gp ? pickLine(gp.x, gp.z) : null;
   if (pl) {
     if (!sel || sel.k !== pl[0] || sel.i !== pl[1]) select(pl[0], pl[1]);
@@ -1853,7 +1936,7 @@ function brushAt(x, z) {
   if (drawOpt.treeMode === 'hapus') {
     const r = 2.6, before = L.trees.length;
     L.trees = L.trees.filter(t => Math.hypot(t[0] - x, t[1] - z) > r * Math.max(1, t[2]));
-    if (L.trees.length !== before) { brush.changed = true; markDirty('trees', 'mini'); }
+    if (L.trees.length !== before) { brush.changed = true; markDirty('trees', 'mini'); if (sel && sel.k === 't') { sel = null; markDirty('sel'); } }
     return;
   }
   if (brush.last && Math.hypot(brush.last[0] - x, brush.last[1] - z) < drawOpt.treeGap) return;
@@ -1903,6 +1986,7 @@ canvas.addEventListener('pointermove', e => {
     drag.moved = true;
     if (drag.type === 'b') { const b = drag.b; b.x = snap(gp.x - drag.ox); b.z = snap(gp.z - drag.oz); bGroups[b.id].position.set(b.x, 0, b.z); markDirty('coll', 'mini'); }
     else if (drag.type === 'pt') { drag.ln.pts[drag.i] = snapToPoints(gp.x, gp.z, [drag.ln, drag.i]); markDirty('lines', 'sel', 'mini'); }
+    else if (drag.type === 'tree') { drag.t[0] = snap(gp.x - drag.ox); drag.t[1] = snap(gp.z - drag.oz); markDirty('trees', 'sel', 'mini'); }
     else if (drag.type === 'line') { const dx = snap(gp.x - drag.gx), dz = snap(gp.z - drag.gz); drag.ln.pts = drag.orig.map(q => [q[0] + dx, q[1] + dz]); markDirty('lines', 'sel', 'mini'); }
     return;
   }

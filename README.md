@@ -23,6 +23,7 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 - POV 360 derajat: geser layar kanan atau seret mouse, tombol putar, Q dan E. Tombol **POV Mata** untuk pandangan orang pertama.
 - Peta Atas yang bisa diputar, Daftar Tempat, dan peta mini.
 - **Mode Edit**: ubah, tambah (29 jenis aset, termasuk Ruang Kosong), salin, dan hapus aset; gambar jalan dan pagar; tanam pohon; batalkan dan ulangi.
+- **Setiap pohon bisa disunting**: ketuk pohon dengan alat Pilih untuk menggeser, mengubah jenis dan ukuran, menyalin, atau menghapusnya. Barisan cemara dan mangga di lapangan kini pohon biasa yang juga bisa disunting.
 - Menu **Berkas**: unduh file HTML peta hasil edit, denah 2D (PNG), simpan atau buka JSON.
 
 ## Game SantriQuest (server)

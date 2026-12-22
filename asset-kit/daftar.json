@@ -78,7 +78,7 @@
    "type": "lapangan",
    "w": 30,
    "d": 17,
-   "kb": 24
+   "kb": 1
   },
   {
    "file": "11-marhalah-fatimah-az-zahra.glb",
@@ -126,7 +126,7 @@
    "type": "lapangan",
    "w": 30,
    "d": 22,
-   "kb": 87
+   "kb": 1
   },
   {
    "file": "17-lapangan-upacara.glb",
@@ -512,7 +512,7 @@
  ],
  "peta": {
   "file": "semesta_nurul_hayah_4.glb",
-  "kb": 1186,
+  "kb": 1078,
   "parts": 78
  }
 }

@@ -2,6 +2,12 @@
 
 Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru adalah editor, POV 360, dan perbaikan.
 
+## Baru 22 Desember 2026: semua pohon bisa disunting
+- Alat Pilih: ketuk satu pohon untuk memilihnya (cincin emas). Seret untuk menggeser, tombol panah untuk menggeser sedikit, Delete untuk menghapus, Ctrl+D untuk menyalin.
+- Panel pohon: Jenis (bulat, cemara, rindang, pisang), Ukuran 0,3 sampai 3, posisi X dan Z, Salin, Ke Tengah Layar, Hapus Pohon.
+- Daftar aset menampilkan jumlah pohon per jenis, tombol Tanam Pohon, Hapus Pohon Tersembunyi (yang tertimpa gedung atau jalan), dan Hapus Semua Pohon (tekan dua kali; bisa dibatalkan).
+- Barisan cemara (Halaman Asrama Putri, 5 pohon) dan mangga (Lapangan Sekolah, 8 pohon) diubah menjadi pohon biasa, jadi peta kini berisi 310 pohon. Panel lapangan punya tombol Tanam Baris Cemara dan Tanam Baris Mangga.
+
 ## Baru di versi 4
 - Mode Edit (di Peta Atas): pilih, geser, putar, ubah ukuran, tinggi, lantai, warna dinding/aksen/atap, model atap, gaya gedung, tulisan papan, nomor, nama, kelompok, keterangan; salin dan hapus; batalkan/ulangi (Ctrl+Z/Ctrl+Y); snap 0,5/1/2 m; kamera tegak.
 - + Aset: 29 jenis, termasuk Ruang Kosong, gedung 1 sampai 3 lantai, asrama putra/putri, kantin, kamar mandi, wudhu, mushola, masjid, gazebo, pos, gudang, tandon, papan, gerbang, lapangan, taman, parkiran, area paving/tanah, kolam, proyek, tiang bendera, lampu, bangku.
