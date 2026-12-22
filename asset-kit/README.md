@@ -13,7 +13,7 @@ File `.glb` (glTF 2.0 biner) dari peta 3D yang sama dengan `index.html`, siap di
 
 | File | Ukuran |
 |---|---|
-| `semesta_nurul_hayah_4.glb` | 1186 KB |
+| `Semesta NURUL HAYAH 4.glb` | 1186 KB |
 
 ## Gedung dan tempat NURUL HAYAH 4 (`gedung/`)
 

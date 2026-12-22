@@ -134,8 +134,8 @@ const parts = scene.children.filter(o => !o.isLight && !o.isCamera && o !== w.SQ
 const root = new THREE.Group(); root.name = 'Semesta NURUL HAYAH 4';
 for (const o of parts) root.add(o.clone(true));
 const data = await glb(root);
-writeFileSync(join(OUT, 'semesta_nurul_hayah_4.glb'), data);
-list.peta = { file: 'semesta_nurul_hayah_4.glb', kb: kb(data), parts: parts.length };
+writeFileSync(join(OUT, 'Semesta NURUL HAYAH 4.glb'), data);
+list.peta = { file: 'Semesta NURUL HAYAH 4.glb', kb: kb(data), parts: parts.length };
 
 writeFileSync(join(OUT, 'daftar.json'), JSON.stringify(list, null, 1));
 console.log(JSON.stringify({ gedung: list.gedung.length, jenis: list.jenis.length, avatar: list.avatar.length, peta: list.peta, errors }, null, 1));

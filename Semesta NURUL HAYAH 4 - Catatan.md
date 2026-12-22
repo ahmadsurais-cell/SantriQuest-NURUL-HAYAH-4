@@ -18,9 +18,9 @@ Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru ada
 - Data: plaza jadi aset "area", pisang jadi pohon jenis 3, Jl. Prabu Siliwangi jadi jalan aspal, lampu taman jadi aset.
 
 ## File
-- `Peta_3D_NURUL_HAYAH_4_SantriQuest.html`: peta 3D satu file (Three.js r159 di dalamnya, jalan tanpa internet). Salinan daring pribadi: artifact "SantriQuest · Peta NURUL HAYAH 4".
-- `Denah_NURUL_HAYAH_4.png`: denah 2D dari atas, 23 tempat bernomor, sumber tiap tempat di panel kanan.
-- `layout_NURUL_HAYAH_4.json`: data tata letak bersama (dipakai versi 3D dan 2D).
+- `Semesta NURUL HAYAH 4.html`: peta 3D satu file (Three.js r159 di dalamnya, jalan tanpa internet). Salinan daring pribadi: artifact "SantriQuest · Peta NURUL HAYAH 4".
+- `Semesta NURUL HAYAH 4 - Denah 2D.png`: denah 2D dari atas, 23 tempat bernomor, sumber tiap tempat di panel kanan.
+- `Semesta NURUL HAYAH 4 - Tata Letak.json`: data tata letak bersama (dipakai versi 3D dan 2D).
 - `sumber/`: `build.py`, `layout_src.py`, `template.html`.
 - Gambaran game: Claude Doc "SantriQuest: Peta NURUL HAYAH 4 dan Gambaran Game 3D dan 2D".
 

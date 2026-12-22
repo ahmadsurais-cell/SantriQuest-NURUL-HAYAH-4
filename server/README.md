@@ -110,7 +110,7 @@ Pemain memilih satu dari tiga warna kulit di lobi (`POST /api/saya/avatar {"kuli
 
 ## Peta resmi dan mode bangun
 
-- Server menyimpan **peta resmi**. Saat pertama dijalankan, isinya `layout_NURUL_HAYAH_4.json` (versi 1). Semua pemain di `/peta` melihat peta resmi ini, dan peta berganti di layar semua orang begitu ada versi baru.
+- Server menyimpan **peta resmi**. Saat pertama dijalankan, isinya `Semesta NURUL HAYAH 4 - Tata Letak.json` (versi 1). Semua pemain di `/peta` melihat peta resmi ini, dan peta berganti di layar semua orang begitu ada versi baru.
 - **Mudir 'Aam** mengedit dengan Mode Edit seperti biasa, lalu menekan **Terbitkan**. Setiap terbitan menjadi versi baru dengan catatan; versi lama bisa dikembalikan dari **Riwayat versi**.
 - **Santri, OSPEN, dan Asatidz** hanya bisa mengusulkan **bangunan baru yang seluruhnya berada di dalam Ruang Kosong**. Caranya: Mode Edit, + Aset, letakkan di Ruang Kosong, lalu **Kirim usulan**. Memindah atau menghapus bangunan yang sudah ada, jalan, pagar, dan pohon tidak ikut diusulkan.
 - Jenis yang bisa diusulkan: gedung, rumah, mushola, pos, gudang, gazebo, tandon, papan, taman, area, parkir, kolam, proyek, tiang bendera, lampu, bangku, koperasi, ruang makan.

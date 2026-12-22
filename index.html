@@ -1743,7 +1743,7 @@ function exportHTML() {
   const doc = PRISTINE.cloneNode(true);
   doc.querySelectorAll('script:not([data-sq]),base').forEach(x => x.remove());
   doc.querySelector('#layout-data').textContent = JSON.stringify(fullLayout()).replace(/</g, '\\u003c');
-  download('Peta_3D_NURUL_HAYAH_4_SantriQuest_edit.html', new Blob(['<!DOCTYPE html>\n' + doc.outerHTML], { type: 'text/html' }), 'File HTML peta baru disimpan. Buka file itu untuk melihat hasil edit di perangkat lain.');
+  download('Semesta NURUL HAYAH 4 (edit).html', new Blob(['<!DOCTYPE html>\n' + doc.outerHTML], { type: 'text/html' }), 'File HTML peta baru disimpan. Buka file itu untuk melihat hasil edit di perangkat lain.');
 }
 function copyText(txt, okMsg) {
   const done = () => toast(okMsg);
@@ -1772,8 +1772,8 @@ function openFileMenu() {
   const mk = (t, s, f, cls) => el('button', { onclick: f, class: cls || '' }, [document.createTextNode(t), el('small', { text: s })]);
   const body = el('div', { class: 'menu' }, [
     mk('Unduh File HTML Peta', 'Peta 3D lengkap dengan hasil edit, bisa dibuka di HP atau PC lain dan dikirim ke Claude.', () => { closeModal(); exportHTML(); }, 'pri'),
-    mk('Unduh Denah 2D (PNG)', 'Gambar denah tampak atas dari tata letak sekarang, lengkap dengan nomor dan daftar tempat.', () => { closeModal(); const cv = makeDenahPNG(); cv.toBlob(b => { if (b) download('Denah_NURUL_HAYAH_4_edit.png', b, 'Denah 2D disimpan.'); else toast('Denah tidak bisa dibuat di peramban ini.'); }, 'image/png'); }),
-    mk('Simpan Tata Letak (JSON)', 'File kecil berisi semua aset, jalan, pagar, dan pohon.', () => { closeModal(); download('tata_letak_NURUL_HAYAH_4.json', new Blob([JSON.stringify(fullLayout(), null, 1)], { type: 'application/json' }), 'File JSON disimpan.'); }),
+    mk('Unduh Denah 2D (PNG)', 'Gambar denah tampak atas dari tata letak sekarang, lengkap dengan nomor dan daftar tempat.', () => { closeModal(); const cv = makeDenahPNG(); cv.toBlob(b => { if (b) download('Semesta NURUL HAYAH 4 - Denah 2D (edit).png', b, 'Denah 2D disimpan.'); else toast('Denah tidak bisa dibuat di peramban ini.'); }, 'image/png'); }),
+    mk('Simpan Tata Letak (JSON)', 'File kecil berisi semua aset, jalan, pagar, dan pohon.', () => { closeModal(); download('Semesta NURUL HAYAH 4 - Tata Letak.json', new Blob([JSON.stringify(fullLayout(), null, 1)], { type: 'application/json' }), 'File JSON disimpan.'); }),
     mk('Buka File', 'Muat tata letak dari file JSON atau file HTML peta hasil edit.', () => { closeModal(); $('fileIn').click(); }),
     mk('Salin Tata Letak', 'Salin data ke papan klip untuk ditempel di chat.', () => { closeModal(); copyText('Tata letak SantriQuest NURUL HAYAH 4:\n' + JSON.stringify(fullLayout()), 'Tata letak disalin. Tempel di chat untuk Claude.'); }),
     mk('Kembalikan Susunan Awal', 'Menghapus semua hasil edit di perangkat ini. Bisa dibatalkan dengan tombol batalkan.', () => {

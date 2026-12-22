@@ -2,16 +2,16 @@
 
 Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07, Cigedang, Luragung, Kuningan, Jawa Barat) untuk game edukasi **SantriQuest**.
 
-![Denah NURUL HAYAH 4](Denah_NURUL_HAYAH_4.png)
+![Denah NURUL HAYAH 4](Semesta%20NURUL%20HAYAH%204%20-%20Denah%202D.png)
 
 ## Isi
 | File | Keterangan |
 |---|---|
 | `index.html` | Peta 3D satu file (Three.js r159 sudah di dalamnya). Buka langsung di peramban, tidak perlu internet. |
-| `Peta_3D_NURUL_HAYAH_4_SantriQuest.html` | Salinan yang sama dengan nama lengkap. |
-| `Denah_NURUL_HAYAH_4.png` | Denah 2D tampak atas, 23 tempat bernomor. |
-| `layout_NURUL_HAYAH_4.json` | Data tata letak (gedung, jalan, pagar, pohon) yang dipakai versi 3D dan 2D. |
-| `CATATAN_PETA.md` | Catatan sumber, bagian yang pasti dan yang masih perkiraan, serta riwayat versi. |
+| `Semesta NURUL HAYAH 4.html` | Salinan yang sama dengan nama lengkap. |
+| `Semesta NURUL HAYAH 4 - Denah 2D.png` | Denah 2D tampak atas, 23 tempat bernomor. |
+| `Semesta NURUL HAYAH 4 - Tata Letak.json` | Data tata letak (gedung, jalan, pagar, pohon) yang dipakai versi 3D dan 2D. |
+| `Semesta NURUL HAYAH 4 - Catatan.md` | Catatan sumber, bagian yang pasti dan yang masih perkiraan, serta riwayat versi. |
 | `server/` | Server game SantriQuest: masuk dengan Carios, peran, putra dan putri. Lihat `server/README.md`. |
 | `asset-kit/` | 65 file `.glb`: peta lengkap, 23 gedung NURUL HAYAH 4, 29 jenis aset, dan 12 avatar peran. Lihat `asset-kit/README.md`. |
 | `android/` | Proyek aplikasi Android (WebView) yang membuka server game. Lihat `android/README.md`. |

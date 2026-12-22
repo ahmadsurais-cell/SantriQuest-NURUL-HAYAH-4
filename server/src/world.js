@@ -94,7 +94,7 @@ export function createWorld(db, root) {
     pendingBy: sql.prepare("SELECT COUNT(*) AS n FROM proposals WHERE by_player = ? AND status = 'menunggu'"),
     decide: sql.prepare('UPDATE proposals SET status = ?, decided_by = ?, decided_at = ?, reason = ?, applied_rev = ? WHERE id = ?')
   };
-  if (!q.latest.get()) q.insert.get(readFileSync(join(root, 'layout_NURUL_HAYAH_4.json'), 'utf8'), null, 'Peta awal dari repo', Date.now());
+  if (!q.latest.get()) q.insert.get(readFileSync(join(root, 'Semesta NURUL HAYAH 4 - Tata Letak.json'), 'utf8'), null, 'Peta awal dari repo', Date.now());
 
   const current = () => { const r = q.latest.get(); return { rev: r.rev, layout: JSON.parse(r.layout), at: r.at }; };
   const conflict = () => { throw Object.assign(new Error('versi'), { status: 409, code: 'versi' }); };
