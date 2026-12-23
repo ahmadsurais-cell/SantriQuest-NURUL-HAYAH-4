@@ -173,183 +173,72 @@
 </div>
 
 <script data-sq="1">
-/* Masuk dengan Carios di versi website (GitHub Pages): OpenID Connect + PKCE, tanpa client secret.
-   Gerbang: di alamat website resmi, peta hanya bisa dimainkan setelah masuk dengan akun Carios
-   (sesi 7 hari, lalu masuk lagi). File peta yang dibuka dari komputer tidak memakai gerbang.
-   Pemeriksaan ini hanya di peramban; pemeriksaan yang benar-benar aman butuh server (Tahap 2).
-   Di APK Android dan di server game, gerbangnya dibuat di sana, jadi bagian ini tidak berjalan. */
+/* Pintu website resmi (GitHub Pages). Game dimainkan di server game: di sana yang masuk dengan Carios langsung berada di peta
+   bersama pemain lain. Di alamat website resmi, halaman ini hanya mengantar pengunjung ke server itu.
+   File peta yang dibuka di tempat lain (dari komputer, atau oleh server game di /peta) tidak memakai pintu ini. */
 (function () {
-  if (window.SantriQuestAndroid || window.SantriQuestServer) return;
-  var CARIOS = 'https://cariosin.com', CLIENT = '7xkjs6yu88xsxyffvbcjteo7', SCOPE = 'openid profile username picture school';
-  /* Server game: satu pintu masuk. Di sana yang masuk langsung berada di peta bersama pemain lain. */
+  if (window.SantriQuestServer) return;
   var SERVER = 'https://semesta.nurulhayah.com';
-  var REDIRECT = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
-  /* Huruf besar-kecil alamat tidak dibedakan, supaya gerbang tetap terpasang bila alamat diketik dengan huruf kecil. */
-  if ((location.origin + location.pathname.replace(/[^/]*$/, '')).toLowerCase() !== REDIRECT.toLowerCase()) return;
-  /* Bila server game hidup, website ini hanya mengantar ke sana. Bila tidak (atau tidak ada sambungan),
-     gerbang di halaman ini tetap dipakai dan peta dimainkan sendiri, seperti sebelumnya. */
-  if (!/[?&](code|error)=/.test(location.search)) {
-    try {
-      var ctl = window.AbortController ? new AbortController() : null, batas = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
-      fetch(SERVER + '/api/config', { mode: 'cors', cache: 'no-store', signal: ctl ? ctl.signal : undefined })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (c) { clearTimeout(batas); if (c && c.satuPintu === true) { window.SantriQuestTujuan = SERVER + '/'; location.replace(SERVER + '/'); } })
-        .catch(function () { clearTimeout(batas); });
-    } catch (e) {}
-  }
-  var CAN = !!(window.crypto && crypto.subtle);
-  var KEY = 'sq_carios_profile', PKCE = 'sq_pkce_wait', MAX_AGE = 7 * 24 * 3600 * 1000;
-  var ROLE = { guru: 'Asatidz', santri: 'Santri', pegawai: 'Pegawai', ospen: 'OSPEN' }, SIDE = { L: 'Putra', P: 'Putri' };
+  var RESMI = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
+  /* Huruf besar-kecil alamat tidak dibedakan, supaya pintu tetap terpasang bila alamat diketik dengan huruf kecil. */
+  if ((location.origin + location.pathname.replace(/[^/]*$/, '')).toLowerCase() !== RESMI.toLowerCase()) return;
+  /* Sisa cara masuk lama di perangkat ini (profil dan kunci sementara) tidak dipakai lagi, jadi dibuang. */
+  try { localStorage.removeItem('sq_carios_profile'); localStorage.removeItem('sq_pkce_wait'); sessionStorage.removeItem('sq_pkce'); } catch (e) {}
+
   var root = document.documentElement;
-  root.classList.add('sq-kunci');
+  root.classList.add('sq-pintu');
   var st = document.createElement('style');
-  st.id = 'carios-css';
   st.textContent =
-    'html.sq-kunci body>:not(#carios-gate){visibility:hidden!important}' +
-    '#carios-gate{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;' +
+    'html.sq-pintu body>:not(#sq-pintu){visibility:hidden!important}' +
+    '#sq-pintu{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;' +
     'background:linear-gradient(160deg,#0E7A4F,#06422a);color:#fff;font:15px/1.5 system-ui,sans-serif;text-align:center}' +
-    'html:not(.sq-kunci) #carios-gate{display:none}' +
-    '#carios-gate .kartu{max-width:360px;width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:26px 22px}' +
-    '#carios-gate h1{margin:0 0 6px;font-size:22px;line-height:1.25}' +
-    '#carios-gate p{margin:0 0 18px;color:#d9efe4}' +
-    '#carios-gate .masuk{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:6px 20px;border:0;border-radius:24px;' +
-    'background:#8a1c50;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;text-decoration:none;box-shadow:0 3px 8px rgba(0,0,0,.25)}' +
-    '#carios-gate .masuk[disabled]{opacity:.7;cursor:default}' +
-    '#carios-gate .masuk img{width:24px;height:24px}' +
-    '#carios-gate .pesan{min-height:1.5em;margin:14px 0 0;font-size:13px;color:#ffe3a3}' +
-    '#carios{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);z-index:12;' +
-    'display:flex;align-items:center;gap:8px;min-height:40px;max-width:70vw;padding:4px 14px 4px 6px;border-radius:22px;border:0;' +
-    'background:rgba(255,255,255,.95);color:#10231B;font:600 13px system-ui,sans-serif;box-shadow:0 3px 8px rgba(0,0,0,.25);text-align:left;cursor:pointer}' +
-    '#carios img,#carios .awal{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}' +
-    '#carios .awal{display:flex;align-items:center;justify-content:center;background:#0E7A4F;color:#fff;font-weight:800}' +
-    '#carios small{display:block;font-weight:500;font-size:11px;color:#4A5B52}' +
-    '#carios b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '@media (max-height:430px){#carios{top:calc(max(10px,env(safe-area-inset-top)) + 52px);min-height:34px;font-size:12px}}';
+    '#sq-pintu .kartu{max-width:360px;width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:26px 22px}' +
+    '#sq-pintu h1{margin:0 0 6px;font-size:22px;line-height:1.25}' +
+    '#sq-pintu p{margin:0 0 18px;color:#d9efe4}' +
+    '#sq-pintu .buka,#sq-pintu .lagi{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:6px 22px;border:0;border-radius:24px;margin:4px;' +
+    'font:700 15px system-ui,sans-serif;cursor:pointer;text-decoration:none;box-shadow:0 3px 8px rgba(0,0,0,.25)}' +
+    '#sq-pintu .buka{background:#F5B301;color:#1b1b1b}#sq-pintu .lagi{background:#fff;color:#123326}' +
+    '#sq-pintu [hidden]{display:none}';
   document.head.appendChild(st);
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-  function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function rnd(n) { return b64(crypto.getRandomValues(new Uint8Array(n))); }
-  function valid(p) { var now = Date.now(); return !!(p && p.sub && typeof p.t === 'number' && now - p.t < MAX_AGE && p.t - now < 60000); }
+  var pintu = el('div');
+  pintu.id = 'sq-pintu';
+  pintu.setAttribute('role', 'dialog');
+  pintu.setAttribute('aria-modal', 'true');
+  pintu.setAttribute('aria-labelledby', 'sq-pintu-judul');
+  var kartu = el('div', 'kartu');
+  var judul = el('h1', '', 'SantriQuest - NURUL HAYAH 4'); judul.id = 'sq-pintu-judul';
+  var pesan = el('p', '', 'Menghubungi server game…'); pesan.setAttribute('aria-live', 'polite');
+  /* Tautan biasa ke server: tetap bisa ditekan bila pemeriksaan otomatis di bawah tidak berjalan di peramban ini. */
+  var buka = el('a', 'buka', 'Buka SantriQuest'); buka.href = SERVER + '/';
+  var lagi = el('button', 'lagi', 'Coba lagi'); lagi.type = 'button'; lagi.hidden = true;
+  kartu.appendChild(judul); kartu.appendChild(pesan); kartu.appendChild(buka); kartu.appendChild(lagi);
+  pintu.appendChild(kartu);
+  document.body.appendChild(pintu);
+  /* Tombol keyboard tidak sampai ke peta di belakang. Tombolnya sendiri tidak dibatalkan, jadi Tab dan pintasan peramban tetap bekerja. */
+  window.addEventListener('keydown', function (e) { if (!pintu.contains(e.target)) e.stopImmediatePropagation(); }, true);
+  setTimeout(function () { try { buka.focus(); } catch (e) {} }, 0);
 
-  /* Layar masuk yang menutupi seluruh peta. */
-  var gate = el('div');
-  gate.id = 'carios-gate';
-  gate.setAttribute('role', 'dialog');
-  gate.setAttribute('aria-modal', 'true');
-  gate.setAttribute('aria-labelledby', 'carios-gate-judul');
-  var card = el('div', 'kartu');
-  var h = el('h1', '', 'SantriQuest - NURUL HAYAH 4'); h.id = 'carios-gate-judul';
-  card.appendChild(h);
-  card.appendChild(el('p', '', 'Masuk dengan akun Carios untuk mulai bermain.'));
-  var go = el('button', 'masuk'); go.type = 'button';
-  card.appendChild(go);
-  var msg = el('p', 'pesan'); msg.setAttribute('aria-live', 'polite');
-  card.appendChild(msg);
-  gate.appendChild(card);
-  document.body.appendChild(gate);
-  function goLabel(text) {
-    go.textContent = '';
-    var ic = el('img'); ic.src = CARIOS + '/icon.svg'; ic.alt = ''; ic.onerror = function () { ic.remove(); };
-    go.appendChild(ic);
-    go.appendChild(el('span', '', text));
+  function pergi() { window.SantriQuestTujuan = SERVER + '/'; location.replace(SERVER + '/'); }
+  function gagal() {
+    pesan.textContent = 'Server game sedang tidak bisa dihubungi. Periksa sambungan internetmu, lalu coba lagi.';
+    lagi.hidden = false;
   }
-  goLabel('Masuk dengan Carios');
-  if (!CAN) { go.disabled = true; msg.textContent = 'Peramban ini terlalu lama untuk masuk dengan Carios. Coba Chrome versi terbaru.'; }
-
-  /* Tombol kecil di atas peta: nama dan foto akun, tekan untuk keluar. */
-  var b = el('button');
-  b.id = 'carios';
-  b.type = 'button';
-  document.body.appendChild(b);
-  var me = null;
-  function say(t) { if (root.classList.contains('sq-kunci')) msg.textContent = t; else if (window.SQ && SQ.toast) SQ.toast(t); }
-  /* Selama terkunci, fokus keyboard ditaruh di tombol Masuk supaya bisa ditekan tanpa mouse atau sentuhan. */
-  function focusGate() { setTimeout(function () { try { if (root.classList.contains('sq-kunci') && !go.disabled) go.focus(); } catch (e) {} }, 0); }
-
-  function render(p) {
-    me = valid(p) ? p : null;
-    window.SantriQuestCarios = me;
-    root.classList.toggle('sq-kunci', !me);
-    b.textContent = '';
-    b.style.display = me ? '' : 'none';
-    if (!me) { if (CAN) { go.disabled = false; goLabel('Masuk dengan Carios'); } focusGate(); return; }
-    var name = me.name || me.preferred_username || 'Pengguna Carios';
-    if (me.picture) {
-      var img = el('img'); img.src = me.picture; img.alt = '';
-      img.onerror = function () { img.replaceWith(el('span', 'awal', name.charAt(0).toUpperCase())); };
-      b.appendChild(img);
-    } else b.appendChild(el('span', 'awal', name.charAt(0).toUpperCase()));
-    var t = el('span');
-    t.appendChild(el('b', '', name));
-    var info = [ROLE[me.carios_role], SIDE[me.carios_side]].filter(Boolean).join(' · ');
-    t.appendChild(el('small', '', info || (me.preferred_username ? '@' + me.preferred_username : 'Akun Carios')));
-    b.appendChild(t);
-  }
-
-  async function login() {
-    var verifier = rnd(48), state = rnd(24);
-    var challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-    /* Disimpan di localStorage, bukan sessionStorage: di HP, Carios sering kembali ke tab peramban baru
-       (misalnya setelah aplikasi Carios terbuka), dan sessionStorage tab lama tidak ikut. */
-    var all = pending();
-    all[state] = { verifier: verifier, t: Date.now() };
-    localStorage.setItem(PKCE, JSON.stringify(all));
-    var q = new URLSearchParams({ response_type: 'code', client_id: CLIENT, redirect_uri: REDIRECT, scope: SCOPE, state: state, code_challenge: challenge, code_challenge_method: 'S256' });
-    location.assign(CARIOS + '/oauth/authorize?' + q.toString());
-  }
-
-  /* Permintaan masuk yang belum selesai, per state, berlaku 10 menit. */
-  function pending() {
-    var all = {}, now = Date.now();
-    try { all = JSON.parse(localStorage.getItem(PKCE) || '{}') || {}; } catch (e) { all = {}; }
-    Object.keys(all).forEach(function (k) { if (!all[k] || !all[k].verifier || !(now - all[k].t < 600000)) delete all[k]; });
-    return all;
-  }
-
-  async function finish(params) {
-    history.replaceState(null, '', REDIRECT);
-    var all = pending(), st = params.get('state') || '';
-    var saved = Object.prototype.hasOwnProperty.call(all, st) ? all[st] : null;
-    delete all[st];
-    localStorage.setItem(PKCE, JSON.stringify(all));
-    try { sessionStorage.removeItem('sq_pkce'); } catch (e) {}
-    if (params.get('error')) { say(params.get('error') === 'access_denied' ? 'Masuk dibatalkan.' : 'Carios menolak: ' + params.get('error')); return; }
-    if (!saved) { say('Masuk gagal. Coba tekan Masuk dengan Carios sekali lagi.'); return; }
-    go.disabled = true; goLabel('Masuk…');
+  /* Server ditanya dulu supaya pengunjung tidak dilempar ke halaman galat saat server sedang mati. */
+  function periksa() {
+    pesan.textContent = 'Menghubungi server game…';
+    lagi.hidden = true;
     try {
-      var tr = await fetch(CARIOS + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-        body: new URLSearchParams({ grant_type: 'authorization_code', client_id: CLIENT, code: params.get('code'), redirect_uri: REDIRECT, code_verifier: saved.verifier }) });
-      var tok = await tr.json();
-      if (!tr.ok || !tok.access_token) throw new Error(tok.error || ('HTTP ' + tr.status));
-      var ur = await fetch(CARIOS + '/oauth/userinfo', { headers: { Authorization: 'Bearer ' + tok.access_token, Accept: 'application/json' } });
-      var info = await ur.json();
-      if (!ur.ok || !info.sub) throw new Error(info.error || ('HTTP ' + ur.status));
-      var p = { t: Date.now() };
-      ['sub', 'name', 'preferred_username', 'picture', 'carios_role', 'carios_side'].forEach(function (k) { if (info[k] != null) p[k] = info[k]; });
-      localStorage.setItem(KEY, JSON.stringify(p));
-      render(p);
-      say('Masuk sebagai ' + (p.name || p.preferred_username || 'pengguna Carios'));
-    } catch (e) {
-      render(null);
-      say('Masuk gagal: ' + (e && e.message ? e.message : 'tidak ada sambungan'));
-    }
+      var ctl = window.AbortController ? new AbortController() : null, batas = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
+      fetch(SERVER + '/api/config', { mode: 'cors', cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (c) { clearTimeout(batas); if (c && c.satuPintu === true) pergi(); else gagal(); })
+        .catch(function () { clearTimeout(batas); gagal(); });
+    } catch (e) { gagal(); }
   }
-
-  if (CAN) go.onclick = function () { go.disabled = true; goLabel('Membuka Carios…'); msg.textContent = ''; login(); };
-  b.onclick = function () {
-    if (confirm('Keluar dari akun Carios di SantriQuest?')) { localStorage.removeItem(KEY); render(null); say('Sudah keluar dari akun Carios.'); }
-  };
-  /* Selama terkunci, tombol keyboard tidak sampai ke peta. Tombol itu sendiri tidak dibatalkan:
-     Tab tetap memindahkan fokus ke tombol Masuk, dan pintasan peramban (muat ulang, kembali) tetap bekerja. */
-  window.addEventListener('keydown', function (e) { if (root.classList.contains('sq-kunci') && !gate.contains(e.target)) e.stopImmediatePropagation(); }, true);
-
-  var p0 = null;
-  try { p0 = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { p0 = null; }
-  if (p0 && !valid(p0)) { localStorage.removeItem(KEY); p0 = null; msg.textContent = 'Sesi masuk sudah berakhir. Silakan masuk lagi dengan akun Carios.'; }
-  render(p0);
-  var params = new URLSearchParams(location.search);
-  if (CAN && (params.get('code') || params.get('error'))) finish(params);
+  lagi.onclick = periksa;
+  periksa();
 })();
 </script>
 <script data-sq="1">/*__THREE__*/</script>
@@ -357,6 +246,8 @@
 <script data-sq="1">
 (function () {
 'use strict';
+// Di website resmi halaman ini hanya mengantar ke server game (lihat pintu di atas), jadi peta tidak dinyalakan.
+if (document.documentElement.classList.contains('sq-pintu')) return;
 const PRISTINE = document.documentElement.cloneNode(true);
 const LAYOUT_DEFAULT = JSON.parse(document.getElementById('layout-data').textContent);
 const STORE = 'santriquest_nh4_v4_' + (LAYOUT_DEFAULT.rev || 'dasar');
@@ -1971,8 +1862,7 @@ function fullLayout() {
 }
 function exportHTML() {
   const doc = PRISTINE.cloneNode(true);
-  doc.querySelectorAll('script:not([data-sq]),base,#carios,#carios-css,#carios-gate,#carios-pre').forEach(x => x.remove());
-  doc.classList.remove('sq-kunci');
+  doc.querySelectorAll('script:not([data-sq]),base').forEach(x => x.remove());
   doc.querySelector('#layout-data').textContent = JSON.stringify(fullLayout()).replace(/</g, '\\u003c');
   download('SantriQuest - NURUL HAYAH 4 (edit).html', new Blob(['<!DOCTYPE html>\n' + doc.outerHTML], { type: 'text/html' }), 'File HTML peta baru disimpan. Buka file itu untuk melihat hasil edit di perangkat lain.');
 }

@@ -2,10 +2,10 @@
 
 Aplikasi Android SantriQuest - NURUL HAYAH 4, tanpa pustaka tambahan.
 
-- **Satu pintu:** bila server game (`SERVER_URL` di `app/build.gradle.kts`, bawaan `https://semesta.nurulhayah.com`) hidup, aplikasi membukanya, sehingga yang masuk langsung berada di peta bersama pemain lain. Sesi disimpan sebagai cookie, jadi pembukaan berikutnya langsung ke peta.
-- **Tanpa sambungan ke server**, aplikasi memakai peta 3D yang dibawa di dalam APK (`index.html` disalin saat build) dan dimainkan sendiri.
+- **Satu pintu:** aplikasi membuka server game (`SERVER_URL` di `app/build.gradle.kts`, bawaan `https://semesta.nurulhayah.com`), sehingga yang masuk langsung berada di peta bersama pemain lain. Sesi disimpan sebagai cookie, jadi pembukaan berikutnya langsung ke peta.
+- **Tanpa sambungan**, halaman yang pernah dibuka tetap tampil dari simpanan service worker server. Bila belum ada simpanan, aplikasi menampilkan halaman "Coba lagi". Aplikasi tidak lagi membawa peta sendiri di dalam APK.
 - Masuk memakai OpenID Connect Carios dengan PKCE (aplikasi "SantriQuest" di cariosin.com/developers/apps, jenis terpasang, tanpa client secret). Halaman izin Carios dibuka di peramban HP atau aplikasi Carios, bukan di dalam aplikasi. Kode yang kembali ke `com.nurulhayah4.santriquest:/callback` ditukar oleh server game.
-- Data yang diminta: nama, username, foto profil, dan data sekolah (`school`: peran dan putra/putri). Bagian yang belum diizinkan Carios untuk aplikasi ini diabaikan Carios.
+- Data yang diminta sama dengan server: nama, username, dan data sekolah (`school`: peran dan putra/putri).
 - Layar penuh otomatis saat HP diputar mendatar.
 - Menu **Berkas** di Mode Edit berfungsi di aplikasi: unduhan (HTML, PNG, JSON) disimpan lewat pemilih file sistem, dan **Buka File** membuka pemilih file sistem. Tidak ada izin penyimpanan yang diminta.
 - Ikon: logo Kunci Q (latar hijau `#0E7A4F`, Q putih, lubang kunci emas `#F5B301`), adaptive icon dengan ikon bertema.
