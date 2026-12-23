@@ -24,7 +24,7 @@ import kotlin.concurrent.thread
 
 /**
  * SantriQuest untuk Android: membuka peta SantriQuest - NURUL HAYAH 4 yang ada di dalam aplikasi,
- * dengan tombol "Masuk dengan Carios" (OpenID Connect + PKCE, tanpa client secret).
+ * yang hanya bisa dimainkan setelah "Masuk dengan Carios" (OpenID Connect + PKCE, tanpa client secret).
  * Halaman Carios dibuka di peramban atau aplikasi Carios, bukan di WebView.
  */
 class MainActivity : Activity() {
@@ -63,8 +63,12 @@ class MainActivity : Activity() {
     private fun loadMap() {
         val html = assets.open("peta.html").bufferedReader().use { it.readText() }
         val js = assets.open("carios.js").bufferedReader().use { it.readText() }
-        val at = html.lastIndexOf("</body>")
-        val page = if (at < 0) html + "<script>$js</script>" else html.substring(0, at) + "<script>$js</script>" + html.substring(at)
+        // Peta disembunyikan sejak awal sampai carios.js memasang gerbang masuk, supaya peta tidak sempat terlihat.
+        val pre = "<style id=\"carios-pre\">body>*{visibility:hidden!important}</style>"
+        val head = html.indexOf("</head>")
+        val withPre = if (head < 0) pre + html else html.substring(0, head) + pre + html.substring(head)
+        val at = withPre.lastIndexOf("</body>")
+        val page = if (at < 0) withPre + "<script>$js</script>" else withPre.substring(0, at) + "<script>$js</script>" + withPre.substring(at)
         pageReady = false
         web.loadDataWithBaseURL(BASE_URL, page, "text/html", "utf-8", null)
     }
@@ -126,9 +130,11 @@ class MainActivity : Activity() {
                 val info = JSONObject(get("${BuildConfig.CARIOS_URL}/oauth/userinfo", token.getString("access_token")))
                 // Simpan hanya yang dipakai game. Pengenal akun adalah sub, bukan nama.
                 val profile = JSONObject()
+                profile.put("t", System.currentTimeMillis()) // waktu masuk; gerbang meminta masuk lagi setelah 7 hari
                 for (k in listOf("sub", "name", "preferred_username", "picture", "carios_role", "carios_side")) {
                     if (info.has(k) && !info.isNull(k)) profile.put(k, info.get(k))
                 }
+                if (profile.optString("sub").isBlank()) throw IllegalStateException("akun tanpa ID")
                 prefs.edit().putString("profile", profile.toString()).apply()
                 runOnUiThread {
                     notifyPage("window.onCariosProfile&&onCariosProfile(${profile})")
@@ -142,6 +148,7 @@ class MainActivity : Activity() {
 
     private fun showError(message: String) {
         notifyPage("window.onCariosBusy&&onCariosBusy(false)")
+        notifyPage("window.onCariosError&&onCariosError(${JSONObject.quote(message)})")
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 

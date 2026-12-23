@@ -174,52 +174,95 @@
 
 <script data-sq="1">
 /* Masuk dengan Carios di versi website (GitHub Pages): OpenID Connect + PKCE, tanpa client secret.
-   Di APK Android, tombolnya dibuat aplikasi sendiri, jadi bagian ini tidak berjalan. */
+   Gerbang: peta hanya bisa dimainkan setelah masuk dengan akun Carios (sesi 7 hari, lalu masuk lagi).
+   Pemeriksaan ini hanya di peramban; pemeriksaan yang benar-benar aman butuh server (Tahap 2).
+   Di APK Android dan di server game, gerbangnya dibuat di sana, jadi bagian ini tidak berjalan. */
 (function () {
-  if (window.SantriQuestAndroid || !window.crypto || !crypto.subtle) return;
+  if (window.SantriQuestAndroid || window.SantriQuestServer) return;
   var CARIOS = 'https://cariosin.com', CLIENT = '1hgqb7pytswx8sggnw2ykxnh', SCOPE = 'openid profile username picture';
   var REDIRECT = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
-  if (location.origin + location.pathname.replace(/[^/]*$/, '') !== REDIRECT) return;
-  var KEY = 'sq_carios_profile', ROLE = { guru: 'Asatidz', santri: 'Santri', pegawai: 'Pegawai', ospen: 'OSPEN' }, SIDE = { L: 'Putra', P: 'Putri' };
+  var HOME = location.origin + location.pathname.replace(/[^/]*$/, '') === REDIRECT;
+  var CAN = HOME && !!(window.crypto && crypto.subtle);
+  var KEY = 'sq_carios_profile', MAX_AGE = 7 * 24 * 3600 * 1000;
+  var ROLE = { guru: 'Asatidz', santri: 'Santri', pegawai: 'Pegawai', ospen: 'OSPEN' }, SIDE = { L: 'Putra', P: 'Putri' };
+  var root = document.documentElement;
+  root.classList.add('sq-kunci');
   var st = document.createElement('style');
   st.id = 'carios-css';
   st.textContent =
+    'html.sq-kunci body>:not(#carios-gate){visibility:hidden!important}' +
+    '#carios-gate{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;' +
+    'background:linear-gradient(160deg,#0E7A4F,#06422a);color:#fff;font:15px/1.5 system-ui,sans-serif;text-align:center}' +
+    'html:not(.sq-kunci) #carios-gate{display:none}' +
+    '#carios-gate .kartu{max-width:360px;width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:26px 22px}' +
+    '#carios-gate h1{margin:0 0 6px;font-size:22px;line-height:1.25}' +
+    '#carios-gate p{margin:0 0 18px;color:#d9efe4}' +
+    '#carios-gate .masuk{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:6px 20px;border:0;border-radius:24px;' +
+    'background:#8a1c50;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;text-decoration:none;box-shadow:0 3px 8px rgba(0,0,0,.25)}' +
+    '#carios-gate .masuk[disabled]{opacity:.7;cursor:default}' +
+    '#carios-gate .masuk img{width:24px;height:24px}' +
+    '#carios-gate .pesan{min-height:1.5em;margin:14px 0 0;font-size:13px;color:#ffe3a3}' +
     '#carios{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);z-index:12;' +
     'display:flex;align-items:center;gap:8px;min-height:40px;max-width:70vw;padding:4px 14px 4px 6px;border-radius:22px;border:0;' +
-    'background:#8a1c50;color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 3px 8px rgba(0,0,0,.25);text-align:left;cursor:pointer}' +
+    'background:rgba(255,255,255,.95);color:#10231B;font:600 13px system-ui,sans-serif;box-shadow:0 3px 8px rgba(0,0,0,.25);text-align:left;cursor:pointer}' +
     '#carios img,#carios .awal{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}' +
     '#carios .awal{display:flex;align-items:center;justify-content:center;background:#0E7A4F;color:#fff;font-weight:800}' +
-    '#carios.on{background:rgba(255,255,255,.95);color:#10231B}' +
     '#carios small{display:block;font-weight:500;font-size:11px;color:#4A5B52}' +
     '#carios b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '#carios[disabled]{opacity:.7}' +
     '@media (max-height:430px){#carios{top:calc(max(10px,env(safe-area-inset-top)) + 52px);min-height:34px;font-size:12px}}';
   document.head.appendChild(st);
-  var b = document.createElement('button');
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function rnd(n) { return b64(crypto.getRandomValues(new Uint8Array(n))); }
+  function valid(p) { var now = Date.now(); return !!(p && p.sub && typeof p.t === 'number' && now - p.t < MAX_AGE && p.t - now < 60000); }
+
+  /* Layar masuk yang menutupi seluruh peta. */
+  var gate = el('div');
+  gate.id = 'carios-gate';
+  gate.setAttribute('role', 'dialog');
+  gate.setAttribute('aria-modal', 'true');
+  gate.setAttribute('aria-labelledby', 'carios-gate-judul');
+  var card = el('div', 'kartu');
+  var h = el('h1', '', 'SantriQuest - NURUL HAYAH 4'); h.id = 'carios-gate-judul';
+  card.appendChild(h);
+  var go;
+  if (HOME) {
+    card.appendChild(el('p', '', 'Masuk dengan akun Carios untuk mulai bermain.'));
+    go = el('button', 'masuk'); go.type = 'button';
+  } else {
+    card.appendChild(el('p', '', 'SantriQuest hanya bisa dimainkan di alamat resminya setelah masuk dengan akun Carios.'));
+    go = el('a', 'masuk'); go.href = REDIRECT;
+  }
+  card.appendChild(go);
+  var msg = el('p', 'pesan'); msg.setAttribute('aria-live', 'polite');
+  card.appendChild(msg);
+  gate.appendChild(card);
+  document.body.appendChild(gate);
+  function goLabel(text) {
+    go.textContent = '';
+    var ic = el('img'); ic.src = CARIOS + '/icon.svg'; ic.alt = ''; ic.onerror = function () { ic.remove(); };
+    go.appendChild(ic);
+    go.appendChild(el('span', '', text));
+  }
+  goLabel(HOME ? 'Masuk dengan Carios' : 'Buka SantriQuest');
+  if (HOME && !CAN) { go.disabled = true; msg.textContent = 'Peramban ini terlalu lama untuk masuk dengan Carios. Coba Chrome versi terbaru.'; }
+
+  /* Tombol kecil di atas peta: nama dan foto akun, tekan untuk keluar. */
+  var b = el('button');
   b.id = 'carios';
   b.type = 'button';
   document.body.appendChild(b);
   var me = null;
-  function say(t) { if (window.SQ && SQ.toast) SQ.toast(t); }
-  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-  function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function rnd(n) { return b64(crypto.getRandomValues(new Uint8Array(n))); }
+  function say(t) { if (root.classList.contains('sq-kunci')) msg.textContent = t; else if (window.SQ && SQ.toast) SQ.toast(t); }
 
   function render(p) {
-    me = p || null;
+    me = valid(p) ? p : null;
     window.SantriQuestCarios = me;
-    b.disabled = false;
+    root.classList.toggle('sq-kunci', !me);
     b.textContent = '';
-    if (!me) {
-      b.className = '';
-      var ic = el('img'); ic.src = CARIOS + '/icon.svg'; ic.alt = '';
-      ic.style.background = 'transparent'; ic.style.width = '24px'; ic.style.height = '24px';
-      ic.onerror = function () { ic.remove(); };
-      b.appendChild(ic);
-      b.appendChild(el('span', '', 'Masuk dengan Carios'));
-      return;
-    }
-    b.className = 'on';
+    b.style.display = me ? '' : 'none';
+    if (!me) { if (HOME && CAN) { go.disabled = false; goLabel('Masuk dengan Carios'); } return; }
     var name = me.name || me.preferred_username || 'Pengguna Carios';
     if (me.picture) {
       var img = el('img'); img.src = me.picture; img.alt = '';
@@ -248,7 +291,7 @@
     sessionStorage.removeItem('sq_pkce');
     if (params.get('error')) { say(params.get('error') === 'access_denied' ? 'Masuk dibatalkan.' : 'Carios menolak: ' + params.get('error')); return; }
     if (!saved || params.get('state') !== saved.state) { say('Masuk gagal. Coba tekan Masuk dengan Carios sekali lagi.'); return; }
-    b.disabled = true; b.textContent = 'Masuk…';
+    go.disabled = true; goLabel('Masuk…');
     try {
       var tr = await fetch(CARIOS + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
         body: new URLSearchParams({ grant_type: 'authorization_code', client_id: CLIENT, code: params.get('code'), redirect_uri: REDIRECT, code_verifier: saved.verifier }) });
@@ -256,28 +299,31 @@
       if (!tr.ok || !tok.access_token) throw new Error(tok.error || ('HTTP ' + tr.status));
       var ur = await fetch(CARIOS + '/oauth/userinfo', { headers: { Authorization: 'Bearer ' + tok.access_token, Accept: 'application/json' } });
       var info = await ur.json();
-      if (!ur.ok) throw new Error(info.error || ('HTTP ' + ur.status));
-      var p = {};
+      if (!ur.ok || !info.sub) throw new Error(info.error || ('HTTP ' + ur.status));
+      var p = { t: Date.now() };
       ['sub', 'name', 'preferred_username', 'picture', 'carios_role', 'carios_side'].forEach(function (k) { if (info[k] != null) p[k] = info[k]; });
       localStorage.setItem(KEY, JSON.stringify(p));
       render(p);
       say('Masuk sebagai ' + (p.name || p.preferred_username || 'pengguna Carios'));
     } catch (e) {
-      render(me);
+      render(null);
       say('Masuk gagal: ' + (e && e.message ? e.message : 'tidak ada sambungan'));
     }
   }
 
+  if (HOME && CAN) go.onclick = function () { go.disabled = true; goLabel('Membuka Carios…'); msg.textContent = ''; login(); };
   b.onclick = function () {
-    if (!me) { b.disabled = true; b.textContent = 'Membuka Carios…'; login(); return; }
     if (confirm('Keluar dari akun Carios di SantriQuest?')) { localStorage.removeItem(KEY); render(null); say('Sudah keluar dari akun Carios.'); }
   };
+  /* Selama terkunci, tombol keyboard tidak sampai ke peta. */
+  window.addEventListener('keydown', function (e) { if (root.classList.contains('sq-kunci') && !gate.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 
   var p0 = null;
   try { p0 = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { p0 = null; }
+  if (p0 && !valid(p0)) { localStorage.removeItem(KEY); p0 = null; if (HOME) msg.textContent = 'Sesi masuk sudah berakhir. Silakan masuk lagi dengan akun Carios.'; }
   render(p0);
   var params = new URLSearchParams(location.search);
-  if (params.get('code') || params.get('error')) finish(params);
+  if (HOME && CAN && (params.get('code') || params.get('error'))) finish(params);
 })();
 </script>
 <script data-sq="1">console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
@@ -1849,7 +1895,8 @@ function fullLayout() {
 }
 function exportHTML() {
   const doc = PRISTINE.cloneNode(true);
-  doc.querySelectorAll('script:not([data-sq]),base,#carios,#carios-css').forEach(x => x.remove());
+  doc.querySelectorAll('script:not([data-sq]),base,#carios,#carios-css,#carios-gate,#carios-pre').forEach(x => x.remove());
+  doc.classList.remove('sq-kunci');
   doc.querySelector('#layout-data').textContent = JSON.stringify(fullLayout()).replace(/</g, '\\u003c');
   download('SantriQuest - NURUL HAYAH 4 (edit).html', new Blob(['<!DOCTYPE html>\n' + doc.outerHTML], { type: 'text/html' }), 'File HTML peta baru disimpan. Buka file itu untuk melihat hasil edit di perangkat lain.');
 }
