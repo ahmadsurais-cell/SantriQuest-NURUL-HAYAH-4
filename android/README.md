@@ -7,6 +7,7 @@ Aplikasi Android yang membuka peta 3D SantriQuest - NURUL HAYAH 4 (dibawa di dal
 - Data yang diminta: nama, ID pengguna, foto profil. Tambahkan `school` (peran dan putra/putri) ke `CARIOS_SCOPE` setelah admin Carios mengizinkannya.
 - Selama aplikasi Carios masih berstatus Uji coba, hanya akun pendaftarnya yang bisa masuk.
 - Layar penuh otomatis saat HP diputar mendatar.
+- Menu **Berkas** di Mode Edit berfungsi di aplikasi: unduhan (HTML, PNG, JSON) disimpan lewat pemilih file sistem, dan **Buka File** membuka pemilih file sistem. Tidak ada izin penyimpanan yang diminta.
 - Ikon: logo Kunci Q (latar hijau `#0E7A4F`, Q putih, lubang kunci emas `#F5B301`), adaptive icon dengan ikon bertema.
 
 ## APK uji otomatis di GitHub

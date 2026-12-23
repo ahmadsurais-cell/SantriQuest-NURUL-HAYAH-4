@@ -12,20 +12,31 @@ export const ROLES = {
 };
 
 export const SIDES = { L: 'Putra', P: 'Putri' };
+/** Tingkat tiap peran, dipakai klien untuk tahu pesan siapa yang boleh dimoderasi. */
+export const RANKS = Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, v.rank]));
+
+/** Nama peran yang benar-benar ada. Nama seperti "constructor" atau "toString" bukan peran, walau ada di setiap objek. */
+export const isRole = role => typeof role === 'string' && Object.hasOwn(ROLES, role);
+
+/** Username pemain ada di daftar MUDIR_USERNAMES? Huruf besar-kecil tidak dibedakan; selain itu harus sama persis. */
+export function lockedMudir(player, mudirUsernames) {
+  return typeof player.username === 'string' && player.username !== '' && mudirUsernames.has(player.username.toLowerCase());
+}
 
 /** Peran Carios menjadi peran SantriQuest. Akun tanpa peran (belum tersambung ke Dirosah/SIRI) menjadi tamu. */
 export function fromCarios(role) {
-  return { guru: 'asatidz', santri: 'santri', ospen: 'ospen', pegawai: 'pegawai' }[role] ?? 'tamu';
+  const map = { guru: 'asatidz', santri: 'santri', ospen: 'ospen', pegawai: 'pegawai' };
+  return typeof role === 'string' && Object.hasOwn(map, role) ? map[role] : 'tamu';
 }
 
 /** Peran yang berlaku: daftar Mudir di konfigurasi, lalu ketetapan Mudir di panel, lalu peran dari Carios. */
 export function effectiveRole(player, mudirUsernames) {
-  if (player.username && mudirUsernames.has(player.username.toLowerCase())) return 'mudir';
-  if (player.role_override && ROLES[player.role_override]) return player.role_override;
+  if (lockedMudir(player, mudirUsernames)) return 'mudir';
+  if (isRole(player.role_override)) return player.role_override;
   return fromCarios(player.carios_role);
 }
 
-export const can = (role, what) => ROLES[role]?.can.includes(what) ?? false;
+export const can = (role, what) => isRole(role) && ROLES[role].can.includes(what);
 
 /** Dunia yang boleh dimasuki: putra (L), putri (P), atau keduanya untuk peran yang boleh melihat semua sisi. */
 export function worldsFor(role, side) {
@@ -41,7 +52,7 @@ export function view(player, mudirUsernames) {
     id: player.id, name: player.name, username: player.username,
     role, roleLabel: ROLES[role].label, side, sideLabel: SIDES[side] ?? null,
     can: ROLES[role].can, worlds: worldsFor(role, side),
-    lockedMudir: !!(player.username && mudirUsernames.has(player.username.toLowerCase())),
+    lockedMudir: lockedMudir(player, mudirUsernames),
     avatar: readAvatar(player.avatar),
     hideRank: !!player.hide_rank
   };

@@ -63,6 +63,8 @@
   document.body.appendChild(b);
   var me = null;
   function say(t) { if (root.classList.contains('sq-kunci')) msg.textContent = t; else if (window.SQ && SQ.toast) SQ.toast(t); }
+  /* Selama terkunci, fokus ditaruh di tombol Masuk supaya bisa ditekan dari keyboard atau remote. */
+  function focusGate() { setTimeout(function () { try { if (root.classList.contains('sq-kunci') && !go.disabled) go.focus(); } catch (e) {} }, 0); }
 
   function render(p) {
     me = valid(p) ? p : null;
@@ -70,7 +72,7 @@
     root.classList.toggle('sq-kunci', !me);
     b.textContent = '';
     b.style.display = me ? '' : 'none';
-    if (!me) { go.disabled = false; goLabel('Masuk dengan Carios'); return; }
+    if (!me) { go.disabled = false; goLabel('Masuk dengan Carios'); focusGate(); return; }
     var name = me.name || me.preferred_username || 'Pengguna Carios';
     if (me.picture) {
       var img = el('img'); img.src = me.picture; img.alt = '';
@@ -92,7 +94,8 @@
   b.onclick = function () {
     if (confirm('Keluar dari akun Carios di SantriQuest?')) { A.logout(); say('Sudah keluar dari akun Carios.'); }
   };
-  window.addEventListener('keydown', function (e) { if (root.classList.contains('sq-kunci') && !gate.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  /* Selama terkunci, tombol keyboard tidak sampai ke peta, tetapi Tab tetap bisa memindahkan fokus ke tombol Masuk. */
+  window.addEventListener('keydown', function (e) { if (root.classList.contains('sq-kunci') && !gate.contains(e.target)) e.stopImmediatePropagation(); }, true);
 
   window.onCariosProfile = function (p) { render(p); if (me) say('Masuk sebagai ' + (me.name || me.preferred_username || 'pengguna Carios')); };
   window.onCariosBusy = function (busy) { if (busy) { go.disabled = true; goLabel('Masuk…'); } else render(me); };

@@ -1,12 +1,18 @@
 /* Main bareng: saluran WebSocket di /ws, satu dunia untuk putra (L) dan satu untuk putri (P).
    WebSocket ditulis sendiri (RFC 6455, hanya pesan teks pendek) supaya server tetap tanpa paket tambahan. */
 import { createHash } from 'node:crypto';
-import { ROLES, can, effectiveRole, view } from './roles.js';
-import { playerOf } from './session.js';
+import { RANKS, ROLES, can, view } from './roles.js';
+import { playerOf, sessionHash } from './session.js';
 import { filterChat } from './privacy.js';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const MAX_FRAME = 2048, LIMIT = 150, HISTORY = 40, TICK_MS = 100, IDLE_MS = 60_000, PING_MS = 25_000;
+const MAX_FRAME = 2048, HISTORY = 40, TICK_MS = 100, IDLE_MS = 60_000, PING_MS = 25_000;
+// Batas dunia sama dengan batas gerak di peta (collide): x sampai 170, z sampai 150.
+const LIMIT_X = 170, LIMIT_Z = 150;
+// Jatah pesan tiap sambungan: boleh menumpuk 300 pesan (misalnya setelah sinyal tersendat), terisi lagi 30 per detik.
+const BURST = 300, REFILL_PER_MS = 0.03;
+// Kode tutup khusus SantriQuest: 4000 dibuka di tempat lain, 4002 peran berubah (klien menyambung ulang), 4003 sesi berakhir.
+export const CLOSE = { replaced: 4000, role: 4002, gone: 4003 };
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
 const clean = s => String(s).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -21,15 +27,18 @@ function frame(text, opcode = 1) {
 
 class Conn {
   constructor(socket, onText, onClose) {
-    this.socket = socket; this.buf = Buffer.alloc(0); this.open = true; this.seen = Date.now();
+    this.socket = socket; this.buf = Buffer.alloc(0); this.open = true; this.closing = false;
+    this.seen = Date.now(); this.tokens = BURST; this.refilled = performance.now();
     socket.on('data', d => this.read(d));
     socket.on('close', () => { if (this.open) { this.open = false; onClose(this); } });
     socket.on('error', () => socket.destroy());
     this.onText = onText;
   }
   read(d) {
-    this.buf = Buffer.concat([this.buf, d]);
-    if (this.buf.length > MAX_FRAME + 14) return this.close(1009);
+    if (this.closing) return;
+    this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
+    // Batas ukuran berlaku per bingkai, bukan untuk seluruh penyangga: beberapa pesan kecil yang tiba sekaligus
+    // (sinyal HP tersendat, lalu tersambung lagi) tetap diterima satu per satu.
     while (this.buf.length >= 2) {
       const b0 = this.buf[0], b1 = this.buf[1], fin = b0 & 0x80, op = b0 & 0x0f, masked = b1 & 0x80;
       let len = b1 & 0x7f, off = 2;
@@ -41,18 +50,26 @@ class Conn {
       const mask = this.buf.subarray(off, off + 4), data = Buffer.from(this.buf.subarray(off + 4, off + 4 + len));
       for (let i = 0; i < len; i++) data[i] ^= mask[i & 3];
       this.buf = this.buf.subarray(off + 4 + len);
+      // Jatah pesan dihitung dengan jam yang tidak bisa mundur, supaya perubahan jam server tidak memutus sambungan.
+      const tick = performance.now();
+      this.tokens = Math.min(BURST, this.tokens + Math.max(0, tick - this.refilled) * REFILL_PER_MS) - 1; this.refilled = tick;
+      if (this.tokens < 0) return this.close(1008);
       this.seen = Date.now();
       if (!fin || op === 0) return this.close(1003);
       if (op === 8) return this.close(1000);
       if (op === 9) { this.raw(frame(data, 10)); continue; }
       if (op === 10) continue;
       if (op !== 1) return this.close(1003);
-      this.onText(this, data.toString('utf8'));
+      // Satu pesan yang bermasalah tidak boleh menjatuhkan server.
+      try { this.onText(this, data.toString('utf8')); } catch (err) { console.error(err); return this.close(1011); }
+      if (this.closing) return;
     }
   }
   raw(b) { if (this.open && this.socket.writable) this.socket.write(b); }
   send(obj) { this.raw(frame(JSON.stringify(obj))); }
   close(code = 1000) {
+    if (this.closing) return;
+    this.closing = true; this.buf = Buffer.alloc(0);
     if (!this.socket.destroyed) { const b = Buffer.alloc(2); b.writeUInt16BE(code); this.raw(frame(b, 8)); this.socket.end(); setTimeout(() => this.socket.destroy(), 1000).unref(); }
   }
 }
@@ -61,19 +78,22 @@ export function createRealtime(config, db) {
   const worlds = { L: new Map(), P: new Map() };   // dunia -> id pemain -> Conn
   const history = { L: [], P: [] };
   const muted = new Map();                          // id pemain -> sampai kapan (ms)
-  const pendingReports = [];                        // laporan saat tidak ada moderator, disampaikan saat moderator masuk
+  let pendingReports = [];                          // laporan saat tidak ada moderator, disampaikan saat moderator masuk
   const dirty = { L: new Set(), P: new Set() };
   const origin = new URL(config.publicUrl).origin;
+  const WORLDS = ['L', 'P'];
 
   const card = c => ({ id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, side: c.me.side, avatar: c.me.avatar, x: c.x, z: c.z, d: c.d });
   const everyone = (w, obj, except) => { const f = frame(JSON.stringify(obj)); for (const c of worlds[w].values()) if (c !== except) c.raw(f); };
   const info = (w, teks) => everyone(w, { t: 'info', teks });
+  const rankOf = role => ROLES[role]?.rank ?? 0;
+  const connsOf = id => WORLDS.map(w => worlds[w].get(id)).filter(Boolean);
 
   function onText(c, text) {
     let m; try { m = JSON.parse(text); } catch { return c.close(1007); }
     if (!m || typeof m !== 'object') return;
     if (m.t === 'gerak') {
-      const x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT), d = num(m.d, -1e3, 1e3);
+      const x = num(m.x, -LIMIT_X, LIMIT_X), z = num(m.z, -LIMIT_Z, LIMIT_Z), d = num(m.d, -1e3, 1e3);
       if (x === null || z === null || d === null) return;
       c.x = Math.round(x * 100) / 100; c.z = Math.round(z * 100) / 100; c.d = Math.round(d * 100) / 100; c.m = m.m ? 1 : 0;
       dirty[c.world].add(c.me.id);
@@ -85,7 +105,7 @@ export function createRealtime(config, db) {
       if (c.chat.length >= 5 || now - (c.chat.at(-1) || 0) < 800) return c.send({ t: 'tolak', alasan: 'Terlalu cepat. Tunggu sebentar.' });
       const raw = typeof m.teks === 'string' ? clean(m.teks).slice(0, 200) : '';
       if (!raw) return;
-      const { text: teks, changed } = filterChat(raw, ROLES[c.me.role].rank);
+      const { text: teks, changed } = filterChat(raw, rankOf(c.me.role));
       if (changed) c.send({ t: 'info', teks: 'Sebagian pesanmu disamarkan: kata kasar, nomor HP, email, dan tautan tidak ditampilkan.' });
       c.chat.push(now);
       const msg = { t: 'obrol', id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, teks, at: now };
@@ -95,7 +115,7 @@ export function createRealtime(config, db) {
       if (!can(c.me.role, 'moderasi')) return c.send({ t: 'tolak', alasan: 'Hanya moderator yang bisa membisukan.' });
       const target = worlds[c.world].get(m.id), menit = num(m.menit, 0, 60);
       if (!target || menit === null) return;
-      if (ROLES[target.me.role].rank >= ROLES[c.me.role].rank) return c.send({ t: 'tolak', alasan: 'Tidak bisa membisukan peran yang setara atau lebih tinggi.' });
+      if (rankOf(target.me.role) >= rankOf(c.me.role)) return c.send({ t: 'tolak', alasan: 'Tidak bisa membisukan peran yang setara atau lebih tinggi.' });
       if (menit === 0) { muted.delete(target.me.id); info(c.world, `${target.me.name} boleh mengobrol lagi.`); return; }
       muted.set(target.me.id, Date.now() + menit * 60_000);
       info(c.world, `${target.me.name} dibisukan ${menit} menit oleh ${c.me.name}.`);
@@ -106,27 +126,38 @@ export function createRealtime(config, db) {
       const now = Date.now();
       if (now - (c.lastReport || 0) < 5000) return c.send({ t: 'tolak', alasan: 'Tunggu sebentar sebelum melapor lagi.' });
       c.lastReport = now;
+      const report = { id: msg.id, at: msg.at, name: msg.name, role: msg.role, teks: msg.teks, oleh: c.me.name };
       let sent = 0;
-      for (const x of worlds[c.world].values()) if (x !== c && can(x.me.role, 'moderasi')) { x.send({ t: 'laporan', id: msg.id, at: msg.at, name: msg.name, teks: msg.teks, oleh: c.me.name }); sent++; }
+      for (const x of worlds[c.world].values()) if (x !== c && can(x.me.role, 'moderasi')) { x.send({ t: 'laporan', ...report }); sent++; }
       c.send({ t: 'info', teks: sent ? 'Laporan terkirim ke moderator.' : 'Laporan dicatat, tetapi belum ada moderator yang sedang masuk.' });
-      if (!sent) pendingReports.push({ world: c.world, id: msg.id, at: msg.at, name: msg.name, teks: msg.teks, oleh: c.me.name });
+      if (!sent) pendingReports.push({ world: c.world, ...report });
       if (pendingReports.length > 50) pendingReports.shift();
     } else if (m.t === 'hapus') {
-      // Moderator menghapus pesan dari riwayat dan layar semua orang.
-      if (!can(c.me.role, 'moderasi')) return;
+      // Moderator menghapus pesan dari riwayat dan layar semua orang: pesannya sendiri, atau pesan peran di bawahnya.
+      if (!can(c.me.role, 'moderasi')) return c.send({ t: 'tolak', alasan: 'Hanya moderator yang bisa menghapus pesan.' });
       const i = history[c.world].findIndex(h => h.at === m.at && h.id === m.id);
-      if (i >= 0) { history[c.world].splice(i, 1); everyone(c.world, { t: 'hapus', id: m.id, at: m.at }); }
+      if (i < 0) return;
+      const msg = history[c.world][i];
+      if (msg.id !== c.me.id && rankOf(msg.role) >= rankOf(c.me.role)) return c.send({ t: 'tolak', alasan: 'Tidak bisa menghapus pesan peran yang setara atau lebih tinggi.' });
+      history[c.world].splice(i, 1);
+      everyone(c.world, { t: 'hapus', id: msg.id, at: msg.at });
     }
   }
 
-  function onClose(c) {
+  /** Melepas sambungan dari dunianya dan memberi tahu pemain lain. Aman dipanggil lebih dari sekali. */
+  function leave(c) {
     if (worlds[c.world].get(c.me.id) !== c) return;
     worlds[c.world].delete(c.me.id); dirty[c.world].delete(c.me.id);
     everyone(c.world, { t: 'keluar', id: c.me.id });
   }
+  /** Menutup sambungan dari sisi server dengan pesan penjelas. Pemain langsung hilang dari layar pemain lain. */
+  function kick(c, code, teks) {
+    if (teks) c.send({ t: 'info', teks });
+    leave(c); c.close(code);
+  }
 
   const tick = setInterval(() => {
-    for (const w of ['L', 'P']) {
+    for (const w of WORLDS) {
       if (!dirty[w].size) continue;
       const d = [...dirty[w]].map(id => worlds[w].get(id)).filter(Boolean).map(c => [c.me.id, c.x, c.z, c.d, c.m]);
       dirty[w].clear();
@@ -135,18 +166,21 @@ export function createRealtime(config, db) {
   }, TICK_MS);
   const ping = setInterval(() => {
     const now = Date.now(), f = frame('', 9);
-    for (const w of ['L', 'P']) for (const c of worlds[w].values()) { if (now - c.seen > IDLE_MS) c.socket.destroy(); else c.raw(f); }
+    for (const w of WORLDS) for (const c of worlds[w].values()) { if (now - c.seen > IDLE_MS) c.socket.destroy(); else c.raw(f); }
     for (const [id, until] of muted) if (until < now) muted.delete(id);
   }, PING_MS);
   tick.unref(); ping.unref();
 
+  /** Menolak permintaan sambungan. Soket benar-benar ditutup, bukan hanya diakhiri dari sisi server, supaya tidak menumpuk. */
   function refuse(socket, status, text) {
     socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    socket.destroySoon?.();
+    setTimeout(() => socket.destroy(), 2000).unref();
   }
 
-  function upgrade(req, socket) {
-    socket.on('error', () => socket.destroy());
-    const url = new URL(req.url, 'http://x');
+  function accept(req, socket) {
+    let url;
+    try { url = new URL(req.url, 'http://x'); } catch { return refuse(socket, 400, 'Bad Request'); }
     if (url.pathname !== '/ws') return refuse(socket, 404, 'Not Found');
     const o = req.headers.origin;
     if (o && o !== origin && (config.production || o !== `http://${req.headers.host}`)) return refuse(socket, 403, 'Forbidden');
@@ -157,34 +191,55 @@ export function createRealtime(config, db) {
     const me = view(player, config.mudirUsernames);
     const w = url.searchParams.get('dunia') || me.worlds[0];
     if (!me.worlds.includes(w) || !can(me.role, 'jelajah')) return refuse(socket, 403, 'Forbidden');
-    const accept = createHash('sha1').update(key + GUID).digest('base64');
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    const hash = createHash('sha1').update(key + GUID).digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${hash}\r\n\r\n`);
     socket.setNoDelay(true);
-    const c = new Conn(socket, onText, onClose);
-    Object.assign(c, { me, world: w, x: num(Number(url.searchParams.get('x')), -LIMIT, LIMIT) ?? 0, z: num(Number(url.searchParams.get('z')), -LIMIT, LIMIT) ?? 0, d: 0, m: 0 });
+    const c = new Conn(socket, onText, leave);
+    Object.assign(c, { me, world: w, session: sessionHash(req), x: num(Number(url.searchParams.get('x')), -LIMIT_X, LIMIT_X) ?? 0, z: num(Number(url.searchParams.get('z')), -LIMIT_Z, LIMIT_Z) ?? 0, d: 0, m: 0 });
     const old = worlds[w].get(me.id);
     worlds[w].set(me.id, c);
-    if (old) { old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(4000); }
-    c.send({ t: 'halo', saya: me, dunia: w, pemain: [...worlds[w].values()].filter(x => x !== c).map(card), obrolan: history[w] });
+    if (old) { old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(CLOSE.replaced); }
+    c.send({ t: 'halo', saya: me, dunia: w, tingkat: RANKS, pemain: [...worlds[w].values()].filter(x => x !== c).map(card), obrolan: history[w] });
     db.touch?.(me.id);
     if (can(me.role, 'moderasi')) for (let i = pendingReports.length - 1; i >= 0; i--) {
       const r = pendingReports[i];
       if (r.world === w && history[w].some(h => h.at === r.at && h.id === r.id)) { c.send({ t: 'laporan', ...r }); pendingReports.splice(i, 1); }
     }
-    if (!old) everyone(w, { t: 'masuk', p: card(c) }, c);
+    // Pemain lain selalu diberi kartu terbaru: sambungan lama bisa membawa peran atau avatar yang sudah berubah.
+    everyone(w, old ? { t: 'ubah', p: card(c) } : { t: 'masuk', p: card(c) }, c);
+  }
+
+  /** Dipasang di server.on('upgrade'). Galat apa pun hanya memutus sambungan itu, tidak pernah menjatuhkan server. */
+  function upgrade(req, socket) {
+    socket.on('error', () => socket.destroy());
+    try { accept(req, socket); } catch (err) { console.error(err); socket.destroy(); }
   }
 
   return {
     upgrade,
     /** Pesan ke semua pemain di kedua dunia, misalnya saat peta resmi berubah. */
-    broadcast(obj) { for (const w of ['L', 'P']) everyone(w, obj); },
+    broadcast(obj) { for (const w of WORLDS) everyone(w, obj); },
     /** Pesan ke satu pemain bila sedang tersambung. */
-    notify(id, obj) { for (const w of ['L', 'P']) worlds[w].get(id)?.send(obj); },
+    notify(id, obj) { for (const c of connsOf(id)) c.send(obj); },
     /** Pesan ke pemain yang punya izin tertentu, misalnya Mudir saat ada usulan baru. */
-    notifyCan(what, obj) { for (const w of ['L', 'P']) for (const c of worlds[w].values()) if (can(c.me.role, what)) c.send(obj); },
+    notifyCan(what, obj) { for (const w of WORLDS) for (const c of worlds[w].values()) if (can(c.me.role, what)) c.send(obj); },
     /** Posisi terakhir pemain yang sedang tersambung, untuk memeriksa misi kunjungan. */
-    positionOf(id) { for (const w of ['L', 'P']) { const c = worlds[w].get(id); if (c) return { x: c.x, z: c.z, world: w }; } return null; },
+    positionOf(id) { for (const w of WORLDS) { const c = worlds[w].get(id); if (c) return { x: c.x, z: c.z, world: w }; } return null; },
+    /** Peran atau sisi pemain diubah Mudir: sambungannya ditutup supaya klien masuk lagi dengan peran, izin, dan dunia yang baru. */
+    refresh(id) { for (const c of connsOf(id)) kick(c, CLOSE.role, 'Peran atau sisimu diubah Mudir. Menyambung ulang…'); },
+    /** Pemain dihapus (hapus data sendiri atau batas penyimpanan): sambungan ditutup dan pesannya dibuang dari riwayat di memori. */
+    drop(id, teks = 'Akunmu sudah tidak ada di SantriQuest.') {
+      for (const c of connsOf(id)) kick(c, CLOSE.gone, teks);
+      for (const w of WORLDS) history[w] = history[w].filter(h => h.id !== id);
+      pendingReports = pendingReports.filter(r => r.id !== id);
+      muted.delete(id);
+    },
+    /** Sesi diakhiri (keluar): hanya sambungan yang dibuka dengan sesi itu yang ditutup; perangkat lain tetap tersambung. */
+    dropSession(hash) {
+      if (!hash) return;
+      for (const w of WORLDS) for (const c of [...worlds[w].values()]) if (c.session === hash) kick(c, CLOSE.gone, 'Kamu sudah keluar dari SantriQuest.');
+    },
     count: w => worlds[w].size,
-    close() { clearInterval(tick); clearInterval(ping); for (const w of ['L', 'P']) for (const c of worlds[w].values()) c.close(1001); }
+    close() { clearInterval(tick); clearInterval(ping); for (const w of WORLDS) for (const c of worlds[w].values()) c.close(1001); }
   };
 }

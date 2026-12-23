@@ -23,6 +23,9 @@ Login coba tidak pernah aktif jika `NODE_ENV=production`.
 
 Uji otomatis: `npm test` (server, tanpa paket tambahan). Uji peta 3D asli di peramban tiruan: `npm install`, lalu `npm run test:klien`.
 
+Pengaturan yang salah ketik (`PORT`, `SESSION_DAYS`, `DATA_RETENTION_DAYS`, `PUBLIC_URL`, `CARIOS_URL`) ditolak saat server dinyalakan, dengan pesan yang menyebut nama pengaturannya.
+Permintaan yang rusak (alamat tak sah, isi POST yang bukan objek JSON) dijawab 400 dan tidak pernah menghentikan server.
+
 ## Menyambungkan ke Carios
 
 Setelah fitur "Masuk dengan Carios" (PR #1 di CariosIn) digabung, isi `.env` server Carios:
@@ -76,18 +79,23 @@ Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket
 - Pemain lain tampil dengan nama berwarna sesuai peran, berjalan halus, dan pesannya muncul sebagai gelembung di atas kepala.
 - Obrolan: maksimal 200 huruf, satu pesan tiap 0,8 detik dan 5 pesan tiap 10 detik. 40 pesan terakhir tiap dunia hanya disimpan di memori server (hilang saat server dimulai ulang).
 - Tamu bisa berjalan-jalan tapi tidak bisa mengobrol.
-- Moderator (Mudir, Asatidz, OSPEN) bisa **hapus** pesan dan **bisukan 10 menit**, hanya untuk peran di bawahnya.
+- Moderator (Mudir, Asatidz, OSPEN) bisa **hapus** pesan dan **bisukan 10 menit**, hanya untuk peran di bawahnya. Pesan sendiri selalu boleh dihapus. Tombolnya hanya tampil pada pesan yang memang boleh ditindak.
 - Satu akun hanya satu sambungan per dunia: membuka di tempat lain menutup yang lama.
+- Perubahan akun langsung berlaku bagi yang sedang main: peran atau sisi yang diubah Mudir menutup sambungan (kode 4002) dan klien masuk lagi sendiri dengan peran, izin, dan dunia yang baru. Hapus data, batas penyimpanan, dan keluar menutup sambungan yang bersangkutan (kode 4003). Kode 4000 berarti akun dibuka di tempat lain.
+- Pesan dibatasi per bingkai (2 kB), bukan per kiriman, jadi pesan gerak yang menumpuk saat sinyal tersendat tetap diterima. Tiap sambungan boleh menumpuk 300 pesan dan terisi lagi 30 pesan per detik; lebih dari itu sambungan diputus.
+- Klien menyambung ulang sendiri dengan jeda yang makin panjang (paling lama 15 detik), juga bila server sempat menjawab galat (misalnya 502 dari proxy saat server dimulai ulang).
 - File peta yang dibuka langsung tanpa server tetap bisa dipakai sendirian.
 
-Pesan di `/ws` berupa JSON. Dari pemain: `gerak {x,z,d,m}`, `obrol {teks}`, `bisukan {id,menit}`, `hapus {id,at}`.
-Dari server: `halo`, `masuk`, `keluar`, `posisi` (dikirim 10 kali sedetik), `obrol`, `hapus`, `info`, `tolak`.
+Pesan di `/ws` berupa JSON. Dari pemain: `gerak {x,z,d,m}`, `obrol {teks}`, `bisukan {id,menit}`, `hapus {id,at}`, `lapor {id,at}`.
+Dari server: `halo` (termasuk `tingkat`, yaitu tingkat tiap peran), `masuk`, `ubah` (pemain yang sama masuk lagi dengan kartu baru), `keluar`, `posisi` (dikirim 10 kali sedetik), `obrol`, `hapus`, `laporan`, `info`, `tolak`.
+Posisi dibatasi sama dengan batas gerak di peta: x dari -170 sampai 170, z dari -150 sampai 150.
 
 ## Misi, kuis, dan peringkat
 
-- Misi terikat pada tempat bernomor di peta. Tombol **Misi di sini** muncul saat pemain berada di dekat tempat itu.
+- Misi terikat pada tempat bernomor di **peta resmi terbaru**. Gedung yang dipindah, ditambah, atau dihapus Mudir langsung berlaku untuk misi. Misi yang tempatnya sudah tidak ada di peta tidak ditawarkan ke pemain; di **Kelola misi dan kuis** misi itu tetap tampil ("Tempat sudah tidak ada di peta") supaya bisa dipindah ke tempat lain atau dihapus. Tombol **Misi di sini** muncul saat pemain berada di dekat tempat itu.
 - Dua jenis: **kuis** pilihan ganda (1 sampai 20 soal, 2 sampai 5 pilihan) dan **kunjungi tempat** (server memeriksa posisi pemain dari main bareng, maksimal 4 meter dari tempatnya).
-- Jawaban dinilai di server; kunci jawaban tidak pernah dikirim sebelum pemain menjawab. Kuis boleh diulang setelah 3 detik, poin terbaik yang dihitung.
+- Jawaban dinilai di server; kunci jawaban tidak pernah dikirim sebelum pemain menjawab. Setelah menjawab, kunci hanya dibuka untuk soal yang **dijawab benar**; soal yang salah cukup ditandai (`marks`), supaya kuis yang diulang dikerjakan sendiri, bukan disalin dari kunci percobaan sebelumnya. Kuis boleh diulang setelah 3 detik, poin terbaik yang dihitung.
+- Kuis dihitung **selesai** bila nilai terbaiknya minimal separuh soal benar (`PASS_RATIO` di `server/src/missions.js`); kunjungan selesai begitu tercatat. Poin tetap dihitung dari nilai terbaik berapa pun.
 - Lencana: Langkah Pertama, Santri Rajin, Bintang Kuis, Penjelajah Pondok, 100 Poin, 500 Poin.
 - Peringkat per dunia (putra atau putri), hanya santri dan OSPEN.
 - Asatidz dan Mudir membuat, mengubah, dan menghapus misi di lobi (bagian **Kelola misi dan kuis**), serta melihat hasil tiap santri.
@@ -112,9 +120,15 @@ Pemain memilih satu dari tiga warna kulit di lobi (`POST /api/saya/avatar {"kuli
 
 - Server menyimpan **peta resmi**. Saat pertama dijalankan, isinya `SantriQuest - NURUL HAYAH 4 - Tata Letak.json` (versi 1). Semua pemain di `/peta` melihat peta resmi ini, dan peta berganti di layar semua orang begitu ada versi baru.
 - **Mudir 'Aam** mengedit dengan Mode Edit seperti biasa, lalu menekan **Terbitkan**. Setiap terbitan menjadi versi baru dengan catatan; versi lama bisa dikembalikan dari **Riwayat versi**.
+- Bila Mudir lain menerbitkan saat seorang Mudir masih mengedit, perubahannya tidak tertimpa diam-diam: jendela Terbitkan memperingatkan bahwa peta resmi sudah berganti, dan menimpa versi itu perlu ditekan dua kali. Server menolak terbitan yang dasarnya bukan versi terbaru (`409 versi`).
 - **Santri, OSPEN, dan Asatidz** hanya bisa mengusulkan **bangunan baru yang seluruhnya berada di dalam Ruang Kosong**. Caranya: Mode Edit, + Aset, letakkan di Ruang Kosong, lalu **Kirim usulan**. Memindah atau menghapus bangunan yang sudah ada, jalan, pagar, dan pohon tidak ikut diusulkan.
 - Jenis yang bisa diusulkan: gedung, rumah, mushola, pos, gudang, gazebo, tandon, papan, taman, area, parkir, kolam, proyek, tiang bendera, lampu, bangku, koperasi, ruang makan.
-- Mudir mendapat pemberitahuan, membuka **Usulan**, bisa **Lihat di peta** dulu, lalu **Setujui** atau **Tolak** (dengan alasan). Pengusul diberi tahu hasilnya. Satu orang paling banyak 5 usulan yang menunggu.
+- Usulan membawa tampilan bangunannya (warna, model atap, teras, tulisan papan, di dalam `style`). Ukuran dibatasi seperti di panel Mode Edit: lebar dan panjang sampai 60 m, tinggi sampai 60 m, 1 sampai 8 lantai; nilai di luar itu ditolak. Nomor label dinomori ulang saat disetujui supaya tidak ada nomor kembar.
+- Perubahan di perangkat sendiri (draf) tidak hilang saat halaman dimuat ulang atau saat peta resmi berganti. Draf dilepas setelah usulan terkirim atau peta diterbitkan, atau dibuang sendiri dengan tombol **Peta resmi**.
+- Draf terikat pada akun yang membuatnya. Bila akun lain masuk di perangkat yang sama, draf itu disisihkan dan dipasang lagi saat pemiliknya masuk kembali; sesi yang habis tidak menghapusnya, dan draf yang dibuat sebelum masuk ikut ke akun yang masuk sesudahnya.
+- Mode Edit baru terbuka setelah peta resmi termuat (tanpa sambungan ke server, peta hanya bisa dijelajahi). Setiap tersambung lagi, klien mencocokkan peta dengan server, jadi peta yang terbit selama sambungan putus tetap sampai.
+- Usulan yang sama tidak tercatat dua kali bila tombol kirim tertekan lagi.
+- Mudir mendapat pemberitahuan, membuka **Usulan**, bisa **Lihat di peta** dulu, lalu **Setujui** atau **Tolak** (dengan alasan). Pengusul diberi tahu hasilnya. Satu orang paling banyak 5 usulan yang menunggu. Melihat usulan di peta tidak menghapus perubahan Mudir sendiri yang belum diterbitkan.
 - Saat disetujui, usulan diperiksa lagi terhadap peta resmi terbaru. Bila Ruang Kosongnya sudah tidak ada, usulan tidak bisa diterapkan.
 - Ruang Kosong dibuat oleh Mudir. Peta awal belum punya Ruang Kosong, jadi Mudir perlu menambahkannya dan menerbitkan peta dulu sebelum santri bisa mengusulkan.
 - Tombol **Peta resmi** di Mode Edit membuang perubahan di perangkat sendiri dan memuat peta resmi.
@@ -131,7 +145,8 @@ Kebijakan lengkap ada di halaman `/privasi` (file `web/privasi.html`). Ringkasny
 
 - Dari Carios hanya diterima id samaran, nama, username, peran, dan putra atau putri. Kata sandi tidak pernah sampai ke SantriQuest.
 - Obrolan dan posisi di peta tidak disimpan ke disk. Riwayat 40 pesan terakhir hanya ada di memori server.
-- Saringan obrolan (`server/src/privacy.js`): kata kasar disamarkan; nomor HP, email, dan tautan disembunyikan (Mudir dan Asatidz boleh tautan). Pemain bisa **lapor** pesan; laporan dikirim ke moderator di dunia yang sama, atau disimpan di memori sampai ada moderator yang masuk.
+- Saringan obrolan (`server/src/privacy.js`): kata kasar disamarkan; email, tautan, dan nomor telepon disembunyikan (Mudir dan Asatidz boleh tautan). Nomor telepon mencakup HP dan telepon rumah dengan atau tanpa pemisah (08…, 021…, 62…, +kode negara, 8xx… tanpa nol), angka yang dieja satu per satu, dan deretan 11 angka atau lebih (misalnya NIK). Tanggal, jam, jumlah uang, daftar angka pendek, dan nomor induk tidak ikut tersembunyi, dan kata yang kebetulan mirip akhiran situs ("selesai.mereka") tidak dianggap tautan.
+- Kata "anjing" dan "babi" dibiarkan hanya bila pesannya memuat kata pelajaran (najis, haram, hewan, dan sejenisnya) **dan** tidak ada kata sapaan di dalamnya ("kamu", "lu", "dasar", "si"). Saat ragu, saringan memilih menyamarkan. Ini aturan sederhana yang bisa diakali (misalnya dengan menyebut nama orang), jadi bukan pengganti moderator dan tombol lapor. Pemain bisa **lapor** pesan; laporan dikirim ke moderator di dunia yang sama, atau disimpan di memori sampai ada moderator yang masuk.
 - Di lobi, bagian **Privasi dan dataku**: unduh data sendiri (`GET /api/saya/data`), sembunyikan nama dari peringkat (`POST /api/saya/privasi`), dan hapus data (`POST /api/saya/hapus {"konfirmasi":"HAPUS"}`).
 - `DATA_RETENTION_DAYS` di `.env` menghapus otomatis data pemain yang lama tidak masuk (0 = tidak pernah).
 

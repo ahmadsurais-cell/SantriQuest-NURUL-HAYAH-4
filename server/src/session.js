@@ -14,8 +14,14 @@ export function cookies(req) {
   return out;
 }
 
+/** Sidik sesi (hash token cookie) yang dibawa permintaan ini, atau null. */
+export function sessionHash(req) {
+  const t = cookies(req)[SESSION];
+  return t ? hash(t) : null;
+}
+
 /** Pemain yang sesinya dibawa permintaan ini, atau null. */
 export function playerOf(db, req) {
-  const t = cookies(req)[SESSION];
-  return t ? db.bySession(hash(t)) ?? null : null;
+  const h = sessionHash(req);
+  return h ? db.bySession(h) ?? null : null;
 }

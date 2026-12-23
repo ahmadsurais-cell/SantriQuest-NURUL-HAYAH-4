@@ -6,9 +6,11 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.util.Base64
 import android.view.View
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -32,6 +34,12 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("santriquest", MODE_PRIVATE) }
     private val random = SecureRandom()
     private var pageReady = false
+    /** Pesan untuk halaman yang datang sebelum halaman selesai dimuat; dikirim begitu halaman siap. */
+    private val queuedScripts = ArrayList<String>()
+    /** Jawaban untuk <input type="file"> di halaman (menu Berkas > Buka File). */
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    /** Isi file yang sedang menunggu pemain memilih tempat menyimpan (menu Berkas > Unduh). */
+    private var pendingSave: ByteArray? = null
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,11 +54,13 @@ class MainActivity : Activity() {
             mediaPlaybackRequiresUserGesture = true
             userAgentString = "$userAgentString SantriQuestAndroid/${BuildConfig.VERSION_NAME}"
         }
-        web.webChromeClient = WebChromeClient()
+        web.webChromeClient = Chrome()
         web.webViewClient = Client()
         web.addJavascriptInterface(Bridge(), "SantriQuestAndroid")
         loadMap()
-        handleCallback(intent)
+        // Hanya saat aplikasi benar-benar baru dibuka. Bila layar dibuat ulang oleh sistem, intent lama dari Carios
+        // sudah pernah diproses dan tidak boleh diproses lagi (hasilnya pesan "Masuk gagal" yang keliru).
+        if (savedInstanceState == null) handleCallback(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -152,8 +162,50 @@ class MainActivity : Activity() {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
+    /**
+     * Menjalankan skrip di halaman. Bila halaman belum selesai dimuat (aplikasi baru dibuka lagi oleh Carios
+     * setelah dimatikan sistem), skrip disimpan dulu supaya hasil masuk tidak hilang.
+     */
     private fun notifyPage(script: String) {
-        if (pageReady) web.evaluateJavascript(script, null)
+        if (pageReady) web.evaluateJavascript(script, null) else queuedScripts.add(script)
+    }
+
+    /** Hasil dari pemilih file sistem: file yang dibuka, atau tempat menyimpan unduhan. */
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_OPEN) {
+            val callback = fileCallback
+            fileCallback = null
+            callback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+        } else if (requestCode == REQUEST_SAVE) {
+            val bytes = pendingSave
+            pendingSave = null
+            val target = data?.data
+            if (resultCode != RESULT_OK || target == null || bytes == null) {
+                // Pemilih file sudah membuat berkasnya, tetapi isinya tidak ada lagi (aplikasi sempat dimatikan sistem):
+                // berkas kosong itu dihapus supaya tidak tertinggal.
+                if (resultCode == RESULT_OK && target != null) removeEmpty(target)
+                notifyPage("window.onAndroidSave&&onAndroidSave(false)")
+                if (resultCode == RESULT_OK) Toast.makeText(this, "File tidak jadi disimpan. Coba unduh sekali lagi.", Toast.LENGTH_LONG).show()
+                return
+            }
+            thread {
+                val saved = try {
+                    val out = contentResolver.openOutputStream(target) ?: throw IllegalStateException("tidak bisa menulis")
+                    out.use { it.write(bytes) }
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+                if (!saved) removeEmpty(target)
+                runOnUiThread { notifyPage("window.onAndroidSave&&onAndroidSave($saved)") }
+            }
+        }
+    }
+
+    /** Menghapus berkas yang sudah dibuat pemilih file tetapi gagal diisi. */
+    private fun removeEmpty(target: Uri) {
+        try { DocumentsContract.deleteDocument(contentResolver, target) } catch (_: Exception) {}
     }
 
     private fun post(url: String, form: Map<String, String>): String {
@@ -197,6 +249,52 @@ class MainActivity : Activity() {
             runOnUiThread { notifyPage("window.onCariosProfile&&onCariosProfile(null)") }
         }
         @JavascriptInterface fun profile(): String = prefs.getString("profile", "") ?: ""
+
+        /**
+         * Menyimpan file yang dibuat peta (HTML, PNG, JSON). WebView tidak bisa mengunduh blob, jadi isinya dikirim ke sini
+         * dalam base64, lalu pemain memilih tempat menyimpannya lewat pemilih file sistem (tanpa izin penyimpanan).
+         */
+        @JavascriptInterface fun save(name: String, mime: String, base64: String) {
+            val bytes = try { Base64.decode(base64, Base64.DEFAULT) } catch (_: IllegalArgumentException) { null }
+            runOnUiThread {
+                if (bytes == null) {
+                    notifyPage("window.onAndroidSave&&onAndroidSave(false)")
+                    return@runOnUiThread
+                }
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                intent.addCategory(Intent.CATEGORY_OPENABLE)
+                intent.type = if (mime.isBlank()) "application/octet-stream" else mime
+                intent.putExtra(Intent.EXTRA_TITLE, name)
+                try {
+                    pendingSave = bytes
+                    startActivityForResult(intent, REQUEST_SAVE)
+                } catch (_: ActivityNotFoundException) {
+                    pendingSave = null
+                    notifyPage("window.onAndroidSave&&onAndroidSave(false)")
+                    Toast.makeText(this@MainActivity, "Tidak ada aplikasi untuk memilih tempat menyimpan.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private inner class Chrome : WebChromeClient() {
+        /** Membuka pemilih file sistem untuk <input type="file"> (menu Berkas > Buka File). */
+        override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {
+            // Permintaan sebelumnya yang belum dijawab harus ditutup dulu, kalau tidak WebView berhenti membuka pemilih file.
+            fileCallback?.onReceiveValue(null)
+            fileCallback = filePathCallback
+            val intent = Intent(Intent.ACTION_GET_CONTENT)
+            intent.addCategory(Intent.CATEGORY_OPENABLE)
+            intent.type = "*/*"
+            return try {
+                startActivityForResult(intent, REQUEST_OPEN)
+                true
+            } catch (_: ActivityNotFoundException) {
+                fileCallback = null
+                Toast.makeText(this@MainActivity, "Tidak ada aplikasi untuk memilih file.", Toast.LENGTH_LONG).show()
+                false
+            }
+        }
     }
 
     private inner class Client : WebViewClient() {
@@ -206,7 +304,12 @@ class MainActivity : Activity() {
             return true
         }
 
-        override fun onPageFinished(view: WebView, url: String?) { pageReady = true }
+        override fun onPageFinished(view: WebView, url: String?) {
+            pageReady = true
+            val waiting = ArrayList(queuedScripts)
+            queuedScripts.clear()
+            for (script in waiting) web.evaluateJavascript(script, null)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -231,5 +334,7 @@ class MainActivity : Activity() {
     companion object {
         private const val BASE_URL = "https://appassets.androidplatform.net/"
         private const val CALLBACK_SCHEME = "com.nurulhayah4.santriquest"
+        private const val REQUEST_OPEN = 1
+        private const val REQUEST_SAVE = 2
     }
 }

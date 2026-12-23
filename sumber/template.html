@@ -182,7 +182,8 @@
   if (window.SantriQuestAndroid || window.SantriQuestServer) return;
   var CARIOS = 'https://cariosin.com', CLIENT = '7xkjs6yu88xsxyffvbcjteo7', SCOPE = 'openid profile username picture';
   var REDIRECT = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
-  if (location.origin + location.pathname.replace(/[^/]*$/, '') !== REDIRECT) return;
+  /* Huruf besar-kecil alamat tidak dibedakan, supaya gerbang tetap terpasang bila alamat diketik dengan huruf kecil. */
+  if ((location.origin + location.pathname.replace(/[^/]*$/, '')).toLowerCase() !== REDIRECT.toLowerCase()) return;
   var CAN = !!(window.crypto && crypto.subtle);
   var KEY = 'sq_carios_profile', PKCE = 'sq_pkce_wait', MAX_AGE = 7 * 24 * 3600 * 1000;
   var ROLE = { guru: 'Asatidz', santri: 'Santri', pegawai: 'Pegawai', ospen: 'OSPEN' }, SIDE = { L: 'Putra', P: 'Putri' };
@@ -250,6 +251,8 @@
   document.body.appendChild(b);
   var me = null;
   function say(t) { if (root.classList.contains('sq-kunci')) msg.textContent = t; else if (window.SQ && SQ.toast) SQ.toast(t); }
+  /* Selama terkunci, fokus keyboard ditaruh di tombol Masuk supaya bisa ditekan tanpa mouse atau sentuhan. */
+  function focusGate() { setTimeout(function () { try { if (root.classList.contains('sq-kunci') && !go.disabled) go.focus(); } catch (e) {} }, 0); }
 
   function render(p) {
     me = valid(p) ? p : null;
@@ -257,7 +260,7 @@
     root.classList.toggle('sq-kunci', !me);
     b.textContent = '';
     b.style.display = me ? '' : 'none';
-    if (!me) { if (CAN) { go.disabled = false; goLabel('Masuk dengan Carios'); } return; }
+    if (!me) { if (CAN) { go.disabled = false; goLabel('Masuk dengan Carios'); } focusGate(); return; }
     var name = me.name || me.preferred_username || 'Pengguna Carios';
     if (me.picture) {
       var img = el('img'); img.src = me.picture; img.alt = '';
@@ -324,8 +327,9 @@
   b.onclick = function () {
     if (confirm('Keluar dari akun Carios di SantriQuest?')) { localStorage.removeItem(KEY); render(null); say('Sudah keluar dari akun Carios.'); }
   };
-  /* Selama terkunci, tombol keyboard tidak sampai ke peta. */
-  window.addEventListener('keydown', function (e) { if (root.classList.contains('sq-kunci') && !gate.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  /* Selama terkunci, tombol keyboard tidak sampai ke peta. Tombol itu sendiri tidak dibatalkan:
+     Tab tetap memindahkan fokus ke tombol Masuk, dan pintasan peramban (muat ulang, kembali) tetap bekerja. */
+  window.addEventListener('keydown', function (e) { if (root.classList.contains('sq-kunci') && !gate.contains(e.target)) e.stopImmediatePropagation(); }, true);
 
   var p0 = null;
   try { p0 = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { p0 = null; }
@@ -359,7 +363,19 @@ function migrate(o) {
   if (o.plazas) { o.plazas.forEach((p, i) => o.buildings.push({ id: 'area_' + i, name: p.kind === 'tanah' ? 'Halaman Tanah' : 'Halaman Paving', type: 'area', kind: p.kind || 'paving', x: p.x, z: p.z, w: p.w, d: p.d, h: 0.1, rot: 0, solid: false, label: false, sure: true })); delete o.plazas; }
   if (o.banana) { o.banana.forEach(p => o.trees.push([p[0], p[1], 1, 3])); delete o.banana; }
   if (o.streets) { o.streets.forEach(s => o.roads.push({ name: s.name, kind: 'aspal', w: s.w, pts: s.pts })); delete o.streets; }
-  o.buildings.forEach(b => { b.style = b.style || {}; if (b.rot == null) b.rot = 0; });
+  // Data dari file, simpanan, atau server dirapikan dulu supaya satu isian yang ganjil tidak merusak seluruh peta.
+  o.buildings = o.buildings.filter(b => b && typeof b === 'object' && typeof b.id === 'string' && Number.isFinite(b.x) && Number.isFinite(b.z));
+  o.roads = o.roads.filter(r => r && Array.isArray(r.pts)); o.fences = o.fences.filter(f => f && Array.isArray(f.pts));
+  const titik = p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  [...o.roads, ...o.fences].forEach(l => { if (!l.pts.every(titik)) l.pts = l.pts.filter(titik); });
+  o.trees = o.trees.filter(t => Array.isArray(t) && Number.isFinite(t[0]) && Number.isFinite(t[1]));
+  o.trees.forEach(t => { if (!(typeof t[2] === 'number' && t[2] > 0 && t[2] <= 5)) t[2] = 1; if (t[3] !== 0 && t[3] !== 1 && t[3] !== 2 && t[3] !== 3) t[3] = 0; });
+  o.buildings.forEach(b => {
+    if (!b.style || typeof b.style !== 'object' || Array.isArray(b.style)) b.style = {};
+    if (!Number.isFinite(b.rot)) b.rot = 0;
+    if (!(typeof b.w === 'number' && b.w > 0)) b.w = 4; if (!(typeof b.d === 'number' && b.d > 0)) b.d = 4; if (!(typeof b.h === 'number' && b.h > 0)) b.h = 3;
+    if (b.parts !== undefined && !(Array.isArray(b.parts) && b.parts.length && b.parts.every(p => p && Number.isFinite(p.dx) && Number.isFinite(p.dz) && p.w > 0 && p.d > 0))) delete b.parts;
+  });
   // Pohon hiasan yang dulu menempel di lapangan dijadikan pohon biasa, supaya bisa dipilih, diubah, dan dihapus satu per satu.
   o.buildings.forEach(b => {
     if (b.type !== 'lapangan' || !(b.cemara || b.mango)) return;
@@ -378,15 +394,37 @@ function mergePositions(list) {
   (list || []).forEach(v => { const b = L.buildings.find(x => x.id === v.id); if (b && v.x != null) { b.x = +v.x; b.z = +v.z; b.rot = +v.rot || 0; n++; } });
   return n;
 }
+/** Data tata letak yang bisa dipakai: kerangkanya benar dan ada aset yang utuh. Isian yang ganjil di dalamnya dirapikan migrate,
+    jadi satu titik atau satu aset yang rusak tidak membuat seluruh hasil edit ditolak. */
+function usable(o) {
+  const list = v => v === undefined || Array.isArray(v);
+  return !!o && typeof o === 'object' && Array.isArray(o.buildings) && list(o.roads) && list(o.fences) && list(o.trees)
+    && o.buildings.some(b => b && typeof b === 'object' && typeof b.id === 'string' && typeof b.type === 'string' && Number.isFinite(b.x) && Number.isFinite(b.z));
+}
+/** Sidik peta bawaan file ini, untuk tahu kapan petanya berganti sementara hasil edit lama masih tersimpan di perangkat. */
+const SIDIK = (s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + s.length; })(JSON.stringify(LAYOUT_DEFAULT));
+let hasSaved = false, staleEdit = false;
 (function loadSaved() {
   try {
     const s = localStorage.getItem(STORE);
-    if (s) { applySnapshot(s); return; }
+    if (s) {
+      const o = JSON.parse(s), fp = localStorage.getItem(STORE + '_sidik');
+      if (!usable(o)) return;   // simpanan rusak diabaikan; akan tertimpa saat ada hasil edit baru
+      // Di server game, draf diurus bangun.js terhadap peta resmi. Di file peta biasa: bila peta bawaan file sudah berganti
+      // sejak hasil edit ini dibuat, hasil edit lama disisihkan (bisa dipulihkan dari menu Berkas) dan peta yang baru ditampilkan.
+      if (!window.SantriQuestServer && fp && fp !== SIDIK) {
+        localStorage.setItem(STORE + '_lama', s); localStorage.removeItem(STORE); localStorage.setItem(STORE + '_sidik', SIDIK);
+        staleEdit = true; return;
+      }
+      applySnapshot(o); hasSaved = true;
+      if (!fp) localStorage.setItem(STORE + '_sidik', SIDIK);
+      return;
+    }
     const old = localStorage.getItem('santriquest_nh4_layout_v3');
     if (old && !LAYOUT_DEFAULT.rev) mergePositions(JSON.parse(old).buildings);
   } catch (e) {}
 })();
-function save() { try { localStorage.setItem(STORE, snapshot()); } catch (e) {} }
+function save() { try { localStorage.setItem(STORE, snapshot()); localStorage.setItem(STORE + '_sidik', SIDIK); hasSaved = true; } catch (e) {} }
 
 const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window);
 const DEG = Math.PI / 180;
@@ -1492,6 +1530,8 @@ function markDirty(...ks) { ks.forEach(k => dirty[k] = true); }
 function histInit() { hist = [snapshot()]; hi = 0; updUndo(); }
 function commit() {
   clearTimeout(commitT);
+  // Garis yang sedang digambar belum masuk riwayat; dicatat sekali saat garisnya selesai.
+  if (draft) { commitT = setTimeout(commit, 450); return; }
   const s = snapshot();
   if (s === hist[hi]) return;
   hist = hist.slice(0, hi + 1); hist.push(s);
@@ -1499,15 +1539,23 @@ function commit() {
   hi = hist.length - 1; save(); updUndo();
 }
 function commitSoon() { clearTimeout(commitT); commitT = setTimeout(commit, 450); }
-function updUndo() { $('b-undo').disabled = hi <= 0; $('b-redo').disabled = hi >= hist.length - 1; }
+function updUndo() { $('b-undo').disabled = hi <= 0 && !draft; $('b-redo').disabled = !!draft || hi >= hist.length - 1; }
 function rebuildEverything() {
   buildAll(); buildLines(); buildTreesLayer(); syncLabels(); rebuildColliders(); miniBg = null;
   if (sel && !selObj()) sel = null;
   if (sel && (sel.k === 'r' || sel.k === 'f') && selPt >= selObj().pts.length) selPt = -1;
   markDirty('sel'); refreshPanel();
 }
-function undo() { commit(); if (hi <= 0) return; hi--; applySnapshot(hist[hi]); rebuildEverything(); save(); updUndo(); toast('Dibatalkan.'); }
-function redo() { if (hi >= hist.length - 1) return; hi++; applySnapshot(hist[hi]); rebuildEverything(); save(); updUndo(); toast('Diulangi.'); }
+function undo() {
+  // Saat menggambar jalan atau pagar, Batalkan mencabut titik terakhir, bukan mengembalikan peta ke keadaan sebelumnya
+  // (yang dulu membuat garis yang sedang digambar terlepas dari peta dan hilang).
+  if (draft) {
+    draft.obj.pts.pop();
+    if (!draft.obj.pts.length) finishDraft(); else { markDirty('lines', 'sel', 'mini', 'coll'); refreshPanel(); toast('Titik terakhir dihapus.'); }
+    return;
+  }
+  commit(); if (hi <= 0) return; hi--; applySnapshot(hist[hi]); rebuildEverything(); save(); updUndo(); toast('Dibatalkan.'); }
+function redo() { if (draft || hi >= hist.length - 1) return; hi++; applySnapshot(hist[hi]); rebuildEverything(); save(); updUndo(); toast('Diulangi.'); }
 function snap(v) { return snapStep ? Math.round(v / snapStep) * snapStep : Math.round(v * 10) / 10; }
 function selObj() {
   if (!sel) return null;
@@ -1586,7 +1634,7 @@ function finishDraft() {
   const list = d.k === 'r' ? L.roads : L.fences, i = list.indexOf(d.obj);
   if (d.obj.pts.length < 2) { if (i >= 0) list.splice(i, 1); toast('Garis dibatalkan karena kurang dari 2 titik.'); }
   else { commit(); if (tool === 'pilih') select(d.k, i); else toast((d.k === 'r' ? 'Jalan' : 'Pagar') + ' selesai. Ketuk lagi untuk mulai garis baru.'); }
-  markDirty('lines', 'coll', 'mini', 'sel', 'trees'); refreshPanel();
+  markDirty('lines', 'coll', 'mini', 'sel', 'trees'); refreshPanel(); updUndo();
 }
 function snapToPoints(x, z, skip) {
   let best = null, bd = 2.2;
@@ -1603,7 +1651,7 @@ function addDraftPoint(x, z) {
   const pts = draft.obj.pts, last = pts[pts.length - 1];
   if (last && Math.hypot(last[0] - p[0], last[1] - p[1]) < 0.3) { finishDraft(); return; }
   pts.push(p);
-  markDirty('lines', 'sel', 'mini', 'coll'); refreshPanel();
+  markDirty('lines', 'sel', 'mini', 'coll'); refreshPanel(); updUndo();
 }
 const PALETTE = [
   { n: 'Ruang Kosong', s: 'petak lahan rencana', b: { type: 'kosong', w: 20, d: 14, h: 0.1, solid: false, style: { text: 'RUANG KOSONG' } } },
@@ -1884,6 +1932,19 @@ function download(name, blob, okMsg) {
     if (dlNs) go(dlNs); else window.claude.use('downloads').then(go, () => go(null));
     return;
   }
+  // Aplikasi Android: WebView tidak bisa mengunduh blob, jadi isinya diserahkan ke aplikasi, yang menanyakan tempat menyimpannya.
+  const droid = window.SantriQuestAndroid;
+  if (droid && typeof droid.save === 'function') {
+    const fr = new FileReader();
+    fr.onerror = () => toast('File tidak bisa dibuat.');
+    fr.onload = () => {
+      const s = String(fr.result);
+      window.onAndroidSave = ok => toast(ok ? okMsg : 'File tidak jadi disimpan.');
+      try { droid.save(name, blob.type || 'application/octet-stream', s.slice(s.indexOf(',') + 1)); } catch (e) { toast('File tidak bisa disimpan di aplikasi ini.'); }
+    };
+    fr.readAsDataURL(blob);
+    return;
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
@@ -1917,8 +1978,10 @@ function importText(txt) {
     const m = txt.match(/id="layout-data"[^>]*>([\s\S]*?)<\/script>/);
     if (m) o = JSON.parse(m[1]);
     else { const i = txt.indexOf('{'); if (i < 0) throw new Error('tidak ada data'); o = JSON.parse(txt.slice(i)); }
+    if (!o || typeof o !== 'object' || !Array.isArray(o.buildings)) throw new Error('tidak ada daftar aset');
+    const full = o.buildings.some(b => b && b.type);
+    if (full && !usable(o)) throw new Error('isi tata letak tidak dikenali');
     commit();
-    const full = (o.buildings || []).some(b => b.type);
     if (full) applySnapshot(o);
     else { const n = mergePositions(o.buildings); if (!n) throw new Error('tidak ada gedung yang cocok'); }
     rebuildEverything(); commit(); toast('Tata letak dari file berhasil dimuat.');
@@ -1927,7 +1990,13 @@ function importText(txt) {
 let resetArm = 0;
 function openFileMenu() {
   const mk = (t, s, f, cls) => el('button', { onclick: f, class: cls || '' }, [document.createTextNode(t), el('small', { text: s })]);
+  let lama = null; try { lama = localStorage.getItem(STORE + '_lama'); } catch (e) {}
   const body = el('div', { class: 'menu' }, [
+    lama && mk('Pulihkan Hasil Edit Lama', 'Memuat lagi hasil edit di perangkat ini dari sebelum peta diperbarui. Bisa dibatalkan dengan tombol batalkan.', () => {
+      closeModal();
+      try { const o = JSON.parse(lama); if (!usable(o)) throw new Error('rusak'); commit(); applySnapshot(o); rebuildEverything(); commit(); toast('Hasil edit lama dimuat lagi.'); }
+      catch (e) { toast('Hasil edit lama tidak bisa dibaca.'); }
+    }),
     mk('Unduh File HTML Peta', 'Peta 3D lengkap dengan hasil edit, bisa dibuka di HP atau PC lain dan dikirim ke Claude.', () => { closeModal(); exportHTML(); }, 'pri'),
     mk('Unduh Denah 2D (PNG)', 'Gambar denah tampak atas dari tata letak sekarang, lengkap dengan nomor dan daftar tempat.', () => { closeModal(); const cv = makeDenahPNG(); cv.toBlob(b => { if (b) download('SantriQuest - NURUL HAYAH 4 - Denah 2D (edit).png', b, 'Denah 2D disimpan.'); else toast('Denah tidak bisa dibuat di peramban ini.'); }, 'image/png'); }),
     mk('Simpan Tata Letak (JSON)', 'File kecil berisi semua aset, jalan, pagar, dan pohon.', () => { closeModal(); download('SantriQuest - NURUL HAYAH 4 - Tata Letak.json', new Blob([JSON.stringify(fullLayout(), null, 1)], { type: 'application/json' }), 'File JSON disimpan.'); }),
@@ -2332,8 +2401,11 @@ window.SQ = Object.freeze({
   get charObj() { return charObj; }, set charObj(v) { charObj = v; },
   get mode() { return mode; }, get pov() { return pov; }, get editing() { return editing; },
   makeChar, setChar, mat, mesh, box, cyl, nearest, openModal, closeModal, el, toast,
-  applySnapshot, rebuildEverything, fullLayout, endEdit, histInit, setMode, focusOn
+  applySnapshot, rebuildEverything, fullLayout, endEdit, histInit, setMode, focusOn,
+  // Untuk bangun.js: isi peta di layar sebagai teks, menyimpannya di perangkat, dan apakah peta ini dimuat dari simpanan.
+  snapshot, save, get hasSaved() { return hasSaved; }
 });
+if (staleEdit) setTimeout(() => toast('Peta pondok sudah diperbarui. Hasil edit lamamu masih tersimpan: Mode Edit, Berkas, Pulihkan Hasil Edit Lama.'), 1500);
 requestAnimationFrame(tick);
 })();
 </script>

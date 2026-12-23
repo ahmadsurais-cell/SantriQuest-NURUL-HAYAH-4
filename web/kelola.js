@@ -39,6 +39,8 @@ function form(m) {
   const data = m ? JSON.parse(JSON.stringify({ building: m.building, title: m.title, kind: m.kind, points: m.points, world: m.world, questions: m.questions }))
     : { building: places[0]?.id, title: '', kind: 'kuis', points: 10, world: 'semua', questions: [{ q: '', options: ['', ''], answer: 0 }] };
   if (!data.questions.length) data.questions = [{ q: '', options: ['', ''], answer: 0 }];
+  // Tempat misi ini sudah tidak ada di peta resmi: pilihan yang tampil (tempat pertama) juga yang akan disimpan.
+  if (!places.some(p => p.id === data.building)) data.building = places[0]?.id;
   function draw() {
     box.innerHTML = `<h2>${m ? 'Ubah misi' : 'Misi baru'}</h2><div class="form">
       <label>Tempat</label><select data-f="building">${places.map(p => `<option value="${esc(p.id)}"${p.id === data.building ? ' selected' : ''}>${p.no}. ${esc(p.name)}</option>`).join('')}</select>

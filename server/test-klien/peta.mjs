@@ -7,15 +7,42 @@ const { createApp } = await import(S + 'app.js'), { loadConfig } = await import(
 const { createRealtime } = await import(S + 'realtime.js'), { hash, token } = await import(S + 'session.js');
 const server = createServer(); await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `127.0.0.1:${server.address().port}`;
-const config = loadConfig({ PUBLIC_URL: `http://${base}`, DB_PATH: ':memory:', MUDIR_USERNAMES: 'abi' });
+const config = loadConfig({ PUBLIC_URL: `http://${base}`, DB_PATH: ':memory:', MUDIR_USERNAMES: 'abi,umi' });
 const db = openDb(':memory:'), rt = createRealtime(config, db);
 server.on('request', createApp(config, db, { realtime: rt })); server.on('upgrade', rt.upgrade);
 const acc = (name, role, side) => { const p = db.savePerson({ id: name, name, username: name.toLowerCase(), role, side }); const t = token(); db.newSession(hash(t), p.id, Date.now() + 1e8); return { cookie: `sq_sesi=${t}`, id: p.id }; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0, bad = 0; const check = (c, m) => { if (c) ok++; else { bad++; console.log('GAGAL:', m); } };
 
-async function open(who) {
-  const errors = [];
+/** Permintaan langsung ke server, seolah dari perangkat lain milik akun itu. */
+const api = async (method, path, who, body) => {
+  const r = await fetch(`http://${base}/api${path}`, { method, headers: { cookie: who.cookie, 'x-santriquest': '1', ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => null) };
+};
+/** Tiruan kanvas dan WebGL yang sama untuk semua halaman uji. */
+function stubs(w) {
+  w.matchMedia = () => ({ matches: false, addEventListener() {} });
+  const ctx = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 50 }) : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  w.HTMLCanvasElement.prototype.getContext = function (k) { return k === '2d' ? ctx : null; };
+  w.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(new w.Blob(['x'])); };
+  class Stub { constructor() { this.shadowMap = {}; this.domElement = w.document.createElement('canvas'); this.info = {}; } setPixelRatio() {} setSize() {} render(s) { s.updateMatrixWorld(); } setClearColor() {} }
+  let T;
+  Object.defineProperty(w, 'THREE', { configurable: true, get: () => T, set(v) { T = v; Object.defineProperty(v, 'WebGLRenderer', { get: () => Stub, set() {}, configurable: true }); } });
+  w.navigator.serviceWorker = undefined;
+}
+/** Hal yang dipakai uji di sebuah halaman: pencari elemen, penekan tombol menurut tulisannya, dan catatan semua toast. */
+function tools(w, errors) {
+  const toasts = [], t = w.document.querySelector('#toast');
+  if (t) new w.MutationObserver(() => { if (t.textContent) toasts.push(t.textContent); }).observe(t, { childList: true, characterData: true, subtree: true });
+  const $ = s => w.document.querySelector(s), $$ = s => [...w.document.querySelectorAll(s)];
+  const klik = (sel, teks) => { const b = $$(sel).find(x => x.textContent.trim().startsWith(teks)); if (!b) throw new Error(`tombol tidak ada: ${teks} (${$$(sel).map(x => x.textContent.trim()).join(' | ')})`); b.click(); };
+  const storage = () => Object.fromEntries(Object.keys(w.localStorage).map(k => [k, w.localStorage.getItem(k)]));
+  return { w, errors, toasts, $, $$, klik, storage };
+}
+
+/** Membuka /peta sebagai `who`. `opt.storage` mengisi simpanan perangkat (meniru muat ulang halaman); `opt.fetch` bisa menyela permintaan. */
+async function open(who, opt = {}) {
+  const errors = [], socks = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errors.push(e.message + (e.detail ? ' ' + e.detail : '')); });
   vc.on('error', e => errors.push(String(e)));
@@ -23,22 +50,18 @@ async function open(who) {
   const dom = await JSDOM.fromURL(`http://${base}/peta`, {
     runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
-      w.matchMedia = () => ({ matches: false, addEventListener() {} });
-      const ctx = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 50 }) : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-      w.HTMLCanvasElement.prototype.getContext = function (k) { return k === '2d' ? ctx : null; };
-      w.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(new w.Blob(['x'])); };
-      class Stub { constructor() { this.shadowMap = {}; this.domElement = w.document.createElement('canvas'); this.info = {}; } setPixelRatio() {} setSize() {} render(s) { s.updateMatrixWorld(); } setClearColor() {} }
-      let T;
-      Object.defineProperty(w, 'THREE', { configurable: true, get: () => T, set(v) { T = v; Object.defineProperty(v, 'WebGLRenderer', { get: () => Stub, set() {}, configurable: true }); } });
-      w.fetch = (u, o = {}) => fetch(new URL(u, `http://${base}`), { ...o, headers: { ...(o.headers || {}), cookie: who ? who.cookie : '' } });
-      w.WebSocket = class extends NodeWS { constructor(u) { super(String(u), { headers: { cookie: who ? who.cookie : '' } }); } };
-      w.toastLog = [];
-      w.navigator.serviceWorker = undefined;
+      stubs(w);
+      for (const [k, v] of Object.entries(opt.storage || {})) w.localStorage.setItem(k, v);
+      const real = (u, o = {}) => fetch(new URL(u, `http://${base}`), { ...o, headers: { ...(o.headers || {}), cookie: who ? who.cookie : '' } });
+      w.fetch = (u, o) => (opt.fetch && opt.fetch(String(u), o, real)) || real(u, o);
+      w.WebSocket = class extends NodeWS { constructor(u) { super(String(u), { headers: { cookie: who ? who.cookie : '' } }); socks.push(this); } };
     }
   });
   const w = dom.window;
   await new Promise(r => w.addEventListener('load', r));
-  return { w, errors, $: s => w.document.querySelector(s), $$: s => [...w.document.querySelectorAll(s)] };
+  // Menutup halaman berarti juga memutus sambungannya, seperti tab peramban yang ditutup.
+  const tutup = () => { for (const k of socks) { k.onopen = k.onmessage = k.onclose = k.onerror = null; try { k.close(); } catch {} } w.close(); };
+  return { ...tools(w, errors), tutup };
 }
 
 const santri = acc('Fahri', 'santri', 'L'), ospen = acc('Hani', 'ospen', 'P'), mudir = acc('Abi', 'guru', 'L');
@@ -50,6 +73,7 @@ check(A.$('#mb') && /Dunia Putra · 1 orang/.test(A.$('#mb-stat').textContent), 
 check(A.w.SQ.charObj.userData.role === 'santri', 'avatar sendiri sesuai peran');
 check(A.$$('#mb .bar button').some(b => b.textContent.startsWith('Prestasi')), 'tombol Prestasi dari misi.js');
 check(A.$$('#editbar button').some(b => b.textContent === 'Kirim usulan') && A.$$('#editbar button').some(b => b.textContent === 'Peta resmi'), 'tombol bangun.js di editbar');
+check(!A.w.document.body.classList.contains('sq-tunggu'), 'Mode Edit dibuka setelah peta resmi termuat');
 
 const M = await open(mudir);
 await sleep(1500);
@@ -72,6 +96,9 @@ A.$('#mb-form').dispatchEvent(new A.w.Event('submit', { cancelable: true }));
 await sleep(400);
 check(/Fahri:Assalamu'alaikum/.test(M.$('#mb-log').textContent), 'obrolan sampai ke Mudir');
 // Mudir menerbitkan: santri menerima peta baru
+M.$$('#editbar button').find(b => b.textContent === 'Terbitkan').click();
+check(/Perubahan: 0 aset baru\.$/.test(M.$('#m-body p').textContent), 'tanpa perubahan, jendela Terbitkan tidak menyebut ada yang diubah: ' + M.$('#m-body p').textContent);
+M.$('#m-close').click();
 M.w.SQ.L.buildings.push({ id: 'kosong_tes', type: 'kosong', name: 'Ruang Kosong Tes', x: 70, z: 40, w: 16, d: 12, rot: 0, style: { text: 'RUANG KOSONG' } });
 M.$$('#editbar button').find(b => b.textContent === 'Terbitkan').click();
 M.$$('#m-body button').find(b => b.textContent === 'Terbitkan ke semua pemain').click();
@@ -86,7 +113,260 @@ check(O.w.SQ.L.buildings.some(b => b.id === 'kosong_tes'), 'OSPEN memuat peta re
 const G = await open(null);
 await sleep(1200);
 check(/Masuk/.test(G.$('#mb-stat').textContent) && G.w.SQ.scene, 'tanpa masuk: peta jalan, ada ajakan masuk');
-for (const [n, x] of [['santri', A], ['mudir', M], ['ospen', O], ['tamu', G]]) check(!x.errors.length, `tanpa galat skrip (${n}): ${x.errors.slice(0, 3).join(' | ')}`);
+// ===== Uji perbaikan: obrolan, kuis, draf, usulan, penerbitan bentrok, peran berubah, sambung ulang, gambar garis, gerbang =====
+const umi = acc('Umi', 'guru', 'L'), nadin = acc('Nadin', 'santri', 'P');
+const punya = (X, id) => X.w.SQ.L.buildings.some(b => b.id === id);
+
+// Riwayat obrolan saat baru masuk tampil di daftar, tetapi tidak dimunculkan lagi sebagai gelembung di atas kepala.
+const U = await open(umi);
+await sleep(1500);
+check(/Fahri:Assalamu'alaikum/.test(U.$('#mb-log').textContent) && U.$$('.mb-say').length === 0, 'riwayat obrolan tanpa gelembung lama');
+const tombol = (X, nama) => X.$$('#mb-log p').filter(p => p.textContent.startsWith(nama + ':')).flatMap(p => [...p.querySelectorAll('button.mod')].map(b => b.textContent));
+M.$('#mb-open').click(); M.$('#mb-form input').value = 'Wa\'alaikumussalam'; M.$('#mb-form').dispatchEvent(new M.w.Event('submit', { cancelable: true }));
+await sleep(400);
+check(tombol(U, 'Fahri').join() === 'hapus,bisukan 10 menit', 'Mudir bisa menindak pesan santri: ' + tombol(U, 'Fahri').join());
+check(tombol(U, 'Abi').join() === 'lapor', 'Mudir tidak ditawari menindak Mudir lain, hanya melapor: ' + tombol(U, 'Abi').join());
+check(tombol(A, 'Abi').join() === 'lapor' && tombol(A, 'Fahri').length === 0, 'santri hanya bisa melapor pesan orang lain: ' + tombol(A, 'Abi').join());
+U.tutup(); await sleep(200);
+
+// Kuis: jawaban yang salah ditandai, kuncinya tidak dibuka.
+here.click(); await sleep(150);
+A.klik('#m-body .mq-item button', 'Mulai'); await sleep(100);
+for (const i of [1, 1, 0, 1]) A.$$('#m-body button.mq-opt')[i].click();   // kunci: 0, 1, 2, 1
+A.klik('#m-body button', 'Kirim'); await sleep(700);
+check(/2 dari 4 benar/.test(A.$('#m-body').textContent), 'kuis dinilai: ' + A.$('#m-body').textContent.slice(0, 40));
+check(A.$$('#m-body .mq-opt.ok').length === 2 && A.$$('#m-body .mq-opt.no').length === 2, 'kunci soal yang salah tidak dibuka');
+check(A.$$('#m-body button').some(b => b.textContent === 'Coba lagi'), 'ada tombol Coba lagi');
+A.$('#m-close').click();
+
+// Draf santri: tersimpan, tidak tertimpa peta resmi baru, dan pulih setelah halaman dimuat ulang.
+A.w.SQ.setMode('overview'); A.$('#b-edit').click(); await sleep(100);
+A.w.SQ.focusOn(70, 40);
+A.$('#b-add').click(); await sleep(50); A.klik('#m-body .grid button', 'Pos Jaga'); await sleep(100);
+const pos = A.w.SQ.L.buildings.at(-1); pos.style.text = 'POS SANTRI'; pos.style.wall = '#abcdef';
+A.toasts.length = 0; A.$('#b-done').click(); await sleep(700);
+check(A.toasts.some(t => /belum dikirim/.test(t)), 'santri diingatkan bahwa bangunannya belum dikirim: ' + A.toasts.at(-1));
+let cur = (await api('GET', '/peta', umi)).body;
+const petaUmi = structuredClone(cur.layout);
+petaUmi.buildings.push({ id: 'gudang_umi', type: 'gudang', name: 'Gudang Umi', x: -70, z: -40, w: 5, d: 4, h: 2.6, rot: 0, style: {} });
+A.toasts.length = 0;
+check((await api('POST', '/peta/terbitkan', umi, { base: cur.rev, layout: petaUmi, note: 'Umi menambah gudang' })).status === 200, 'Mudir lain menerbitkan');
+await sleep(900);
+check(punya(A, pos.id) && !punya(A, 'gudang_umi') && A.toasts.some(t => /tetap ada/.test(t)), 'draf santri tidak tertimpa peta resmi baru: ' + A.toasts.at(-1));
+check(punya(M, 'gudang_umi'), 'pemain tanpa draf langsung menerima peta baru');
+const simpanan = A.storage(); A.tutup(); await sleep(300);
+const A2 = await open(santri, { storage: simpanan });
+await sleep(1900);
+check(A2.w.SQ.L.buildings.some(b => b.id === pos.id && b.style.text === 'POS SANTRI'), 'draf pulih setelah halaman dimuat ulang');
+check(A2.toasts.some(t => /belum dikirim/.test(t)), 'pemain diberi tahu bahwa ia melihat drafnya: ' + A2.toasts.at(-1));
+
+// Usulan terkirim lengkap dengan tampilannya, lalu draf dilepas.
+A2.w.SQ.setMode('overview'); A2.$('#b-edit').click(); await sleep(100);
+A2.klik('#editbar button', 'Kirim usulan'); await sleep(100);
+check(/Pos Jaga/.test(A2.$('#m-body').textContent), 'jendela usulan menyebut bangunan baru');
+A2.klik('#m-body button', 'Kirim ke Mudir'); await sleep(1000);
+const usulan = (await api('GET', '/peta/usulan', mudir)).body.proposals;
+check(usulan.length === 1 && usulan[0].additions[0].style?.text === 'POS SANTRI' && usulan[0].additions[0].style?.wall === '#abcdef', 'usulan membawa warna dan tulisan bangunan');
+check(!punya(A2, pos.id) && punya(A2, 'gudang_umi') && A2.toasts.some(t => /Usulan terkirim/.test(t)), 'setelah terkirim, draf dilepas dan peta resmi terbaru dimuat');
+A2.$('#b-done').click(); await sleep(100);
+
+// Mudir: pratinjau usulan tidak menghapus perubahannya sendiri yang belum diterbitkan.
+M.w.SQ.L.buildings.push({ id: 'pos_abi', type: 'pos', name: 'Pos Abi', x: -60, z: 0, w: 5, d: 4.5, h: 3.2, rot: 0, style: {} });
+M.klik('#mb .bar button', 'Usulan'); await sleep(500);
+M.klik('#m-body button', 'Lihat di peta'); await sleep(200);
+check(punya(M, pos.id) && !punya(M, 'pos_abi'), 'pratinjau menampilkan peta resmi ditambah usulan');
+M.klik('#sq-preview button', 'Selesai melihat'); await sleep(200);
+check(punya(M, 'pos_abi') && !punya(M, pos.id), 'perubahan Mudir yang belum diterbitkan kembali setelah pratinjau');
+M.klik('#mb .bar button', 'Usulan'); await sleep(500);
+M.toasts.length = 0;
+M.klik('#m-body button', 'Setujui'); await sleep(1100);
+cur = (await api('GET', '/peta', mudir)).body;
+check(cur.layout.buildings.some(b => b.id === pos.id && b.style.text === 'POS SANTRI'), 'usulan yang disetujui masuk peta resmi dengan tampilannya');
+check(punya(M, 'pos_abi') && M.toasts.some(t => /tetap ada/.test(t)) && !M.toasts.some(t => /diperbarui oleh/.test(t)), 'perubahan Mudir tidak tertimpa, dan ia tidak diberi tahu tentang terbitannya sendiri: ' + M.toasts.join(' / '));
+check(punya(A2, pos.id), 'santri melihat bangunannya setelah disetujui');
+
+// Mudir yang ketinggalan versi diperingatkan sebelum menimpa; "Peta resmi" memuat versi terbaru.
+M.klik('#editbar button', 'Terbitkan'); await sleep(100);
+check(/sudah berganti ke versi/.test(M.$('#m-body').textContent) && /^Timpa versi/.test(M.$$('#m-body button')[0].textContent), 'peringatan sebelum menimpa versi yang lebih baru');
+const disebut = +/Timpa versi (\d+)/.exec(M.$$('#m-body button')[0].textContent)[1];
+M.$$('#m-body button')[0].click();   // tekan pertama: minta diyakinkan
+cur = (await api('GET', '/peta', umi)).body;
+const petaUmi2 = structuredClone(cur.layout);
+petaUmi2.buildings.push({ id: 'gudang_umi2', type: 'gudang', name: 'Gudang Umi 2', x: -75, z: -45, w: 5, d: 4, h: 2.6, rot: 0, style: {} });
+check(cur.rev === disebut && (await api('POST', '/peta/terbitkan', umi, { base: cur.rev, layout: petaUmi2 })).status === 200, 'Mudir lain menerbitkan lagi di antara dua tekanan');
+await sleep(700);
+M.$$('#m-body button')[0].click(); await sleep(900);   // tekan kedua: versi yang disebut sudah bukan yang terbaru
+cur = (await api('GET', '/peta', umi)).body;
+check(cur.rev === disebut + 1 && cur.layout.buildings.some(b => b.id === 'gudang_umi2') && !cur.layout.buildings.some(b => b.id === 'pos_abi'), 'versi yang tidak disebut di peringatan tidak ikut tertimpa');
+check(new RegExp(`^Timpa versi ${disebut + 1} `).test(M.$$('#m-body button')[0]?.textContent || ''), 'peringatan tampil lagi dengan versi terbaru: ' + M.$$('#m-body button')[0]?.textContent);
+M.$('#m-close').click();
+M.klik('#editbar button', 'Peta resmi'); M.klik('#editbar button', 'Tekan lagi'); await sleep(200);
+check(!punya(M, 'pos_abi') && punya(M, pos.id) && punya(M, 'gudang_umi2'), 'tombol Peta resmi memuat versi terbaru');
+M.w.SQ.L.buildings.push({ id: 'bangku_abi', type: 'bangku', name: 'Bangku', x: -60, z: 10, w: 2.2, d: 0.7, h: 0.9, rot: 0, label: false, style: {} });
+M.toasts.length = 0;
+M.klik('#editbar button', 'Terbitkan'); await sleep(100);
+check(!/sudah berganti/.test(M.$('#m-body').textContent), 'tanpa bentrok, tidak ada peringatan');
+M.klik('#m-body button', 'Terbitkan ke semua pemain'); await sleep(1100);
+check(M.toasts.some(t => /diterbitkan/.test(t)) && !M.toasts.some(t => /diperbarui oleh/.test(t)), 'penerbit tidak melihat pemberitahuan tentang dirinya sendiri: ' + M.toasts.join(' / '));
+check(punya(A2, 'bangku_abi'), 'terbitan Mudir sampai ke santri');
+
+// Peran yang diubah Mudir berlaku tanpa memuat ulang halaman.
+check((await api('POST', `/admin/pemain/${santri.id}`, mudir, { role: 'ospen' })).body?.role === 'ospen', 'Mudir mengubah peran');
+await sleep(2300);
+check(A2.w.SQ.charObj.userData.role === 'ospen' && /Dunia Putra/.test(A2.$('#mb-stat').textContent), 'peran baru langsung berlaku: ' + A2.$('#mb-stat').textContent);
+check(M.w.SQ.scene.children.some(o => o.userData && o.userData.role === 'ospen'), 'pemain lain melihat avatar peran baru');
+// Diturunkan menjadi tamu: tombol misi, usulan, dan obrolan mengikuti izin yang baru, tanpa memuat ulang halaman.
+await api('POST', `/admin/pemain/${santri.id}`, mudir, { role: 'tamu' });
+await sleep(2300);
+check(A2.w.SQ.charObj.userData.role === 'tamu' && A2.$('#mb-form input').disabled, 'tamu tidak bisa mengobrol: ' + A2.$('#mb-stat').textContent);
+check(A2.$$('#mb .bar button').filter(b => /^(Prestasi|Misi di sini)/.test(b.textContent)).every(b => b.hidden), 'tombol misi disembunyikan untuk tamu');
+check(!A2.$$('#editbar button').some(b => b.textContent === 'Kirim usulan') && !A2.$$('#mb .bar button').some(b => b.textContent === 'Usulanku') && A2.$$('#editbar button').some(b => b.textContent === 'Peta resmi'), 'tombol usulan dicabut untuk tamu');
+await api('POST', `/admin/pemain/${santri.id}`, mudir, { role: null });
+await sleep(2300);
+check(A2.w.SQ.charObj.userData.role === 'santri' && !A2.$('#mb-form input').disabled && A2.$$('#editbar button').filter(b => b.textContent === 'Kirim usulan').length === 1
+  && A2.$$('#mb .bar button').some(b => /^Prestasi/.test(b.textContent) && !b.hidden), 'kembali menjadi santri: tombol kembali, tidak dobel');
+
+// Sambung ulang tetap berjalan walau server sempat menjawab 502 (misalnya proxy saat server dimulai ulang).
+const gagal = { n: 0 };
+const N = await open(nadin, { fetch: u => (gagal.n > 0 && u.endsWith('/api/saya') ? (gagal.n--, Promise.resolve(new Response('<html>502 Bad Gateway</html>', { status: 502 }))) : null) });
+await sleep(1500);
+check(/Dunia Putri/.test(N.$('#mb-stat').textContent), 'santri putri tersambung');
+gagal.n = 2;
+await api('POST', `/admin/pemain/${nadin.id}`, mudir, { side: 'P' });   // memutus sambungan dan memicu sambung ulang
+await sleep(900);
+check(/Server tidak bisa dihubungi/.test(N.$('#mb-stat').textContent), 'jawaban 502 diperlakukan sebagai putus sementara: ' + N.$('#mb-stat').textContent);
+cur = (await api('GET', '/peta', umi)).body;
+const petaUmi3 = structuredClone(cur.layout);
+petaUmi3.buildings.push({ id: 'bangku_umi', type: 'bangku', name: 'Bangku', x: -62, z: 12, w: 2.2, d: 0.7, h: 0.9, rot: 0, label: false, style: {} });
+await api('POST', '/peta/terbitkan', umi, { base: cur.rev, layout: petaUmi3 });   // terbit selagi sambungan santri putri masih putus
+check(!punya(N, 'bangku_umi'), 'selama putus, pesan peta berganti memang tidak sampai');
+await sleep(4200);
+check(gagal.n === 0 && /Dunia Putri/.test(N.$('#mb-stat').textContent), 'tersambung lagi setelah server pulih: ' + N.$('#mb-stat').textContent);
+await sleep(600);
+check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dimuat setelah tersambung lagi');
+
+// Draf terikat pada akunnya: akun lain di perangkat yang sama tidak membuangnya, dan sesi yang habis tidak menghapusnya.
+{
+  const rafi = acc('Rafi', 'santri', 'L'), zaki = acc('Zaki', 'santri', 'L');
+  const R1 = await open(rafi); await sleep(1500);
+  R1.w.SQ.setMode('overview'); R1.$('#b-edit').click(); await sleep(100);
+  R1.$('#b-add').click(); await sleep(50); R1.klik('#m-body .grid button', 'Gazebo'); await sleep(100);
+  const draf = R1.w.SQ.L.buildings.at(-1).id;
+  R1.$('#b-done').click(); await sleep(300);
+  const s1 = R1.storage(); R1.tutup(); await sleep(200);
+  const Z = await open(zaki, { storage: s1 }); await sleep(1700);
+  check(!punya(Z, draf) && punya(Z, 'bangku_umi'), 'akun lain melihat peta resmi, bukan draf orang lain');
+  const s2 = Z.storage(); Z.tutup(); await sleep(200);
+  const R2 = await open(rafi, { storage: s2 }); await sleep(1900);
+  check(punya(R2, draf) && R2.toasts.some(t => /belum dikirim/.test(t)), 'draf pemiliknya dipasang lagi saat ia masuk kembali: ' + R2.toasts.at(-1));
+  const s3 = R2.storage(); R2.tutup(); await sleep(200);
+  const X = await open(null, { storage: s3 }); await sleep(1700);
+  check(punya(X, draf), 'sesi yang habis tidak menghapus draf');
+  const R3 = await open(rafi, { storage: X.storage() }); await sleep(1700);
+  check(punya(R3, draf), 'draf masih ada setelah masuk lagi');
+  for (const x of [Z, R2, X, R3]) check(!x.errors.length, 'tanpa galat skrip (draf per akun): ' + x.errors.slice(0, 3).join(' | '));
+  X.tutup(); R3.tutup();
+}
+
+// Batalkan saat menggambar jalan mencabut titik terakhir; garisnya tidak hilang.
+{
+  const w = M.w, c = M.$('#c'), L = w.SQ.L, awal = L.roads.length;
+  c.setPointerCapture = () => {};
+  const ketuk = (x, y) => { w.SQ.camera.updateMatrixWorld(); for (const type of ['pointerdown', 'pointerup']) c.dispatchEvent(Object.assign(new w.Event(type, { bubbles: true }), { pointerId: 1, clientX: x, clientY: y, button: 0, pointerType: 'mouse' })); };
+  const tekan = (key, extra = {}) => w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }));
+  w.SQ.setMode('overview'); M.$('#b-edit').click(); await sleep(400);
+  M.$('#editbar [data-tool="jalan"]').click();
+  ketuk(300, 300); ketuk(520, 300); ketuk(700, 420); await sleep(100);
+  check(L.roads.length === awal + 1 && L.roads.at(-1).pts.length === 3, 'tiga titik jalan terpasang: ' + L.roads.at(-1).pts.length);
+  check(!M.$('#b-undo').disabled, 'tombol Batalkan aktif selama menggambar');
+  tekan('z', { ctrlKey: true }); await sleep(50);
+  check(L.roads.length === awal + 1 && L.roads.at(-1).pts.length === 2, 'Batalkan mencabut titik terakhir saja');
+  tekan('Enter'); await sleep(100);
+  check(L.roads.length === awal + 1 && L.roads.at(-1).pts.length === 2, 'jalan yang selesai digambar tetap ada di peta');
+  M.$('#b-undo').click(); await sleep(50);
+  check(L.roads.length === awal, 'Batalkan sesudahnya menghapus jalan itu');
+  M.$('#b-redo').click(); await sleep(50);
+  check(L.roads.length === awal + 1 && L.roads.at(-1).pts.length === 2, 'Ulangi mengembalikannya utuh');
+  M.klik('#editbar button', 'Peta resmi'); M.klik('#editbar button', 'Tekan lagi'); await sleep(100);
+  M.$('#b-done').click();
+}
+
+// Gerbang Carios di website: alamat huruf kecil tetap terkunci, keyboard tidak terjebak, dan tombol tidak sampai ke peta.
+{
+  const { readFileSync } = await import('node:fs');
+  const errs = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
+  const dom = new JSDOM(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), { url: 'https://ahmadsurais-cell.github.io/santriquest-nurul-hayah-4/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) { stubs(w); if (!w.crypto.subtle) Object.defineProperty(w.crypto, 'subtle', { configurable: true, value: { digest: async () => new ArrayBuffer(32) } }); } });
+  const w = dom.window; await sleep(1200);
+  const go = w.document.querySelector('#carios-gate button.masuk');
+  check(w.document.documentElement.classList.contains('sq-kunci') && !!go, 'gerbang terpasang walau alamat diketik huruf kecil');
+  const tab = new w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+  w.document.body.dispatchEvent(tab);
+  check(!tab.defaultPrevented, 'Tab tidak dibatalkan, jadi tombol Masuk terjangkau dari keyboard');
+  check(!go.disabled && w.document.activeElement === go, 'fokus ada di tombol Masuk');
+  w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
+  check(w.document.querySelector('#b-view').textContent === 'Peta Atas', 'tombol keyboard tidak sampai ke peta selama terkunci');
+  check(!errs.length, 'tanpa galat skrip (gerbang): ' + errs.slice(0, 3).join(' | '));
+  w.close();
+}
+// File peta biasa (tanpa server): hasil edit lama tidak menimpa peta yang sudah diperbarui, dan unduhan berjalan di aplikasi Android.
+{
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  const buka = async isi => {
+    const errs = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
+    const dom = new JSDOM(html, { url: 'https://contoh.example/peta/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) { stubs(w); isi && isi(w); } });
+    await sleep(900);
+    return tools(dom.window, errs);
+  };
+  // Kunjungan pertama: mengedit, lalu tersimpan bersama sidik peta bawaan.
+  const F = await buka();
+  F.w.SQ.setMode('overview'); F.$('#b-edit').click(); await sleep(50);
+  F.$('#b-add').click(); await sleep(50); F.klik('#m-body .grid button', 'Gazebo'); await sleep(100);
+  const idEdit = F.w.SQ.L.buildings.at(-1).id;
+  F.$('#b-done').click(); await sleep(100);
+  const store = F.storage(), kunci = Object.keys(store).find(k => !k.includes('_sidik') && !k.includes('_lama'));
+  check(!!kunci && !!store[kunci + '_sidik'] && F.w.SQ.hasSaved === true, 'hasil edit tersimpan bersama sidik petanya');
+  F.w.close();
+  // Peta bawaan yang sama: hasil edit dimuat seperti biasa.
+  const F2 = await buka(w => { for (const [k, v] of Object.entries(store)) w.localStorage.setItem(k, v); });
+  check(F2.w.SQ.L.buildings.some(b => b.id === idEdit), 'hasil edit dimuat lagi pada peta yang sama');
+  F2.w.close();
+  // Peta bawaan sudah berganti (sidik berbeda): peta baru yang tampil, hasil edit lama disisihkan dan bisa dipulihkan.
+  const F3 = await buka(w => { for (const [k, v] of Object.entries(store)) w.localStorage.setItem(k, k.endsWith('_sidik') ? 'sidik-peta-lama' : v); });
+  await sleep(1000);
+  check(!F3.w.SQ.L.buildings.some(b => b.id === idEdit) && F3.toasts.some(t => /sudah diperbarui/.test(t)), 'peta baru tampil, pemain diberi tahu: ' + F3.toasts.at(-1));
+  check(F3.w.localStorage.getItem(kunci + '_lama') === store[kunci] && F3.w.localStorage.getItem(kunci) === null, 'hasil edit lama disisihkan, tidak dibuang');
+  F3.$('#b-file').click(); await sleep(50);
+  F3.klik('#m-body button', 'Pulihkan Hasil Edit Lama'); await sleep(100);
+  check(F3.w.SQ.L.buildings.some(b => b.id === idEdit), 'hasil edit lama bisa dipulihkan dari menu Berkas');
+  // Simpanan yang rusak tidak membuat peta gagal tampil.
+  const F4 = await buka(w => { w.localStorage.setItem(kunci, '{"buildings":[null,{"id":5}],"trees":"x"}'); });
+  check(F4.w.SQ && F4.w.SQ.L.buildings.length > 20 && !F4.errors.length, 'simpanan rusak diabaikan: ' + F4.errors.slice(0, 2).join(' | '));
+  // Buka File dengan isi yang ganjil ditolak dengan pesan, peta tetap utuh.
+  const jumlah = F4.w.SQ.L.buildings.length;
+  const pilih = F4.$('#fileIn');
+  Object.defineProperty(pilih, 'files', { configurable: true, value: [new F4.w.File(['{"buildings":[{"type":"gedung"},null]}'], 'rusak.json', { type: 'application/json' })] });
+  Object.defineProperty(pilih, 'value', { configurable: true, writable: true, value: '' });
+  pilih.onchange(); await sleep(300);
+  check(F4.toasts.some(t => /tidak bisa dibaca/.test(t)) && F4.w.SQ.L.buildings.length === jumlah, 'file tata letak yang rusak ditolak: ' + F4.toasts.at(-1));
+  for (const x of [F3, F4]) { check(!x.errors.length, 'tanpa galat skrip (file peta): ' + x.errors.slice(0, 3).join(' | ')); x.w.close(); }
+  // Aplikasi Android: unduhan diserahkan ke aplikasi, dan pesannya mengikuti hasil simpan yang sebenarnya.
+  const kiriman = [];
+  const D = await buka(w => { w.SantriQuestAndroid = { save: (name, mime, b64) => kiriman.push({ name, mime, b64 }) }; });
+  D.$('#b-file').click(); await sleep(50);
+  D.klik('#m-body button', 'Simpan Tata Letak (JSON)'); await sleep(400);
+  const isi = kiriman[0] ? JSON.parse(Buffer.from(kiriman[0].b64, 'base64').toString('utf8')) : null;
+  check(kiriman.length === 1 && /\.json$/.test(kiriman[0].name) && kiriman[0].mime === 'application/json' && Array.isArray(isi?.buildings), 'isi file dikirim utuh ke aplikasi Android');
+  check(!D.toasts.some(t => /disimpan/.test(t)), 'belum ada pesan berhasil sebelum aplikasi selesai menyimpan');
+  D.w.onAndroidSave(false); await sleep(30);
+  check(/tidak jadi disimpan/.test(D.toasts.at(-1) || ''), 'batal menyimpan dilaporkan apa adanya');
+  D.w.onAndroidSave(true); await sleep(30);
+  check(/File JSON disimpan/.test(D.toasts.at(-1) || ''), 'berhasil menyimpan dilaporkan setelah benar-benar tersimpan');
+  check(!D.errors.length, 'tanpa galat skrip (aplikasi Android): ' + D.errors.slice(0, 3).join(' | '));
+  D.w.close();
+}
+for (const [n, x] of [['santri', A], ['santri setelah muat ulang', A2], ['mudir', M], ['mudir kedua', U], ['ospen', O], ['santri putri', N], ['tamu', G]]) check(!x.errors.length, `tanpa galat skrip (${n}): ${x.errors.slice(0, 3).join(' | ')}`);
 console.log(`lolos ${ok}, gagal ${bad}`);
-for (const x of [A, M, O, G]) x.w.close();
+for (const x of [A2, M, O, N, G]) x.tutup();
 rt.close(); server.close(); db.close(); process.exit(bad ? 1 : 0);

@@ -69,8 +69,6 @@ def gen_trees():
         if b["type"] in ("area",):
             continue
         if b["type"] == "lampu":
-            lx, ly = P(b["x"], b["z"])
-            dr.ellipse([lx - 6, ly - 6, lx + 6, ly + 6], fill="#444444", outline="#FFFFFF", width=2)
             continue
         if b["type"] == "lapangan":
             if b.get("flag"):
@@ -182,10 +180,24 @@ def render_png(path):
     top, side = 230, 760
     img = Image.new("RGB", (mapW + side + 60, mapH + top + 50), "#FBF8F0")
     dr = ImageDraw.Draw(img)
+    # Huruf Inter bila terpasang; kalau tidak, DejaVu atau huruf bawaan Pillow, supaya build jalan di komputer mana pun.
+    def font(names):
+        def make(sz):
+            for path in names:
+                try:
+                    return ImageFont.truetype(path, sz)
+                except OSError:
+                    pass
+            try:
+                return ImageFont.load_default(sz)
+            except TypeError:  # Pillow lama: huruf bawaan tanpa ukuran
+                return ImageFont.load_default()
+        return make
+
     fdir = "/usr/share/fonts/opentype/inter/"
-    fB = lambda sz: ImageFont.truetype(fdir + "Inter-Bold.otf", sz)
-    fR = lambda sz: ImageFont.truetype(fdir + "Inter-Regular.otf", sz)
-    fM = lambda sz: ImageFont.truetype(fdir + "Inter-SemiBold.otf", sz)
+    fB = font([fdir + "Inter-Bold.otf", "Inter-Bold.otf", "DejaVuSans-Bold.ttf", "arialbd.ttf"])
+    fR = font([fdir + "Inter-Regular.otf", "Inter-Regular.otf", "DejaVuSans.ttf", "arial.ttf"])
+    fM = font([fdir + "Inter-SemiBold.otf", "Inter-SemiBold.otf", "DejaVuSans-Bold.ttf", "arialbd.ttf"])
     ox, oy = 30, top
 
     def P(x, z):
@@ -384,5 +396,8 @@ tpl = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
 three = open(THREE, encoding="utf-8").read()
 html = tpl.replace("/*__THREE__*/", three).replace("/*__LAYOUT__*/", json.dumps(L, ensure_ascii=False).replace("<", "\\u003c"))
 outhtml = os.path.join(OUT, "SantriQuest - NURUL HAYAH 4.html")
-open(outhtml, "w", encoding="utf-8").write(html)
+# index.html (dipakai website, server game, dan APK) selalu sama persis dengan file bernama lengkap.
+for path in (outhtml, os.path.join(OUT, "index.html")):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(html)
 print("HTML", os.path.getsize(outhtml))

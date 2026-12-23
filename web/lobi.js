@@ -77,7 +77,7 @@ async function mulai() {
   if (!me) {
     lobi.innerHTML = `<h1>Selamat datang di SantriQuest</h1>
       <p>Jelajahi SantriQuest - NURUL HAYAH 4 bersama asatidz, OSPEN, dan teman santri.</p>
-      ${gagal ? `<p class="salah">${esc(GAGAL[gagal] || 'Gagal masuk. Silakan coba lagi.')}</p>` : ''}
+      ${gagal ? `<p class="salah">${esc(Object.hasOwn(GAGAL, gagal) ? GAGAL[gagal] : 'Gagal masuk. Silakan coba lagi.')}</p>` : ''}
       ${dihapus ? '<p class="muted">Datamu di SantriQuest sudah dihapus.</p>' : ''}
       <a class="btn" href="/masuk/carios">Masuk dengan Carios</a>
       <p class="muted">Kata sandi tetap di Carios. SantriQuest hanya menerima nama, username, peran, dan putra atau putri. <a href="/privasi">Kebijakan privasi</a>.</p>${coba(config)}`;
@@ -98,7 +98,7 @@ async function mulai() {
       <button class="btn soft kecil" type="button" data-hapus-data>Hapus dataku dari SantriQuest</button>
       <p class="salah" data-hapus-ket hidden></p>
     </details>
-    <button class="btn soft" type="button" data-keluar>Keluar</button>${navigator.userAgent.includes('SantriQuestAndroid') ? '<a class="btn soft" href="santriquest://atur-ulang">Ganti server</a>' : ''}`;
+    <button class="btn soft" type="button" data-keluar>Keluar</button>`;
   lobi.querySelector('[data-keluar]').onclick = keluar;
   const sembunyi = lobi.querySelector('[data-sembunyi]');
   if (sembunyi) sembunyi.onchange = async () => {

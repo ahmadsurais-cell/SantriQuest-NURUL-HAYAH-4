@@ -3,9 +3,9 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { CariosError, connectUrl, redeem } from './carios.js';
-import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, view } from './roles.js';
-import { SESSION, cookies, hash, playerOf, token } from './session.js';
-import { createMissions, distToPlace, loadPlaces, validMission } from './missions.js';
+import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
+import { SESSION, cookies, hash, playerOf, sessionHash, token } from './session.js';
+import { createMissions, distToPlace, placesOf, validMission } from './missions.js';
 import { createWorld } from './world.js';
 
 const STATE = 'sq_state', STATE_SECONDS = 600;
@@ -19,9 +19,18 @@ function sameText(a, b) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-export function createApp(config, db, { fetchImpl = fetch, realtime = null, places = loadPlaces(config.root) } = {}) {
-  const missions = createMissions(db, places, config.mudirUsernames);
+export function createApp(config, db, { fetchImpl = fetch, realtime = null, places: fixedPlaces = null } = {}) {
   const world = createWorld(db, config.root);
+  // Tempat bernomor selalu mengikuti peta resmi terbaru: gedung yang dipindah, ditambah, atau dihapus Mudir
+  // langsung berlaku untuk misi. Daftarnya hanya dihitung ulang saat versi peta berganti.
+  let placeCache = { rev: null, map: null };
+  const places = () => {
+    if (fixedPlaces) return fixedPlaces;
+    const rev = world.rev();
+    if (placeCache.rev !== rev) placeCache = { rev, map: placesOf(world.current().layout) };
+    return placeCache.map;
+  };
+  const missions = createMissions(db, places, config.mudirUsernames);
   const VISIT_RANGE = 4;
   const cookie = (name, value, seconds, path = '/') =>
     `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${seconds}; HttpOnly; SameSite=Lax${config.secure ? '; Secure' : ''}`;
@@ -54,7 +63,11 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     if (!(req.headers['content-type'] || '').startsWith('application/json')) throw new HttpError(415, 'json');
     let size = 0; const chunks = [];
     for await (const c of req) { size += c.length; if (size > max) throw new HttpError(413, 'terlalu_besar'); chunks.push(c); }
-    try { return JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { throw new HttpError(400, 'json'); }
+    let value;
+    try { value = JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { throw new HttpError(400, 'json'); }
+    // Semua alamat POST menerima objek JSON. Nilai lain (null, angka, daftar) ditolak di sini, bukan menjadi galat 500 di belakang.
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, 'json');
+    return value;
   }
 
   async function file(res, path, extra = {}) {
@@ -73,8 +86,8 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
       const h = html.indexOf('</head>');
       if (h > 0) html = html.slice(0, h) + '<script>window.SantriQuestServer = true</script>\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">\n' + html.slice(h);
-      const i = html.lastIndexOf('</body>');
-      html = html.slice(0, i) + ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('') + html.slice(i);
+      const i = html.lastIndexOf('</body>'), scripts = ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('');
+      html = i < 0 ? html + scripts : html.slice(0, i) + scripts + html.slice(i);
       send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
     },
     'GET /sw.js': (req, res) => file(res, join(config.root, 'web', 'sw.js'), { 'service-worker-allowed': '/' }),
@@ -110,8 +123,8 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     },
     'POST /api/keluar': async (req, res) => {
       await body(req);
-      const t = cookies(req)[SESSION];
-      if (t) db.endSession(hash(t));
+      const h = sessionHash(req);
+      if (h) { db.endSession(h); realtime?.dropSession(h); }
       send(res, 200, { ok: true }, { 'set-cookie': cookie(SESSION, '', 0) });
     },
     'POST /api/saya/avatar': async (req, res) => {
@@ -143,6 +156,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const p = needs(req), input = await body(req);
       if (input.konfirmasi !== 'HAPUS') throw new HttpError(400, 'konfirmasi');
       db.removePlayer(p.id);
+      realtime?.drop(p.id, 'Datamu sudah dihapus dari SantriQuest.');
       send(res, 200, { ok: true }, { 'set-cookie': cookie(SESSION, '', 0) });
     },
     'GET /privasi': (req, res) => file(res, join(config.root, 'web', 'privasi.html'), page),
@@ -166,7 +180,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     return m;
   }
   Object.assign(routes, {
-    'GET /api/gedung': (req, res) => send(res, 200, { places: [...places.values()].map(({ id, no, name }) => ({ id, no, name })) }),
+    'GET /api/gedung': (req, res) => send(res, 200, { places: [...places().values()].sort((a, b) => a.no - b.no).map(({ id, no, name }) => ({ id, no, name })) }, { 'cache-control': 'no-store' }),
     'GET /api/misi': (req, res, url) => {
       const p = needsAny(req, 'misi', 'buat_misi');
       send(res, 200, { missions: missions.list(p, meOf(p), url.searchParams.get('gedung')) }, { 'cache-control': 'no-store' });
@@ -180,7 +194,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     'GET /api/kelola/misi': (req, res) => { needs(req, 'buat_misi'); send(res, 200, { missions: missions.all() }, { 'cache-control': 'no-store' }); },
     'POST /api/kelola/misi': async (req, res) => {
       const p = needs(req, 'buat_misi');
-      send(res, 200, missions.create(p.id, validMission(await body(req), places)));
+      send(res, 200, missions.create(p.id, validMission(await body(req), places())));
     }
   });
   Object.assign(routes, {
@@ -233,7 +247,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const p = needs(req, 'misi'), m = playable(p, id);
       await body(req);
       if (m.kind !== 'kunjungi') throw new HttpError(400, 'jenis');
-      const pos = realtime?.positionOf(p.id), place = places.get(m.building);
+      const pos = realtime?.positionOf(p.id), place = places().get(m.building);
       if (!pos || !place || distToPlace(place, pos.x, pos.z) > VISIT_RANGE) throw new HttpError(400, 'jauh');
       return send(res, 200, missions.visit(p, m));
     }
@@ -241,7 +255,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     const m = missions.get(id);
     if (!m || !m.active) throw new HttpError(404, 'tidak_ada');
     if (action === 'hasil') return send(res, 200, { mission: { id: m.id, title: m.title, kind: m.kind }, results: missions.results(m.id) }, { 'cache-control': 'no-store' });
-    if (action === 'ubah') return send(res, 200, missions.update(m.id, validMission(await body(req), places)));
+    if (action === 'ubah') return send(res, 200, missions.update(m.id, validMission(await body(req), places())));
     if (action === 'hapus') { await body(req); missions.retire(m.id); return send(res, 200, { ok: true }); }
   }
 
@@ -251,17 +265,22 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     const target = db.player(id);
     if (!target) throw new HttpError(404, 'tidak_ada');
     const role = 'role' in input ? input.role : target.role_override, side = 'side' in input ? input.side : target.side_override;
-    if (role !== null && !ROLES[role]) throw new HttpError(400, 'peran');
+    if (role !== null && !isRole(role)) throw new HttpError(400, 'peran');
     if (side !== null && side !== 'L' && side !== 'P') throw new HttpError(400, 'sisi');
     if (target.id === me.id && role !== target.role_override) throw new HttpError(400, 'peran_sendiri');
     db.setOverride(target.id, role, side);
     db.log(me.id, target.id, { role, side });
+    // Yang sedang main langsung mengikuti: sambungannya ditutup dan klien masuk lagi dengan peran, izin, dan dunia yang baru.
+    if (role !== target.role_override || side !== target.side_override) realtime?.refresh(target.id);
     send(res, 200, view(db.player(target.id), config.mudirUsernames));
   }
 
   return async function handle(req, res) {
-    const url = new URL(req.url, 'http://x');
     try {
+      // Alamat yang rusak (misalnya "//") ditolak di sini. Tidak ada galat yang boleh lolos dari fungsi ini,
+      // karena galat yang lolos menghentikan seluruh server.
+      let url;
+      try { url = new URL(req.url, 'http://x'); } catch { throw new HttpError(400, 'alamat'); }
       const route = routes[`${req.method} ${url.pathname}`];
       if (route) return await route(req, res, url);
       const m = /^\/api\/admin\/pemain\/(\d+)$/.exec(url.pathname);
@@ -280,9 +299,15 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       }
       send(res, 404, { error: 'tidak_ada' });
     } catch (err) {
-      if (err instanceof HttpError || (err.status && err.code)) return send(res, err.status, { error: err.code });
-      console.error(err);
-      if (!res.headersSent) send(res, 500, { error: 'server' });
+      try {
+        const known = err instanceof HttpError || (Number.isInteger(err?.status) && typeof err?.code === 'string');
+        if (!known) console.error(err);
+        if (res.headersSent) { if (!res.writableEnded) res.destroy(); return; }
+        send(res, known ? err.status : 500, { error: known ? err.code : 'server' });
+      } catch (fatal) {
+        console.error(fatal);
+        try { res.destroy(); } catch {}
+      }
     }
   };
 }

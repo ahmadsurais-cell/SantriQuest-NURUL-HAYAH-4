@@ -99,10 +99,14 @@
       box.innerHTML = '';
       box.appendChild(T('div', `${r.correct} dari ${r.total} benar`, 'mq-big'));
       box.appendChild(T('p', r.gained ? `+${r.gained} poin` : `Poin terbaikmu tetap. Nilai kali ini ${r.points} poin.`));
+      // Server hanya membuka kunci soal yang sudah dijawab benar. Soal yang salah ditandai, jawabannya dicari lagi saat mengulang.
+      const key = Array.isArray(r.key) ? r.key : [];
+      if (r.correct < r.total) box.appendChild(T('small', 'Hijau: jawabanmu benar. Merah: belum benar. Jawaban yang benar terbuka setelah kamu menjawabnya sendiri dengan benar.'));
       m.questions.forEach((q, k) => {
-        box.appendChild(T('div', `${k + 1}. ${q.q}`, 'mq-q'));
-        q.options.forEach((o, j) => { const b = T('div', o, 'mq-opt' + (j === r.key[k] ? ' ok' : j === picks[k] ? ' no' : '')); b.style.padding = '8px 12px'; b.style.borderRadius = '10px'; box.appendChild(b); });
+        box.appendChild(T('div', `${k + 1}. ${q.q}${picks[k] === null ? ' (belum dijawab)' : ''}`, 'mq-q'));
+        q.options.forEach((o, j) => { const b = T('div', o, 'mq-opt' + (j === key[k] ? ' ok' : j === picks[k] ? ' no' : '')); b.style.padding = '8px 12px'; b.style.borderRadius = '10px'; box.appendChild(b); });
       });
+      if (r.correct < r.total) box.appendChild(btn('Coba lagi', () => quiz(m, place, false), 'gold'));
       box.appendChild(btn('Kembali ke daftar', () => listAt(place), 'pri'));
       await load(); badgeCheck();
     }
@@ -151,8 +155,9 @@
     if (rank.mine && rank.mine.rank > rank.top.length) box.appendChild(T('p', `Peringkatmu: ${rank.mine.rank} (${rank.mine.points} poin)`));
   }
 
+  const allowed = () => !!me && (me.can.includes('misi') || me.can.includes('buat_misi'));
   function loop() {
-    const b = nearest();
+    const b = allowed() ? nearest() : null;
     const id = b && at(b.id).length ? b.id : null;
     if (id !== here) {
       here = id;
@@ -165,16 +170,38 @@
     }
   }
 
+  /** Memasang tombol misi sekali saja; sesudah itu tombol hanya ditampilkan atau disembunyikan menurut izin peran. */
+  let installed = false;
+  async function apply(saya) {
+    me = saya;
+    if (allowed() && !installed) {
+      installed = true;
+      btnHere = btn('Misi di sini', () => { const b = nearest(); if (b) listAt(b); }, 'gold'); btnHere.hidden = true;
+      btnAch = btn('Prestasi', () => achievements(me.worlds.includes(me.side) ? me.side : me.worlds[0]));
+      bar.append(btnHere, btnAch);
+      setInterval(loop, 400);
+    }
+    if (!installed) return;
+    btnAch.hidden = !allowed();
+    if (!allowed()) { btnHere.hidden = true; here = null; missions = []; return; }
+    await load(); here = undefined; await badgeCheck();
+  }
+
+  addEventListener('sq:pesan', e => {
+    const m = e.detail;
+    if (!m) return;
+    // Peta resmi berganti: tempat misi bisa pindah, bertambah, atau hilang, jadi daftar misi dimuat ulang.
+    if (m.t === 'layout' && installed && allowed()) load().then(() => { here = undefined; });
+    // Masuk (lagi) ke dunia: peran bisa baru saja diubah Mudir, jadi tombol dan daftar misi mengikuti peran yang berlaku sekarang.
+    else if (m.t === 'halo' && m.saya && bar && (!me || m.saya.role !== me.role || m.saya.side !== me.side)) apply(m.saya);
+  });
+
   async function start() {
     bar = document.querySelector('#mb .bar');
     if (!bar) return setTimeout(start, 300);
-    try { me = await api('GET', '/saya'); } catch { return; }
-    if (!me.can.includes('misi') && !me.can.includes('buat_misi')) return;
-    btnHere = btn('Misi di sini', () => { const b = nearest(); if (b) listAt(b); }, 'gold'); btnHere.hidden = true;
-    btnAch = btn('Prestasi', () => achievements(me.worlds.includes(me.side) ? me.side : me.worlds[0]));
-    bar.append(btnHere, btnAch);
-    await load(); await badgeCheck();
-    setInterval(loop, 400);
+    let saya;
+    try { saya = await api('GET', '/saya'); } catch { return; }
+    await apply(saya);
   }
   start();
 })();

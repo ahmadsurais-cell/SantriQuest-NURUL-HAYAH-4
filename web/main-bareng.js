@@ -44,6 +44,7 @@
   for (const ev of ['pointerdown', 'wheel', 'touchstart']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
 
   let me = null, world = null, ws = null, wait = 1000, unread = 0, stopped = false;
+  let retryT = 0, round = 0, RANK = {};
   const others = new Map();
   const WORLD = { L: 'Dunia Putra', P: 'Dunia Putri' };
 
@@ -56,23 +57,30 @@
     if (chat.hidden && cls !== 'sys') { unread++; badge.textContent = unread; badge.hidden = false; }
     return p;
   }
-  function chatLine(m) {
+  // Moderator hanya menindak peran di bawahnya; tingkat peran dikirim server saat masuk.
+  const canModerate = role => !!me && me.can.includes('moderasi') && (RANK[role] ?? 0) < (RANK[me.role] ?? 0);
+  function modButtons(p, m) {
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'mod'; del.textContent = 'hapus';
+    del.onclick = () => send({ t: 'hapus', id: m.id, at: m.at });
+    const mute = document.createElement('button'); mute.type = 'button'; mute.className = 'mod'; mute.textContent = 'bisukan 10 menit';
+    mute.onclick = () => send({ t: 'bisukan', id: m.id, menit: 10 });
+    p.append(del, mute);
+  }
+  /** Satu baris obrolan. `lama` berarti pesan dari riwayat saat baru masuk: tidak dimunculkan lagi sebagai gelembung. */
+  function chatLine(m, lama) {
     const who = document.createElement('b'); who.textContent = m.name + ':'; who.style.color = ROLE_COL[m.role] || '#333';
     who.title = m.roleLabel;
     const p = line('', [who, document.createTextNode(m.teks)]);
     p.dataset.id = m.id; p.dataset.at = m.at;
-    if (me && me.can.includes('moderasi') && m.id !== me.id) {
-      const del = document.createElement('button'); del.type = 'button'; del.className = 'mod'; del.textContent = 'hapus';
-      del.onclick = () => send({ t: 'hapus', id: m.id, at: m.at });
-      const mute = document.createElement('button'); mute.type = 'button'; mute.className = 'mod'; mute.textContent = 'bisukan 10 menit';
-      mute.onclick = () => send({ t: 'bisukan', id: m.id, menit: 10 });
-      p.append(del, mute);
-    } else if (me && m.id !== me.id) {
-      const rep = document.createElement('button'); rep.type = 'button'; rep.className = 'mod'; rep.textContent = 'lapor';
-      rep.onclick = () => { send({ t: 'lapor', id: m.id, at: m.at }); rep.remove(); };
-      p.append(rep);
+    if (me && m.id !== me.id) {
+      if (canModerate(m.role)) modButtons(p, m);
+      else {
+        const rep = document.createElement('button'); rep.type = 'button'; rep.className = 'mod'; rep.textContent = 'lapor';
+        rep.onclick = () => { send({ t: 'lapor', id: m.id, at: m.at }); rep.remove(); };
+        p.append(rep);
+      }
     }
-    const o = others.get(m.id);
+    const o = lama ? null : others.get(m.id);
     if (o) say(o, m.teks);
   }
   const sys = t => line('sys', [t]);
@@ -110,33 +118,51 @@
 
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
+  /** Mencoba lagi nanti, dengan jeda yang makin panjang (paling lama 15 detik). Hanya satu percobaan yang menunggu. */
+  function retry(soon) {
+    clearTimeout(retryT);
+    retryT = setTimeout(start, soon || wait);
+    if (!soon) wait = Math.min(wait * 2, 15000);
+  }
+  /** Melepas sambungan yang ada tanpa memicu sambung ulang, dan membatalkan percobaan yang sedang menunggu. */
+  function hangUp() {
+    clearTimeout(retryT); round++;
+    const old = ws; ws = null;
+    if (old) { old.onopen = old.onmessage = old.onclose = old.onerror = null; try { old.close(); } catch (e) {} }
+    clearOthers(); dot.classList.remove('on');
+  }
+
   function connect() {
     if (stopped) return;
     const url = new URL('/ws', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     url.search = new URLSearchParams({ dunia: world, x: player.x.toFixed(2), z: player.z.toFixed(2) });
-    ws = new WebSocket(url);
-    ws.onopen = () => { wait = 1000; dot.classList.add('on'); };
-    ws.onmessage = e => {
+    // Hanya sambungan terbaru yang didengar: kejadian dari sambungan lama (misalnya yang baru saja diganti) diabaikan.
+    const sock = new WebSocket(url);
+    ws = sock;
+    sock.onopen = () => { if (sock === ws) { wait = 1000; dot.classList.add('on'); } };
+    sock.onmessage = e => {
+      if (sock !== ws) return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
       // Skrip lain di peta (misalnya bangun.js) ikut mendengar pesan server.
       dispatchEvent(new CustomEvent('sq:pesan', { detail: m }));
       if (m.t === 'layout' || m.t === 'usulan') return;
       if (m.t === 'halo') {
-        me = m.saya; clearOthers(); log.textContent = '';
+        me = m.saya; RANK = m.tingkat || {}; clearOthers(); log.textContent = '';
         if (!S.charObj || S.charObj.userData.role !== me.role) {
           if (S.charObj) scene.remove(S.charObj);
           const own = build(me.role, me.side === 'P', me.avatar); own.userData.role = me.role; scene.add(own);
           own.visible = !(S.mode === 'follow' && S.pov === 'mata');
           S.charObj = own;
         }
-        m.pemain.forEach(makeOther); m.obrolan.forEach(chatLine);
+        m.pemain.forEach(makeOther); m.obrolan.forEach(x => chatLine(x, true));
         unread = 0; badge.hidden = true;
         sys(`Kamu masuk ${WORLD[world]} sebagai ${me.roleLabel}.`);
         btnOpen.hidden = false;
         input.disabled = !me.can.includes('obrolan');
         input.placeholder = input.disabled ? 'Peranmu belum bisa mengobrol' : 'Tulis pesan, Enter untuk kirim';
       } else if (m.t === 'masuk') { if (!others.has(m.p.id)) makeOther(m.p); sys(`${m.p.name} (${m.p.roleLabel}) masuk.`); }
+      else if (m.t === 'ubah') { dropOther(m.p.id); makeOther(m.p); }   // pemain yang sama masuk lagi, mungkin dengan peran atau avatar baru
       else if (m.t === 'keluar') { const o = others.get(m.id); if (o) sys(`${o.p.name} keluar.`); dropOther(m.id); }
       else if (m.t === 'posisi') {
         for (const [id, x, z, d, mv] of m.d) { const o = others.get(id); if (o) { o.tx = x; o.tz = z; o.td = d; o.m = mv; } }
@@ -145,42 +171,70 @@
       else if (m.t === 'laporan') {
         const b = document.createElement('b'); b.textContent = `Laporan dari ${m.oleh}: `;
         const p = line('sys', [b, document.createTextNode(`${m.name}: "${m.teks}"`)]);
-        const del = document.createElement('button'); del.type = 'button'; del.className = 'mod'; del.textContent = 'hapus';
-        del.onclick = () => send({ t: 'hapus', id: m.id, at: m.at });
-        const mute = document.createElement('button'); mute.type = 'button'; mute.className = 'mod'; mute.textContent = 'bisukan 10 menit';
-        mute.onclick = () => send({ t: 'bisukan', id: m.id, menit: 10 });
-        p.append(del, mute);
+        if (canModerate(m.role)) modButtons(p, m);
         toast(`Ada laporan obrolan dari ${m.oleh}.`);
       }
       else if (m.t === 'info' || m.t === 'tolak') { sys(m.teks || m.alasan); if (m.t === 'tolak') toast(m.alasan); }
       updateStat();
     };
-    ws.onclose = e => {
-      dot.classList.remove('on'); clearOthers();
-      if (e.code === 4000) { stopped = true; stat.textContent = 'Akunmu dibuka di tempat lain'; return; }
+    sock.onclose = e => {
+      if (sock !== ws) return;
+      ws = null; dot.classList.remove('on'); clearOthers();
+      if (e.code === 4000) {
+        // Dibuka di perangkat atau tab lain. Tombol obrolan dan pindah dunia disembunyikan; pemain bisa memilih memakai yang ini lagi.
+        stopped = true;
+        idle('Akunmu dibuka di tempat lain. <a href="#" id="mb-lagi">Pakai di sini</a>');
+        const lagi = stat.querySelector('#mb-lagi');
+        if (lagi) lagi.onclick = ev => { ev.preventDefault(); stopped = false; wait = 1000; stat.textContent = 'Menyambung…'; start(); };
+        return;
+      }
+      // 4002: peran atau sisi diubah Mudir. Langsung masuk lagi supaya peran, izin, dan dunia yang baru berlaku.
+      if (e.code === 4002) { stat.textContent = 'Peranmu diperbarui, menyambung lagi…'; wait = 1000; retry(300); return; }
       stat.textContent = 'Sambungan terputus, mencoba lagi…';
-      setTimeout(start, wait); wait = Math.min(wait * 2, 15000);
+      retry();
     };
   }
 
+  /** Tampilan saat tidak (lagi) bisa main bareng: obrolan dan tombol dunia disembunyikan. */
+  function idle(html) {
+    stat.innerHTML = html;
+    btnOpen.hidden = true; btnWorld.hidden = true; chat.hidden = true;
+    document.body.classList.remove('mb-on');
+  }
+
   async function start() {
-    let res;
-    try { res = await fetch('/api/saya', { cache: 'no-store' }); } catch { stat.textContent = 'Server tidak bisa dihubungi'; setTimeout(start, wait); wait = Math.min(wait * 2, 15000); return; }
-    if (res.status === 401) { stat.innerHTML = '<a href="/">Masuk</a> untuk main bareng'; return; }
-    const saya = await res.json();
-    if (!saya.worlds.length) { stat.textContent = 'Menunggu Mudir menetapkan putra atau putri'; return; }
+    if (stopped) return;
+    clearTimeout(retryT);
+    const mine = ++round;
+    let saya;
+    try {
+      const res = await fetch('/api/saya', { cache: 'no-store' });
+      if (mine !== round) return;
+      if (res.status === 401) { idle('<a href="/">Masuk</a> untuk main bareng'); return; }
+      // Jawaban selain itu (misalnya 502 dari proxy saat server dimulai ulang) diperlakukan seperti sambungan putus: coba lagi.
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      saya = await res.json();
+      if (mine !== round) return;
+      if (!saya || !Array.isArray(saya.worlds)) throw new Error('jawaban server tidak dikenal');
+    } catch (e) {
+      if (mine === round) { stat.textContent = 'Server tidak bisa dihubungi, mencoba lagi…'; retry(); }
+      return;
+    }
+    if (!saya.worlds.length) { idle('Menunggu Mudir menetapkan putra atau putri'); return; }
     if (!world || !saya.worlds.includes(world)) world = saya.worlds.includes(saya.side) ? saya.side : saya.worlds[0];
     document.body.classList.add('mb-on');
     if (player.female !== (saya.side === 'P')) setChar(saya.side === 'P');
     btnWorld.hidden = saya.worlds.length < 2;
     btnWorld.textContent = `Pindah ke ${WORLD[world === 'L' ? 'P' : 'L']}`;
+    if (ws) { const old = ws; ws = null; old.onopen = old.onmessage = old.onclose = old.onerror = null; try { old.close(); } catch (e) {} }
     connect();
   }
 
   btnWorld.onclick = () => {
+    if (stopped) return;
     world = world === 'L' ? 'P' : 'L';
     btnWorld.textContent = `Pindah ke ${WORLD[world === 'L' ? 'P' : 'L']}`;
-    if (ws) { ws.onclose = ws.onmessage = null; ws.close(); } clearOthers(); dot.classList.remove('on'); stat.textContent = 'Pindah dunia…';
+    hangUp(); stat.textContent = 'Pindah dunia…';
     connect();
   };
   btnOpen.onclick = () => { chat.hidden = !chat.hidden; if (!chat.hidden) { unread = 0; badge.hidden = true; log.scrollTop = log.scrollHeight; if (!isTouch) input.focus(); } };
@@ -212,7 +266,8 @@
       const m = player.speed > 0.1 ? 1 : 0;
       if (Math.abs(player.x - last.x) > 0.03 || Math.abs(player.z - last.z) > 0.03 || Math.abs(player.dir - last.d) > 0.05 || m !== last.m) {
         last = { x: player.x, z: player.z, d: player.dir, m };
-        send({ t: 'gerak', x: player.x, z: player.z, d: player.dir, m });
+        // Arah dikirim dalam rentang -π sampai π, berapa kali pun tokoh sudah berputar.
+        send({ t: 'gerak', x: +player.x.toFixed(2), z: +player.z.toFixed(2), d: +Math.atan2(Math.sin(player.dir), Math.cos(player.dir)).toFixed(3), m });
       }
     }
     const w = innerWidth, h = innerHeight, k = 1 - Math.exp(-dt * 10);
