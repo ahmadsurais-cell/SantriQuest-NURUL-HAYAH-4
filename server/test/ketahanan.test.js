@@ -168,7 +168,8 @@ test('moderator hanya menghapus pesan peran di bawahnya, atau pesannya sendiri',
   wm.say({ t: 'hapus', id: pesan.id, at: pesan.at }); await wait(120);
   assert.equal(ws.find('hapus').length, 2);
   // Laporan membawa peran pengirim pesan, supaya klien tahu siapa yang boleh menindak.
-  wm.say({ t: 'obrol', teks: 'pesan kedua Mudir' }); await wait(900);
+  await wait(900);
+  wm.say({ t: 'obrol', teks: 'pesan kedua Mudir' }); await wait(300);
   const kedua = ws.find('obrol').find(x => x.teks === 'pesan kedua Mudir');
   ws.say({ t: 'lapor', id: kedua.id, at: kedua.at }); await wait(120);
   assert.equal(wo.find('laporan').at(-1).role, 'mudir');
@@ -207,8 +208,11 @@ test('usulan menyimpan tampilan bangunan, menolak ukuran tak wajar, dan dinomori
   for (const bad of [{ h: 1000 }, { h: 0 }, { h: '5' }, { floors: 1000 }, { floors: 1.5 }, { w: '20' }, { d: 61 }, { rot: 7200 }, { x: 'a' }])
     assert.equal((await post('/api/peta/usul', s, { base: rev, add: [gedung('gedung_buruk', bad)] })).body.error, 'usulan', JSON.stringify(bad));
   assert.equal((await post('/api/peta/usul', s, { base: rev, add: [[1, 2]] })).body.error, 'usulan');
-  const sent = await post('/api/peta/usul', s, { base: rev, add: [gedung('gedung_uji'), { id: 'bangku_uji', type: 'bangku', x: 50, z: 40, w: 2.2, d: 0.7, name: 5, label: 'ya', no: 24.5 }] });
+  const sent = await post('/api/peta/usul', s, { base: rev, add: [gedung('gedung_uji'), { id: 'bangku_uji', type: 'bangku', x: 50, z: 40, w: 2.2, d: 0.7, name: 5, label: 'ya', no: 24.5, style: 'abc', parts: 'abc', flagAt: 7 }] });
   assert.equal(sent.status, 200);
+  // Kiriman ulang usulan yang sama mengembalikan usulan yang sudah ada, tidak membuat yang kedua.
+  assert.equal((await post('/api/peta/usul', s, { base: rev, add: [gedung('gedung_uji')] })).body.id, sent.body.id);
+  assert.equal((await get('/api/peta/usulan', m)).body.proposals.length, 1);
   const [p] = (await get('/api/peta/usulan', m)).body.proposals;
   assert.deepEqual(p.additions[0].style, { roof: 'gable', roofColor: '#b5452f', pillars: true, arch: true, wall: '#f6f0e2', trim: '#e0902a', text: 'PERPUSTAKAAN' });
   assert.deepEqual(p.additions[1], { id: 'bangku_uji', type: 'bangku', x: 50, z: 40, w: 2.2, d: 0.7, h: 3, rot: 0 });
@@ -247,6 +251,64 @@ test('misi mengikuti peta resmi: gedung yang dipindah, ditambah, dan dihapus', a
   assert.equal(placesOf(null).size, 0);
 });
 
+test('validAdditions menyimpan persis yang diperiksa, walau isiannya sangat banyak', () => {
+  const layout = { buildings: [{ id: 'k', type: 'kosong', x: 0, z: 0, w: 30, d: 30, rot: 0 }] };
+  const banyak = Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['isian' + i, i]));
+  const [b] = validAdditions([{ ...banyak, id: 'g2', type: 'gazebo', x: 1, z: 2, w: 6, d: 5, h: 4, rot: 45, floors: 2, no: 7 }], layout);
+  assert.deepEqual([b.id, b.type, b.x, b.z, b.w, b.d, b.h, b.rot, b.floors, b.no], ['g2', 'gazebo', 1, 2, 6, 5, 4, 45, 2, 7]);
+  // Tapak 6 x 5 yang diputar 45 derajat masih di dalam petak 30 x 30; tapak 28 x 28 yang diputar tidak.
+  assert.throws(() => validAdditions([{ ...banyak, id: 'g3', type: 'gazebo', x: 0, z: 0, w: 28, d: 28, rot: 45 }], layout), /luar_petak/);
+  for (const style of ['abc', 5, true, [1]]) assert.equal('style' in validAdditions([{ id: 'g4', type: 'gazebo', x: 0, z: 0, w: 6, d: 5, style, parts: 'abc' }], layout)[0], false);
+});
+
+test('peta yang diterbitkan harus punya style dan parts yang benar bentuknya', async () => {
+  const m = account('Abi', 'guru', 'L');
+  const cur = (await get('/api/peta')).body;
+  const dengan = extra => ({ ...cur.layout, buildings: [...cur.layout.buildings, { id: 'uji_bentuk', type: 'gedung', x: 0, z: 0, w: 5, d: 5, h: 3, ...extra }] });
+  for (const bad of [{ parts: 'abc' }, { parts: [] }, { parts: [{ dx: 0, dz: 0, w: 'x', d: 2 }] }, { parts: [null] }, { style: 'abc' }, { style: [1] }])
+    assert.equal((await post('/api/peta/terbitkan', m, { base: cur.rev, layout: dengan(bad) })).body.error, 'peta', JSON.stringify(bad));
+  assert.equal((await post('/api/peta/terbitkan', m, { base: cur.rev, layout: dengan({ style: { wall: '#fff' }, parts: [{ dx: 0, dz: 0, w: 5, d: 5 }] }) })).status, 200);
+});
+
+test('misi yang tempatnya sudah tidak ada di peta tidak ditawarkan ke pemain', async () => {
+  const m = account('Abi', 'guru', 'L'), s = account('Hilmi', 'santri', 'L');
+  // Uji sebelumnya menghapus Kedai Santri dari peta resmi; misi kunjungannya masih ada di basis data.
+  assert.ok(!(await get('/api/misi', s)).body.missions.some(x => x.building === 'kedai'));
+  const kelola = (await get('/api/kelola/misi', m)).body.missions.find(x => x.building === 'kedai');
+  assert.deepEqual([kelola.place, kelola.missing], ['Tempat sudah tidak ada di peta', true]);
+  assert.equal((await get('/api/kelola/misi', m)).body.missions.find(x => x.building === 'masjid').missing, false);
+});
+
+test('nama bawaan objek bukan peran', async () => {
+  const m = account('Abi', 'guru', 'L'), s = account('Zaki', 'santri', 'L');
+  for (const role of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 5, {}])
+    assert.equal((await post(`/api/admin/pemain/${s.id}`, m, { role })).body.error, 'peran', String(role));
+  // Data lama yang terlanjur rusak tidak membuat halaman gagal: peran kembali ke peran dari Carios.
+  db.setOverride(s.id, 'constructor', null);
+  assert.equal((await get('/api/saya', s)).body.role, 'santri');
+  assert.equal((await get('/api/admin/pemain', m)).status, 200);
+  const p = db.savePerson({ id: 'id-aneh', name: 'Aneh', username: 'aneh', role: 'constructor', side: 'L' });
+  const t = token(); db.newSession(hash(t), p.id, Date.now() + 1e8);
+  assert.equal((await get('/api/saya', { cookie: `sq_sesi=${t}` })).body.role, 'tamu');
+  db.setOverride(s.id, null, null);
+});
+
+test('permintaan sambungan yang ditolak benar-benar ditutup', async () => {
+  const count = () => new Promise(r => server.getConnections((e, n) => r(n)));
+  await wait(300);
+  const before = await count();
+  // Klien yang tidak pernah menutup sisinya sendiri: server tetap harus melepas soketnya.
+  const socks = Array.from({ length: 5 }, () => {
+    const sock = tcp({ port: server.address().port, host: '127.0.0.1', allowHalfOpen: true }, () => sock.write(`GET /bukan HTTP/1.1\r\nHost: ${host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`));
+    sock.on('data', () => {}); sock.on('error', () => {});
+    return sock;
+  });
+  await wait(800);
+  const left = await count();
+  socks.forEach(k => k.destroy());   // dilepas dulu, supaya uji yang gagal tidak menggantung
+  assert.equal(left, before, 'soket yang ditolak tidak boleh tertinggal di server');
+});
+
 test('validAdditions tidak menerima kunci berbahaya', () => {
   const layout = { buildings: [{ id: 'k', type: 'kosong', x: 0, z: 0, w: 30, d: 30, rot: 0 }] };
   const [b] = validAdditions([JSON.parse('{"id":"g1","type":"gazebo","x":0,"z":0,"w":6,"d":5,"__proto__":{"jahat":true},"constructor":"x","toString":"y","style":{"__proto__":{"jahat":true},"wall":"#fff"}}')], layout);
@@ -258,10 +320,27 @@ test('saringan obrolan tidak salah tangkap', () => {
   const same = t => assert.equal(filterChat(t, 1).changed, false, t);
   for (const t of ['iya.memang begitu', 'ayo.coba lagi', 'sudah selesai.mereka pulang', 'besok tanggal 23-12-2026 ya', 'tgl 08-12-2026 10.30', 'jam 08.00-10.00 WIB',
     'NIS saya 20240117', 'NISN 0012345678', 'daging babi itu haram', 'air liur anjing itu najis mughallazhah', 'hukum memelihara anjing', 'kucing dan anjing']) same(t);
+  for (const t of ['skor kami 80 90 100 85 95', 'soal 05 06 07 08 09 10 11', 'harga 850.000.000 rupiah', 'tahun 2024 2025 2026', 'hitung 1 2 3 4 5 6 7 8 9 10', 'NISN 0101234567',
+    'babi hutan masuk kebun', 'ilmu fiqih tentang anjing dan babi']) same(t);
   const hides = (t, to) => assert.equal(filterChat(t, 1).text, to, t);
   hides('najis lu anjing', 'najis lu ******');
   hides('dasar babi haram', 'dasar **** haram');
   hides('Anjing!', '******!');
+  // Kata pelajaran tidak membebaskan pesan yang menyapa seseorang.
+  hides('kamu itu anjing, najis', 'kamu itu ******, najis');
+  hides('anjing najis lu', '****** najis lu');
+  hides('si budi babi haram', 'si budi **** haram');
+  hides('dasar anak anjing haram', 'dasar anak ****** haram');
+  // Nomor tanpa nol di depan, dalam kurung, telepon rumah, dan nomor luar negeri.
+  hides('WA aku 812-3456-7890', 'WA aku [nomor disembunyikan]');
+  hides('wa 8123456789', 'wa [nomor disembunyikan]');
+  hides('telp rumah 0341 551234', 'telp rumah [nomor disembunyikan]');
+  hides('(0812) 3456 7890', '[nomor disembunyikan]');
+  hides('+966 50 123 4567', '[nomor disembunyikan]');
+  // Tautan yang ditempeli tanda baca atau akhiran.
+  hides('tiktok.com_', '[tautan disembunyikan]_');
+  hides('buka situs.com- ya', 'buka [tautan disembunyikan]- ya');
+  hides('situs.id-nya', '[tautan disembunyikan]-nya');
   hides('+62 812 3456 7890', '[nomor disembunyikan]');
   hides('6281234567890', '[nomor disembunyikan]');
   hides('0 8 1 2 3 4 5 6 7 8 9 0', '[nomor disembunyikan]');
@@ -280,9 +359,14 @@ test('pengaturan yang salah ketik ditolak saat server dinyalakan', () => {
     assert.throws(() => loadConfig({ ...ok, ...bad }), /tidak sah/, JSON.stringify(bad));
 });
 
-test('username Mudir cocok walau ditulis dengan @ atau huruf besar', async () => {
-  const p = db.savePerson({ id: 'id-abi-at', name: 'Abi Dua', username: '@ABI', role: 'santri', side: 'L' });
-  const t = token(); db.newSession(hash(t), p.id, Date.now() + 1e8);
-  const me = (await get('/api/saya', { cookie: `sq_sesi=${t}` })).body;
-  assert.equal(me.role, 'mudir'); assert.equal(me.lockedMudir, true);
+test('username Mudir cocok tanpa membedakan huruf besar, tetapi tidak cocok dengan username lain yang mirip', async () => {
+  const masuk = async (id, username) => {
+    const p = db.savePerson({ id, name: id, username, role: 'santri', side: 'L' });
+    const t = token(); db.newSession(hash(t), p.id, Date.now() + 1e8);
+    return (await get('/api/saya', { cookie: `sq_sesi=${t}` })).body;
+  };
+  const abi = await masuk('id-abi-besar', 'ABI');
+  assert.equal(abi.role, 'mudir'); assert.equal(abi.lockedMudir, true);
+  // "@abi" dan " abi" adalah username yang berbeda; keduanya tidak boleh ikut menjadi Mudir.
+  for (const lain of ['@abi', ' abi', 'abi ', 'abi2']) assert.equal((await masuk('id-' + lain, lain)).role, 'santri', JSON.stringify(lain));
 });

@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { CariosError, connectUrl, redeem } from './carios.js';
-import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, view } from './roles.js';
+import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, sessionHash, token } from './session.js';
 import { createMissions, distToPlace, placesOf, validMission } from './missions.js';
 import { createWorld } from './world.js';
@@ -265,7 +265,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     const target = db.player(id);
     if (!target) throw new HttpError(404, 'tidak_ada');
     const role = 'role' in input ? input.role : target.role_override, side = 'side' in input ? input.side : target.side_override;
-    if (role !== null && !ROLES[role]) throw new HttpError(400, 'peran');
+    if (role !== null && !isRole(role)) throw new HttpError(400, 'peran');
     if (side !== null && side !== 'L' && side !== 'P') throw new HttpError(400, 'sisi');
     if (target.id === me.id && role !== target.role_override) throw new HttpError(400, 'peran_sendiri');
     db.setOverride(target.id, role, side);

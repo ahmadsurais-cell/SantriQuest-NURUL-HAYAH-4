@@ -16,7 +16,7 @@
   const css = document.createElement('style');
   css.textContent = `
   body.editing #mb{display:none}
-  body.sq-preview #b-edit{display:none!important}
+  body.sq-preview #b-edit,body.sq-tunggu #b-edit{display:none!important}
   #sq-preview{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:9;background:rgba(18,51,38,.94);color:#fff;
     border-radius:14px;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94vw;font-size:13px}
   #sq-preview[hidden]{display:none}
@@ -63,14 +63,30 @@
   /** Mencatat bahwa peta di layar sekarang sama dengan peta resmi versi `rev`. */
   function setBase(rev, text = snap()) {
     base = { rev, snap: text, data: JSON.parse(text) };
-    try { localStorage.setItem(REC, JSON.stringify({ who: who(), rev, snap: text })); } catch (e) {}
+    writeRec();
   }
-  function savedBase() {
+  /** Catatan di perangkat: dasar peta di layar dan pemilik drafnya (0 = belum masuk). */
+  function writeRec() { try { localStorage.setItem(REC, JSON.stringify({ who: who(), rev: base.rev, snap: base.snap })); } catch (e) {} }
+  const validSnap = text => { const d = JSON.parse(text); return KEYS.every(k => Array.isArray(d[k])) ? d : null; };
+  function readRec() {
     try {
       const r = JSON.parse(localStorage.getItem(REC) || 'null');
-      if (!r || r.who !== who() || !Number.isInteger(r.rev) || typeof r.snap !== 'string') return null;
-      const d = JSON.parse(r.snap);
-      return KEYS.every(k => Array.isArray(d[k])) ? { rev: r.rev, snap: r.snap, data: d } : null;
+      if (!r || !Number.isInteger(r.who) || !Number.isInteger(r.rev) || typeof r.snap !== 'string') return null;
+      const d = validSnap(r.snap);
+      return d ? { who: r.who, rev: r.rev, snap: r.snap, data: d } : null;
+    } catch (e) { return null; }
+  }
+  /** Draf akun lain di perangkat yang sama tidak dibuang: disisihkan per akun dan dipasang lagi saat pemiliknya masuk. */
+  const asideKey = id => `${REC}_${id}`;
+  function setAside(rec, draft) { try { localStorage.setItem(asideKey(rec.who), JSON.stringify({ rev: rec.rev, snap: rec.snap, draft })); } catch (e) {} }
+  function takeAside(id) {
+    try {
+      const r = JSON.parse(localStorage.getItem(asideKey(id)) || 'null');
+      if (!r || !Number.isInteger(r.rev) || typeof r.snap !== 'string' || typeof r.draft !== 'string') return null;
+      const d = validSnap(r.snap);
+      if (!d || !validSnap(r.draft)) return null;
+      localStorage.removeItem(asideKey(id));
+      return { rev: r.rev, snap: r.snap, data: d, draft: r.draft };
     } catch (e) { return null; }
   }
   const stale = () => !!official && !!base && official.rev !== base.rev;
@@ -81,12 +97,25 @@
     setBase(official.rev); keep();
     pending = null;
   }
-  async function fetchOfficial() { official = await api('GET', '/peta'); }
+  /** Nomor versi hanya bertambah; jawaban yang datang terlambat tidak boleh memundurkan peta resmi yang sudah diketahui. */
+  async function fetchOfficial() { const o = await api('GET', '/peta'); if (!official || o.rev >= official.rev) official = o; }
   /** Memuat peta resmi terbaru. Dipasang ke layar hanya bila tidak ada pekerjaan pemain yang akan tertimpa. */
   async function loadOfficial() {
     await fetchOfficial();
     if (!S.editing && !preview && !dirtyLocal()) applyOfficial(); else pending = stale() ? official.rev : null;
   }
+  /** Mencocokkan lagi dengan server setelah sesuatu mungkin terlewat: sambungan sempat putus, atau permintaan lanjutan gagal. */
+  let resync = false, lastSync = 0;
+  async function sync() {
+    if (!base || !official) return;
+    lastSync = Date.now();
+    const before = official.rev;
+    try { await loadOfficial(); } catch (e) { resync = true; return; }
+    resync = false;
+    if (official.rev > before) toast(!pending ? `Peta resmi versi ${official.rev} dimuat.` : dirtyLocal() ? `Peta resmi sudah berganti. ${KEEP}` : 'Peta resmi sudah berganti. Peta baru dimuat begitu kamu selesai di sini.');
+  }
+  /** Layout dari server sama dengan peta di layar? Dipakai untuk mengenali terbitan sendiri yang jawabannya hilang di jalan. */
+  const sameAsScreen = layout => KEYS.every(k => JSON.stringify(layout[k] || []) === JSON.stringify(L[k] || []));
   /** Menjalankan permintaan milik sendiri; pesan "peta berganti" yang datang selama itu diproses sesudahnya. */
   async function own(fn) {
     busy++;
@@ -107,20 +136,22 @@
 
   // ---------- Mudir: terbitkan ----------
   function publishDialog(noteText) {
-    const box = el('div'), c = changes(), behind = stale();
+    // `target` adalah versi resmi saat jendela ini dibuka: itulah yang disebut di peringatan, dan hanya versi itu yang boleh tertimpa.
+    const box = el('div'), c = changes(), behind = stale(), target = official.rev;
     box.appendChild(T('p', `Semua pemain akan melihat peta ini. Perubahan: ${c.added.length} aset baru${c.other ? ', dan ada aset, jalan, pagar, atau pohon yang diubah atau dihapus' : ''}.`));
-    if (behind) box.appendChild(T('div', `Peta resmi sudah berganti ke versi ${official.rev} sejak kamu mulai mengedit dari versi ${base.rev}. Kalau kamu menerbitkan sekarang, perubahan di versi ${official.rev} tertimpa oleh petamu (versi lama tetap bisa dikembalikan dari Riwayat versi). Untuk memakai peta terbaru, tutup jendela ini lalu tekan "Peta resmi".`, 'sq-warn'));
+    if (behind) box.appendChild(T('div', `Peta resmi sudah berganti ke versi ${target} sejak kamu mulai mengedit dari versi ${base.rev}. Kalau kamu menerbitkan sekarang, perubahan di versi ${target} tertimpa oleh petamu (versi lama tetap bisa dikembalikan dari Riwayat versi). Untuk memakai peta terbaru, tutup jendela ini lalu tekan "Peta resmi".`, 'sq-warn'));
     const note = el('textarea'); note.className = 'sq-note'; note.maxLength = 200; note.placeholder = 'Catatan perubahan, misalnya "Tambah Ruang Kosong di utara"';
     if (typeof noteText === 'string') note.value = noteText;
     box.appendChild(note);
-    const go = btn(behind ? `Timpa versi ${official.rev} dan terbitkan` : 'Terbitkan ke semua pemain', async () => {
-      if (behind && !go.dataset.yakin) { go.dataset.yakin = '1'; go.textContent = `Tekan lagi: timpa versi ${official.rev}`; return; }
+    const go = btn(behind ? `Timpa versi ${target} dan terbitkan` : 'Terbitkan ke semua pemain', async () => {
+      if (behind && !go.dataset.yakin) { go.dataset.yakin = '1'; go.textContent = `Tekan lagi: timpa versi ${target}`; return; }
       go.disabled = true;
       try {
         const rev = await own(async () => {
           const sent = fullLayout();
           // Tanpa peringatan di atas, dasar yang dikirim adalah versi yang benar-benar kita edit, sehingga server menolak bila ada versi yang lebih baru.
-          const r = await api('POST', '/peta/terbitkan', { base: behind ? official.rev : base.rev, layout: sent, note: note.value });
+          // Bila sementara itu ada versi yang lebih baru lagi, server menolak dan jendela ini tampil ulang dengan peringatan yang baru.
+          const r = await api('POST', '/peta/terbitkan', { base: behind ? target : base.rev, layout: sent, note: note.value });
           lastPublish = r.rev; setBase(r.rev); keep();
           official = { rev: r.rev, layout: sent };
           try { await fetchOfficial(); } catch (e) {}
@@ -131,8 +162,15 @@
         toast(`Peta resmi versi ${rev} diterbitkan.`);
       } catch (e) {
         if (e.code === 'versi') {
-          // Ada versi baru yang belum kita ketahui. Muat nomornya, lalu tampilkan lagi jendela ini dengan peringatan.
-          try { await fetchOfficial(); pending = stale() ? official.rev : null; } catch (x) {}
+          // Ada versi baru yang belum kita ketahui. Muat isinya dulu.
+          try { await fetchOfficial(); } catch (x) {}
+          if (official.rev > target && sameAsScreen(official.layout)) {
+            // Versi baru itu ternyata terbitan kita sendiri (jawaban server sebelumnya hilang di jalan): tidak ada yang perlu ditimpa.
+            lastPublish = official.rev; setBase(official.rev); keep(); pending = null;
+            closeModal(); toast(`Peta resmi versi ${official.rev} diterbitkan.`);
+            return;
+          }
+          pending = stale() ? official.rev : null;
           toast('Peta resmi baru saja berubah. Baca peringatannya sebelum menerbitkan.');
           publishDialog(note.value);
           return;
@@ -158,7 +196,13 @@
           if (!b.dataset.yakin) { b.dataset.yakin = '1'; b.textContent = 'Tekan lagi untuk mengembalikan'; return; }
           b.disabled = true;
           try {
-            const x = await own(async () => { const x = await api('POST', '/peta/kembalikan', { rev: v.rev }); lastPublish = x.rev; await loadOfficial(); return x; });
+            const x = await own(async () => {
+              const x = await api('POST', '/peta/kembalikan', { rev: v.rev });
+              lastPublish = x.rev;
+              // Pengembalian sudah berhasil di server. Bila peta barunya belum bisa dimuat, itu dicoba lagi sendiri, bukan dilaporkan gagal.
+              try { await loadOfficial(); } catch (e) { resync = true; }
+              return x;
+            });
             closeModal();
             toast(pending ? `Dikembalikan. Peta resmi sekarang versi ${x.rev}. Perubahanmu di perangkat ini tetap ada; tekan "Peta resmi" di Mode Edit untuk memuatnya.` : `Dikembalikan. Peta resmi sekarang versi ${x.rev}.`);
           } catch { b.disabled = false; toast('Belum berhasil. Coba lagi.'); }
@@ -215,7 +259,9 @@
       const r = await own(async () => {
         const r = await api('POST', `/peta/usulan/${p.id}/${ok ? 'setujui' : 'tolak'}`, ok ? {} : { alasan: reason || '' });
         if (r.rev) lastPublish = r.rev;
-        endPreview(); await loadOfficial();
+        endPreview();
+        // Keputusan sudah tercatat di server. Bila peta barunya belum bisa dimuat, itu dicoba lagi sendiri, bukan dilaporkan gagal.
+        try { await loadOfficial(); } catch (e) { resync = true; }
         return r;
       });
       closeModal();
@@ -304,12 +350,17 @@
     if (!m) return;
     if (m.t === 'layout') { if (busy) waiting.push(m); else onLayout(m); }
     else if (m.t === 'usulan' && btnList) { toast(`Usulan bangunan baru dari ${m.name}.`); countPending(); }
+    // Tersambung (lagi): pesan "peta berganti" bisa terlewat selama sambungan putus, jadi dicocokkan lagi dengan server.
+    else if (m.t === 'halo' && ready) { if (busy) resync = true; else sync(); if (btnList) countPending(); }
   });
   // Peta resmi yang tertahan dipasang sendiri begitu tidak ada lagi yang akan tertimpa (misalnya keluar dari Mode Edit tanpa mengubah apa pun).
   setInterval(() => {
     if (pending && official && base && !busy && !S.editing && !preview && !dirtyLocal()) { applyOfficial(); toast(`Peta resmi versi ${official.rev} dimuat.`); }
+    if (resync && !busy && Date.now() - lastSync > 10000) sync();
   }, 2000);
 
+  // Mode Edit baru dibuka setelah peta resmi termuat: mengedit di atas peta yang belum jelas dasarnya akan hilang saat peta resmi datang.
+  document.body.classList.add('sq-tunggu');
   let ready = false, tries = 0;
   async function start() {
     // Tanpa jawaban yang pasti tentang siapa yang masuk, draf di perangkat ini tidak disentuh: coba lagi nanti.
@@ -317,19 +368,37 @@
     try { await fetchOfficial(); } catch (e) { return again(); }
     if (ready) return;
     ready = true;
-    const draft = snap(), rec = savedBase();
-    if (S.hasSaved && rec && rec.snap !== draft) {
-      // Ada perubahan pemain ini yang belum dikirim atau diterbitkan: tetap dipakai, peta resmi menunggu.
-      base = rec;
+    const draft = snap(), rec = readRec();
+    const hasDraft = !!S.hasSaved && !!rec && rec.snap !== draft;
+    // Draf dipakai bila milik akun ini, atau salah satu pihaknya belum masuk (sesi habis, atau mengedit sebelum masuk).
+    const mine = hasDraft && (rec.who === who() || rec.who === 0 || who() === 0);
+    if (hasDraft && !mine) setAside(rec, draft);   // milik akun lain: disisihkan, tidak dibuang
+    const kept = mine ? null : who() ? takeAside(who()) : null;
+    if (mine) {
+      // Ada perubahan yang belum dikirim atau diterbitkan: tetap dipakai, peta resmi menunggu.
+      base = { rev: rec.rev, snap: rec.snap, data: rec.data };
+      if (who() && rec.who !== who()) writeRec();
+    } else if (kept) {
+      // Draf akun ini yang tadi disisihkan (akun lain sempat memakai perangkat ini) dipasang lagi.
+      applySnapshot(kept.draft); rebuildEverything();
+      base = { rev: kept.rev, snap: kept.snap, data: kept.data };
+      writeRec(); keep();
+    } else applyOfficial();
+    if (mine || kept) {
       pending = stale() ? official.rev : null;
       setTimeout(() => toast(pending ? `Kamu melihat petamu sendiri yang belum dikirim, sementara peta resmi sudah berganti. ${KEEP}` : 'Perubahanmu yang belum dikirim dimuat lagi. Tekan "Peta resmi" di Mode Edit untuk membuangnya.'), 1200);
-    } else applyOfficial();
+    }
+    document.body.classList.remove('sq-tunggu');
 
     tools = document.querySelector('#editbar .tools:last-child'); done = document.getElementById('b-done');
     if (!tools || !done) return;
-    const reset = btn('Peta resmi', () => {
+    const reset = btn('Peta resmi', async () => {
       if (!reset.dataset.yakin) { reset.dataset.yakin = '1'; reset.textContent = 'Tekan lagi: buang perubahanku'; setTimeout(() => { delete reset.dataset.yakin; reset.textContent = 'Peta resmi'; }, 4000); return; }
       delete reset.dataset.yakin; reset.textContent = 'Peta resmi';
+      // Selalu yang terbaru dari server, bukan salinan yang kebetulan sudah diketahui.
+      reset.disabled = true;
+      try { await fetchOfficial(); } catch (e) {}
+      reset.disabled = false;
       applyOfficial(); histInit(); toast(`Kembali ke peta resmi versi ${official.rev}.`);
     });
     reset.title = 'Buang perubahan di perangkat ini dan muat peta resmi';

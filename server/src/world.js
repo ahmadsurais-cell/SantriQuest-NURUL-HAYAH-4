@@ -27,6 +27,9 @@ export function validLayout(L) {
     if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(b.id) || ids.has(b.id)) fail('peta');
     if (typeof b.type !== 'string' || b.type.length > 24 || !finite(b.x, 400) || !finite(b.z, 400)) fail('peta');
     if (b.name != null && (typeof b.name !== 'string' || b.name.length > 120)) fail('peta');
+    // Isian yang dibaca peta sebagai objek atau daftar harus benar bentuknya; kalau tidak, peta gagal tampil di semua perangkat.
+    if (b.style != null && (typeof b.style !== 'object' || Array.isArray(b.style))) fail('peta');
+    if (b.parts != null && !validParts(b.parts)) fail('peta');
     ids.add(b.id);
   }
   for (const r of [...out.roads, ...out.fences]) {
@@ -48,7 +51,11 @@ function inside(plot, x, z) {
   return Math.abs(lx) <= (plot.w || 4) / 2 + 0.05 && Math.abs(lz) <= (plot.d || 4) / 2 + 0.05;
 }
 
-const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/, RESERVED = new Set(['constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty']);
+const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
+// Kunci yang tidak boleh diisi nilai sederhana: nama bawaan objek, dan isian peta yang harus berupa objek atau daftar.
+const RESERVED = new Set(['constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty', 'style', 'parts', 'flagAt']);
+/** Bagian-bagian gedung (parts): daftar persegi dengan letak dan ukuran berupa angka. */
+const validParts = p => Array.isArray(p) && p.length >= 1 && p.length <= 40 && p.every(x => x && typeof x === 'object' && finite(x.dx, 400) && finite(x.dz, 400) && typeof x.w === 'number' && x.w > 0 && x.w <= 400 && typeof x.d === 'number' && x.d > 0 && x.d <= 400);
 /** Salinan objek yang hanya berisi nilai sederhana: teks pendek, angka wajar, dan ya/tidak. */
 function simple(raw, max) {
   const out = {};
@@ -73,14 +80,17 @@ export function validAdditions(add, layout) {
     const b = simple(raw, 40);
     // Warna, model atap, teras, dan tulisan papan disimpan peta di dalam `style`; tanpa ini bangunan usulan tampil polos.
     if (raw.style && typeof raw.style === 'object' && !Array.isArray(raw.style)) b.style = simple(raw.style, 24);
-    if (typeof b.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(b.id) || taken.has(b.id)) fail('usulan');
-    if (!PROPOSABLE.includes(b.type)) fail('jenis');
+    // Isian inti diperiksa pada nilai asli lalu disalin dari nilai asli itu juga, jadi yang disimpan selalu yang diperiksa.
+    // Angka yang tidak wajar ditolak, bukan diam-diam diganti nilai bawaan.
+    if (typeof raw.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(raw.id) || taken.has(raw.id)) fail('usulan');
+    if (typeof raw.type !== 'string' || !PROPOSABLE.includes(raw.type)) fail('jenis');
     if (!finite(raw.x, 400) || !finite(raw.z, 400) || !between(raw.w, 0, 60) || !between(raw.d, 0, 60)) fail('usulan');
-    // Diperiksa pada nilai asli: angka yang tidak wajar ditolak, bukan diam-diam diganti nilai bawaan.
-    if (raw.h === undefined) b.h = 3; else if (!between(raw.h, 0, 60)) fail('usulan');
-    if (raw.rot === undefined) b.rot = 0; else if (!finite(raw.rot, 360)) fail('usulan');
+    if (raw.h !== undefined && !between(raw.h, 0, 60)) fail('usulan');
+    if (raw.rot !== undefined && !finite(raw.rot, 360)) fail('usulan');
     if (raw.floors !== undefined && !(Number.isInteger(raw.floors) && raw.floors >= 1 && raw.floors <= 8)) fail('usulan');
-    if (!(Number.isInteger(b.no) && b.no >= 1 && b.no <= 999)) delete b.no;
+    Object.assign(b, { id: raw.id, type: raw.type, x: raw.x, z: raw.z, w: raw.w, d: raw.d, h: raw.h ?? 3, rot: raw.rot ?? 0 });
+    if (raw.floors !== undefined) b.floors = raw.floors; else delete b.floors;
+    if (Number.isInteger(raw.no) && raw.no >= 1 && raw.no <= 999) b.no = raw.no; else delete b.no;
     for (const k of ['name', 'group', 'kind', 'desc', 'mapColor']) if (b[k] !== undefined && typeof b[k] !== 'string') delete b[k];
     for (const k of ['solid', 'label', 'sure']) if (b[k] !== undefined && typeof b[k] !== 'boolean') delete b[k];
     const pts = corners(b);
@@ -111,6 +121,7 @@ export function createWorld(db, root) {
     list: sql.prepare(`SELECT pr.*, p.name, p.username FROM proposals pr JOIN players p ON p.id = pr.by_player WHERE pr.status = ? ORDER BY pr.created_at`),
     mine: sql.prepare('SELECT * FROM proposals WHERE by_player = ? ORDER BY created_at DESC LIMIT 20'),
     pendingBy: sql.prepare("SELECT COUNT(*) AS n FROM proposals WHERE by_player = ? AND status = 'menunggu'"),
+    pendingOf: sql.prepare("SELECT id, additions FROM proposals WHERE by_player = ? AND status = 'menunggu'"),
     decide: sql.prepare('UPDATE proposals SET status = ?, decided_by = ?, decided_at = ?, reason = ?, applied_rev = ? WHERE id = ?')
   };
   if (!q.latest.get()) q.insert.get(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8'), null, 'Peta awal dari repo', Date.now());
@@ -139,6 +150,9 @@ export function createWorld(db, root) {
     propose(by, base, add, text) {
       const cur = current();
       if (base !== cur.rev) conflict();
+      // Kiriman ulang usulan yang sama (jawaban server hilang di jalan, lalu ditekan lagi) tidak dicatat dua kali.
+      const ids = Array.isArray(add) ? add.map(a => a?.id).filter(v => typeof v === 'string') : [];
+      for (const p of q.pendingOf.all(by)) if (JSON.parse(p.additions).some(a => ids.includes(a.id))) return p.id;
       if (q.pendingBy.get(by).n >= 5) fail('terlalu_banyak');
       const items = validAdditions(add, cur.layout);
       return q.propose.get(by, cur.rev, JSON.stringify(items), note(text), Date.now()).id;

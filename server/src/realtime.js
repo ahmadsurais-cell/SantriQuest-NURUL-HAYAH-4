@@ -28,7 +28,7 @@ function frame(text, opcode = 1) {
 class Conn {
   constructor(socket, onText, onClose) {
     this.socket = socket; this.buf = Buffer.alloc(0); this.open = true; this.closing = false;
-    this.seen = Date.now(); this.tokens = BURST; this.refilled = this.seen;
+    this.seen = Date.now(); this.tokens = BURST; this.refilled = performance.now();
     socket.on('data', d => this.read(d));
     socket.on('close', () => { if (this.open) { this.open = false; onClose(this); } });
     socket.on('error', () => socket.destroy());
@@ -50,10 +50,11 @@ class Conn {
       const mask = this.buf.subarray(off, off + 4), data = Buffer.from(this.buf.subarray(off + 4, off + 4 + len));
       for (let i = 0; i < len; i++) data[i] ^= mask[i & 3];
       this.buf = this.buf.subarray(off + 4 + len);
-      const now = Date.now();
-      this.tokens = Math.min(BURST, this.tokens + (now - this.refilled) * REFILL_PER_MS) - 1; this.refilled = now;
+      // Jatah pesan dihitung dengan jam yang tidak bisa mundur, supaya perubahan jam server tidak memutus sambungan.
+      const tick = performance.now();
+      this.tokens = Math.min(BURST, this.tokens + Math.max(0, tick - this.refilled) * REFILL_PER_MS) - 1; this.refilled = tick;
       if (this.tokens < 0) return this.close(1008);
-      this.seen = now;
+      this.seen = Date.now();
       if (!fin || op === 0) return this.close(1003);
       if (op === 8) return this.close(1000);
       if (op === 9) { this.raw(frame(data, 10)); continue; }
@@ -170,8 +171,11 @@ export function createRealtime(config, db) {
   }, PING_MS);
   tick.unref(); ping.unref();
 
+  /** Menolak permintaan sambungan. Soket benar-benar ditutup, bukan hanya diakhiri dari sisi server, supaya tidak menumpuk. */
   function refuse(socket, status, text) {
     socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    socket.destroySoon?.();
+    setTimeout(() => socket.destroy(), 2000).unref();
   }
 
   function accept(req, socket) {

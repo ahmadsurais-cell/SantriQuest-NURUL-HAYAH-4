@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.util.Base64
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -57,7 +58,9 @@ class MainActivity : Activity() {
         web.webViewClient = Client()
         web.addJavascriptInterface(Bridge(), "SantriQuestAndroid")
         loadMap()
-        handleCallback(intent)
+        // Hanya saat aplikasi benar-benar baru dibuka. Bila layar dibuat ulang oleh sistem, intent lama dari Carios
+        // sudah pernah diproses dan tidak boleh diproses lagi (hasilnya pesan "Masuk gagal" yang keliru).
+        if (savedInstanceState == null) handleCallback(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -179,7 +182,11 @@ class MainActivity : Activity() {
             pendingSave = null
             val target = data?.data
             if (resultCode != RESULT_OK || target == null || bytes == null) {
+                // Pemilih file sudah membuat berkasnya, tetapi isinya tidak ada lagi (aplikasi sempat dimatikan sistem):
+                // berkas kosong itu dihapus supaya tidak tertinggal.
+                if (resultCode == RESULT_OK && target != null) removeEmpty(target)
                 notifyPage("window.onAndroidSave&&onAndroidSave(false)")
+                if (resultCode == RESULT_OK) Toast.makeText(this, "File tidak jadi disimpan. Coba unduh sekali lagi.", Toast.LENGTH_LONG).show()
                 return
             }
             thread {
@@ -190,9 +197,15 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {
                     false
                 }
+                if (!saved) removeEmpty(target)
                 runOnUiThread { notifyPage("window.onAndroidSave&&onAndroidSave($saved)") }
             }
         }
+    }
+
+    /** Menghapus berkas yang sudah dibuat pemilih file tetapi gagal diisi. */
+    private fun removeEmpty(target: Uri) {
+        try { DocumentsContract.deleteDocument(contentResolver, target) } catch (_: Exception) {}
     }
 
     private fun post(url: String, form: Map<String, String>): String {

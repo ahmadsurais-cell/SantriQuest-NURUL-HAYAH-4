@@ -151,7 +151,8 @@ export function createMissions(db, source, mudirUsernames) {
   return {
     /** Misi untuk pemain, tanpa kunci jawaban. */
     list(player, me, building) {
-      return q.active.all().map(parse).filter(m => forWorld(m, me.worlds) && (!building || m.building === building)).map(m => {
+      // Misi yang tempatnya sudah tidak ada di peta resmi tidak ditawarkan ke pemain; pembuatnya masih melihatnya di Kelola misi.
+      return q.active.all().map(parse).filter(m => places.has(m.building) && forWorld(m, me.worlds) && (!building || m.building === building)).map(m => {
         const b = q.best.get(player.id, m.id);
         return { id: m.id, building: m.building, place: places.get(m.building)?.name ?? m.building, title: m.title, kind: m.kind, points: m.points, world: m.world,
           questions: m.questions.map(x => ({ q: x.q, options: x.options })),
@@ -193,7 +194,7 @@ export function createMissions(db, source, mudirUsernames) {
       return { top: shown.slice(0, 20).map((x, i) => ({ rank: i + 1, ...x })), mine: mine ? { rank: rank >= 0 ? rank + 1 : null, ...mine } : null };
     },
     // Untuk Asatidz dan Mudir.
-    all: () => q.active.all().map(parse).map(m => ({ ...m, place: places.get(m.building)?.name ?? m.building })),
+    all: () => q.active.all().map(parse).map(m => ({ ...m, place: places.get(m.building)?.name ?? 'Tempat sudah tidak ada di peta', missing: !places.has(m.building) })),
     create(by, m) { const now = Date.now(); return parse(q.insert.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, by, now, now)); },
     update(id, m) { return parse(q.update.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, Date.now(), id)); },
     retire(id) { q.retire.run(Date.now(), id); },

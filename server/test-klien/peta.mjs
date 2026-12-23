@@ -73,6 +73,7 @@ check(A.$('#mb') && /Dunia Putra · 1 orang/.test(A.$('#mb-stat').textContent), 
 check(A.w.SQ.charObj.userData.role === 'santri', 'avatar sendiri sesuai peran');
 check(A.$$('#mb .bar button').some(b => b.textContent.startsWith('Prestasi')), 'tombol Prestasi dari misi.js');
 check(A.$$('#editbar button').some(b => b.textContent === 'Kirim usulan') && A.$$('#editbar button').some(b => b.textContent === 'Peta resmi'), 'tombol bangun.js di editbar');
+check(!A.w.document.body.classList.contains('sq-tunggu'), 'Mode Edit dibuka setelah peta resmi termuat');
 
 const M = await open(mudir);
 await sleep(1500);
@@ -120,8 +121,12 @@ const punya = (X, id) => X.w.SQ.L.buildings.some(b => b.id === id);
 const U = await open(umi);
 await sleep(1500);
 check(/Fahri:Assalamu'alaikum/.test(U.$('#mb-log').textContent) && U.$$('.mb-say').length === 0, 'riwayat obrolan tanpa gelembung lama');
-check(U.$$('#mb-log button.mod').some(b => b.textContent === 'hapus'), 'Mudir bisa menindak pesan santri');
-check(A.$$('#mb-log button.mod').every(b => b.textContent === 'lapor'), 'santri hanya bisa melapor');
+const tombol = (X, nama) => X.$$('#mb-log p').filter(p => p.textContent.startsWith(nama + ':')).flatMap(p => [...p.querySelectorAll('button.mod')].map(b => b.textContent));
+M.$('#mb-open').click(); M.$('#mb-form input').value = 'Wa\'alaikumussalam'; M.$('#mb-form').dispatchEvent(new M.w.Event('submit', { cancelable: true }));
+await sleep(400);
+check(tombol(U, 'Fahri').join() === 'hapus,bisukan 10 menit', 'Mudir bisa menindak pesan santri: ' + tombol(U, 'Fahri').join());
+check(tombol(U, 'Abi').join() === 'lapor', 'Mudir tidak ditawari menindak Mudir lain, hanya melapor: ' + tombol(U, 'Abi').join());
+check(tombol(A, 'Abi').join() === 'lapor' && tombol(A, 'Fahri').length === 0, 'santri hanya bisa melapor pesan orang lain: ' + tombol(A, 'Abi').join());
 U.tutup(); await sleep(200);
 
 // Kuis: jawaban yang salah ditandai, kuncinya tidak dibuka.
@@ -183,9 +188,20 @@ check(punya(A2, pos.id), 'santri melihat bangunannya setelah disetujui');
 // Mudir yang ketinggalan versi diperingatkan sebelum menimpa; "Peta resmi" memuat versi terbaru.
 M.klik('#editbar button', 'Terbitkan'); await sleep(100);
 check(/sudah berganti ke versi/.test(M.$('#m-body').textContent) && /^Timpa versi/.test(M.$$('#m-body button')[0].textContent), 'peringatan sebelum menimpa versi yang lebih baru');
+const disebut = +/Timpa versi (\d+)/.exec(M.$$('#m-body button')[0].textContent)[1];
+M.$$('#m-body button')[0].click();   // tekan pertama: minta diyakinkan
+cur = (await api('GET', '/peta', umi)).body;
+const petaUmi2 = structuredClone(cur.layout);
+petaUmi2.buildings.push({ id: 'gudang_umi2', type: 'gudang', name: 'Gudang Umi 2', x: -75, z: -45, w: 5, d: 4, h: 2.6, rot: 0, style: {} });
+check(cur.rev === disebut && (await api('POST', '/peta/terbitkan', umi, { base: cur.rev, layout: petaUmi2 })).status === 200, 'Mudir lain menerbitkan lagi di antara dua tekanan');
+await sleep(700);
+M.$$('#m-body button')[0].click(); await sleep(900);   // tekan kedua: versi yang disebut sudah bukan yang terbaru
+cur = (await api('GET', '/peta', umi)).body;
+check(cur.rev === disebut + 1 && cur.layout.buildings.some(b => b.id === 'gudang_umi2') && !cur.layout.buildings.some(b => b.id === 'pos_abi'), 'versi yang tidak disebut di peringatan tidak ikut tertimpa');
+check(new RegExp(`^Timpa versi ${disebut + 1} `).test(M.$$('#m-body button')[0]?.textContent || ''), 'peringatan tampil lagi dengan versi terbaru: ' + M.$$('#m-body button')[0]?.textContent);
 M.$('#m-close').click();
 M.klik('#editbar button', 'Peta resmi'); M.klik('#editbar button', 'Tekan lagi'); await sleep(200);
-check(!punya(M, 'pos_abi') && punya(M, pos.id), 'tombol Peta resmi memuat versi terbaru');
+check(!punya(M, 'pos_abi') && punya(M, pos.id) && punya(M, 'gudang_umi2'), 'tombol Peta resmi memuat versi terbaru');
 M.w.SQ.L.buildings.push({ id: 'bangku_abi', type: 'bangku', name: 'Bangku', x: -60, z: 10, w: 2.2, d: 0.7, h: 0.9, rot: 0, label: false, style: {} });
 M.toasts.length = 0;
 M.klik('#editbar button', 'Terbitkan'); await sleep(100);
@@ -218,9 +234,39 @@ check(/Dunia Putri/.test(N.$('#mb-stat').textContent), 'santri putri tersambung'
 gagal.n = 2;
 await api('POST', `/admin/pemain/${nadin.id}`, mudir, { side: 'P' });   // memutus sambungan dan memicu sambung ulang
 await sleep(900);
-check(/mencoba lagi/.test(N.$('#mb-stat').textContent), 'jawaban 502 diperlakukan sebagai putus sementara: ' + N.$('#mb-stat').textContent);
+check(/Server tidak bisa dihubungi/.test(N.$('#mb-stat').textContent), 'jawaban 502 diperlakukan sebagai putus sementara: ' + N.$('#mb-stat').textContent);
+cur = (await api('GET', '/peta', umi)).body;
+const petaUmi3 = structuredClone(cur.layout);
+petaUmi3.buildings.push({ id: 'bangku_umi', type: 'bangku', name: 'Bangku', x: -62, z: 12, w: 2.2, d: 0.7, h: 0.9, rot: 0, label: false, style: {} });
+await api('POST', '/peta/terbitkan', umi, { base: cur.rev, layout: petaUmi3 });   // terbit selagi sambungan santri putri masih putus
+check(!punya(N, 'bangku_umi'), 'selama putus, pesan peta berganti memang tidak sampai');
 await sleep(4200);
 check(gagal.n === 0 && /Dunia Putri/.test(N.$('#mb-stat').textContent), 'tersambung lagi setelah server pulih: ' + N.$('#mb-stat').textContent);
+await sleep(600);
+check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dimuat setelah tersambung lagi');
+
+// Draf terikat pada akunnya: akun lain di perangkat yang sama tidak membuangnya, dan sesi yang habis tidak menghapusnya.
+{
+  const rafi = acc('Rafi', 'santri', 'L'), zaki = acc('Zaki', 'santri', 'L');
+  const R1 = await open(rafi); await sleep(1500);
+  R1.w.SQ.setMode('overview'); R1.$('#b-edit').click(); await sleep(100);
+  R1.$('#b-add').click(); await sleep(50); R1.klik('#m-body .grid button', 'Gazebo'); await sleep(100);
+  const draf = R1.w.SQ.L.buildings.at(-1).id;
+  R1.$('#b-done').click(); await sleep(300);
+  const s1 = R1.storage(); R1.tutup(); await sleep(200);
+  const Z = await open(zaki, { storage: s1 }); await sleep(1700);
+  check(!punya(Z, draf) && punya(Z, 'bangku_umi'), 'akun lain melihat peta resmi, bukan draf orang lain');
+  const s2 = Z.storage(); Z.tutup(); await sleep(200);
+  const R2 = await open(rafi, { storage: s2 }); await sleep(1900);
+  check(punya(R2, draf) && R2.toasts.some(t => /belum dikirim/.test(t)), 'draf pemiliknya dipasang lagi saat ia masuk kembali: ' + R2.toasts.at(-1));
+  const s3 = R2.storage(); R2.tutup(); await sleep(200);
+  const X = await open(null, { storage: s3 }); await sleep(1700);
+  check(punya(X, draf), 'sesi yang habis tidak menghapus draf');
+  const R3 = await open(rafi, { storage: X.storage() }); await sleep(1700);
+  check(punya(R3, draf), 'draf masih ada setelah masuk lagi');
+  for (const x of [Z, R2, X, R3]) check(!x.errors.length, 'tanpa galat skrip (draf per akun): ' + x.errors.slice(0, 3).join(' | '));
+  X.tutup(); R3.tutup();
+}
 
 // Batalkan saat menggambar jalan mencabut titik terakhir; garisnya tidak hilang.
 {
@@ -249,14 +295,15 @@ check(gagal.n === 0 && /Dunia Putri/.test(N.$('#mb-stat').textContent), 'tersamb
 {
   const { readFileSync } = await import('node:fs');
   const errs = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
-  const dom = new JSDOM(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), { url: 'https://ahmadsurais-cell.github.io/santriquest-nurul-hayah-4/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse: stubs });
+  const dom = new JSDOM(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), { url: 'https://ahmadsurais-cell.github.io/santriquest-nurul-hayah-4/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) { stubs(w); if (!w.crypto.subtle) Object.defineProperty(w.crypto, 'subtle', { configurable: true, value: { digest: async () => new ArrayBuffer(32) } }); } });
   const w = dom.window; await sleep(1200);
   const go = w.document.querySelector('#carios-gate button.masuk');
   check(w.document.documentElement.classList.contains('sq-kunci') && !!go, 'gerbang terpasang walau alamat diketik huruf kecil');
   const tab = new w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
   w.document.body.dispatchEvent(tab);
   check(!tab.defaultPrevented, 'Tab tidak dibatalkan, jadi tombol Masuk terjangkau dari keyboard');
-  check(go.disabled || w.document.activeElement === go, 'fokus ada di tombol Masuk');
+  check(!go.disabled && w.document.activeElement === go, 'fokus ada di tombol Masuk');
   w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
   check(w.document.querySelector('#b-view').textContent === 'Peta Atas', 'tombol keyboard tidak sampai ke peta selama terkunci');
   check(!errs.length, 'tanpa galat skrip (gerbang): ' + errs.slice(0, 3).join(' | '));

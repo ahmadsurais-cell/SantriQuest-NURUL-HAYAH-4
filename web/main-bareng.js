@@ -180,7 +180,14 @@
     sock.onclose = e => {
       if (sock !== ws) return;
       ws = null; dot.classList.remove('on'); clearOthers();
-      if (e.code === 4000) { stopped = true; stat.textContent = 'Akunmu dibuka di tempat lain'; return; }
+      if (e.code === 4000) {
+        // Dibuka di perangkat atau tab lain. Tombol obrolan dan pindah dunia disembunyikan; pemain bisa memilih memakai yang ini lagi.
+        stopped = true;
+        idle('Akunmu dibuka di tempat lain. <a href="#" id="mb-lagi">Pakai di sini</a>');
+        const lagi = stat.querySelector('#mb-lagi');
+        if (lagi) lagi.onclick = ev => { ev.preventDefault(); stopped = false; wait = 1000; stat.textContent = 'Menyambung…'; start(); };
+        return;
+      }
       // 4002: peran atau sisi diubah Mudir. Langsung masuk lagi supaya peran, izin, dan dunia yang baru berlaku.
       if (e.code === 4002) { stat.textContent = 'Peranmu diperbarui, menyambung lagi…'; wait = 1000; retry(300); return; }
       stat.textContent = 'Sambungan terputus, mencoba lagi…';
@@ -224,6 +231,7 @@
   }
 
   btnWorld.onclick = () => {
+    if (stopped) return;
     world = world === 'L' ? 'P' : 'L';
     btnWorld.textContent = `Pindah ke ${WORLD[world === 'L' ? 'P' : 'L']}`;
     hangUp(); stat.textContent = 'Pindah dunia…';

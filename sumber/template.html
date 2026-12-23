@@ -366,12 +366,15 @@ function migrate(o) {
   // Data dari file, simpanan, atau server dirapikan dulu supaya satu isian yang ganjil tidak merusak seluruh peta.
   o.buildings = o.buildings.filter(b => b && typeof b === 'object' && typeof b.id === 'string' && Number.isFinite(b.x) && Number.isFinite(b.z));
   o.roads = o.roads.filter(r => r && Array.isArray(r.pts)); o.fences = o.fences.filter(f => f && Array.isArray(f.pts));
+  const titik = p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  [...o.roads, ...o.fences].forEach(l => { if (!l.pts.every(titik)) l.pts = l.pts.filter(titik); });
   o.trees = o.trees.filter(t => Array.isArray(t) && Number.isFinite(t[0]) && Number.isFinite(t[1]));
   o.trees.forEach(t => { if (!(typeof t[2] === 'number' && t[2] > 0 && t[2] <= 5)) t[2] = 1; if (t[3] !== 0 && t[3] !== 1 && t[3] !== 2 && t[3] !== 3) t[3] = 0; });
   o.buildings.forEach(b => {
     if (!b.style || typeof b.style !== 'object' || Array.isArray(b.style)) b.style = {};
     if (!Number.isFinite(b.rot)) b.rot = 0;
     if (!(typeof b.w === 'number' && b.w > 0)) b.w = 4; if (!(typeof b.d === 'number' && b.d > 0)) b.d = 4; if (!(typeof b.h === 'number' && b.h > 0)) b.h = 3;
+    if (b.parts !== undefined && !(Array.isArray(b.parts) && b.parts.length && b.parts.every(p => p && Number.isFinite(p.dx) && Number.isFinite(p.dz) && p.w > 0 && p.d > 0))) delete b.parts;
   });
   // Pohon hiasan yang dulu menempel di lapangan dijadikan pohon biasa, supaya bisa dipilih, diubah, dan dihapus satu per satu.
   o.buildings.forEach(b => {
@@ -391,12 +394,12 @@ function mergePositions(list) {
   (list || []).forEach(v => { const b = L.buildings.find(x => x.id === v.id); if (b && v.x != null) { b.x = +v.x; b.z = +v.z; b.rot = +v.rot || 0; n++; } });
   return n;
 }
-/** Bentuk data tata letak yang bisa dipakai: daftar aset beralamat, garis bertitik, dan pohon. */
+/** Data tata letak yang bisa dipakai: kerangkanya benar dan ada aset yang utuh. Isian yang ganjil di dalamnya dirapikan migrate,
+    jadi satu titik atau satu aset yang rusak tidak membuat seluruh hasil edit ditolak. */
 function usable(o) {
-  const pts = l => !Array.isArray(l) || l.every(x => x && Array.isArray(x.pts) && x.pts.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])));
-  return !!o && typeof o === 'object' && Array.isArray(o.buildings)
-    && o.buildings.every(b => b && typeof b === 'object' && typeof b.id === 'string' && typeof b.type === 'string' && Number.isFinite(b.x) && Number.isFinite(b.z))
-    && pts(o.roads) && pts(o.fences) && (!Array.isArray(o.trees) || o.trees.every(Array.isArray));
+  const list = v => v === undefined || Array.isArray(v);
+  return !!o && typeof o === 'object' && Array.isArray(o.buildings) && list(o.roads) && list(o.fences) && list(o.trees)
+    && o.buildings.some(b => b && typeof b === 'object' && typeof b.id === 'string' && typeof b.type === 'string' && Number.isFinite(b.x) && Number.isFinite(b.z));
 }
 /** Sidik peta bawaan file ini, untuk tahu kapan petanya berganti sementara hasil edit lama masih tersimpan di perangkat. */
 const SIDIK = (s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + s.length; })(JSON.stringify(LAYOUT_DEFAULT));
