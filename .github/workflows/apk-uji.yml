@@ -5,7 +5,7 @@ name: APK uji
 on:
   push:
     branches: [main]
-    paths: ['android/**', '.github/workflows/apk-uji.yml']
+    paths: ['android/**', 'index.html', '.github/workflows/apk-uji.yml']
   workflow_dispatch:
 
 permissions:

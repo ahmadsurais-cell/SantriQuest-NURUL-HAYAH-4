@@ -6,27 +6,34 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Base64
 import android.view.View
-import android.webkit.CookieManager
-import android.webkit.WebResourceError
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import kotlin.concurrent.thread
 
 /**
- * SantriQuest untuk Android: membuka server game Semesta NURUL HAYAH 4 di dalam aplikasi.
- * Alamat server diambil dari BuildConfig.SERVER_URL, atau ditanyakan sekali di halaman atur.html.
- * Hanya server game dan Carios yang dibuka di dalam aplikasi; tautan lain dibuka di peramban.
+ * SantriQuest untuk Android: membuka peta Semesta NURUL HAYAH 4 yang ada di dalam aplikasi,
+ * dengan tombol "Masuk dengan Carios" (OpenID Connect + PKCE, tanpa client secret).
+ * Halaman Carios dibuka di peramban atau aplikasi Carios, bukan di WebView.
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private val prefs by lazy { getSharedPreferences("santriquest", MODE_PRIVATE) }
-    private val setupPage = "file:///android_asset/atur.html"
+    private val random = SecureRandom()
+    private var pageReady = false
 
-    private fun server(): String = BuildConfig.SERVER_URL.ifBlank { prefs.getString("server", "") ?: "" }
-
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
@@ -39,54 +46,160 @@ class MainActivity : Activity() {
             mediaPlaybackRequiresUserGesture = true
             userAgentString = "$userAgentString SantriQuestAndroid/${BuildConfig.VERSION_NAME}"
         }
-        CookieManager.getInstance().setAcceptCookie(true)
+        web.webChromeClient = WebChromeClient()
         web.webViewClient = Client()
-        if (savedInstanceState != null) web.restoreState(savedInstanceState) else start()
+        web.addJavascriptInterface(Bridge(), "SantriQuestAndroid")
+        loadMap()
+        handleCallback(intent)
     }
 
-    private fun start() {
-        val s = server()
-        if (s.isBlank()) web.loadUrl(setupPage) else web.loadUrl(s)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleCallback(intent)
     }
 
-    private fun originOf(text: String): String? {
-        val u = Uri.parse(text.trim())
-        val host = u.host ?: return null
-        if (u.scheme != "https" || host.isBlank()) return null
-        return if (u.port == -1) "https://$host" else "https://$host:${u.port}"
+    /** Peta 3D (peta.html, disalin dari index.html saat build) ditambah tombol Carios (carios.js). */
+    private fun loadMap() {
+        val html = assets.open("peta.html").bufferedReader().use { it.readText() }
+        val js = assets.open("carios.js").bufferedReader().use { it.readText() }
+        val at = html.lastIndexOf("</body>")
+        val page = if (at < 0) html + "<script>$js</script>" else html.substring(0, at) + "<script>$js</script>" + html.substring(at)
+        pageReady = false
+        web.loadDataWithBaseURL(BASE_URL, page, "text/html", "utf-8", null)
     }
 
-    private fun allowedInApp(u: Uri): Boolean {
-        if (u.scheme != "https") return false
-        val mine = server().let { if (it.isBlank()) null else Uri.parse(it) }
-        val carios = Uri.parse(BuildConfig.CARIOS_URL)
-        return (mine != null && u.host == mine.host && u.port == mine.port) || (u.host == carios.host)
+    private fun b64(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    private fun randomText(n: Int) = b64(ByteArray(n).also { random.nextBytes(it) })
+
+    /** Langkah 1: buka halaman izin Carios dengan state dan PKCE (S256). */
+    private fun login() {
+        val verifier = randomText(48)
+        val state = randomText(24)
+        val challenge = b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+        prefs.edit().putString("pkce_verifier", verifier).putString("pkce_state", state).apply()
+        val uri = Uri.parse("${BuildConfig.CARIOS_URL}/oauth/authorize").buildUpon()
+            .appendQueryParameter("response_type", "code")
+            .appendQueryParameter("client_id", BuildConfig.CARIOS_CLIENT_ID)
+            .appendQueryParameter("redirect_uri", BuildConfig.CARIOS_REDIRECT)
+            .appendQueryParameter("scope", BuildConfig.CARIOS_SCOPE)
+            .appendQueryParameter("state", state)
+            .appendQueryParameter("code_challenge", challenge)
+            .appendQueryParameter("code_challenge_method", "S256")
+            .build()
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Tidak ada peramban untuk membuka Carios.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Langkah 2: Carios kembali ke com.nurulhayah4.santriquest:/callback?code=…&state=… */
+    private fun handleCallback(intent: Intent?) {
+        val i = intent ?: return
+        val data = i.data ?: return
+        if (data.scheme != CALLBACK_SCHEME) return
+        i.data = null
+        val expected = prefs.getString("pkce_state", null)
+        val verifier = prefs.getString("pkce_verifier", null)
+        prefs.edit().remove("pkce_state").remove("pkce_verifier").apply()
+        val error = data.getQueryParameter("error")
+        if (error != null) {
+            showError(if (error == "access_denied") "Masuk dibatalkan." else "Carios menolak: $error")
+            return
+        }
+        val code = data.getQueryParameter("code")
+        if (code.isNullOrBlank() || expected == null || verifier == null || data.getQueryParameter("state") != expected) {
+            showError("Masuk gagal. Coba tekan Masuk dengan Carios sekali lagi.")
+            return
+        }
+        notifyPage("window.onCariosBusy&&onCariosBusy(true)")
+        thread {
+            try {
+                val token = JSONObject(post("${BuildConfig.CARIOS_URL}/oauth/token", mapOf(
+                    "grant_type" to "authorization_code",
+                    "client_id" to BuildConfig.CARIOS_CLIENT_ID,
+                    "code" to code,
+                    "redirect_uri" to BuildConfig.CARIOS_REDIRECT,
+                    "code_verifier" to verifier,
+                )))
+                val info = JSONObject(get("${BuildConfig.CARIOS_URL}/oauth/userinfo", token.getString("access_token")))
+                // Simpan hanya yang dipakai game. Pengenal akun adalah sub, bukan nama.
+                val profile = JSONObject()
+                for (k in listOf("sub", "name", "preferred_username", "picture", "carios_role", "carios_side")) {
+                    if (info.has(k) && !info.isNull(k)) profile.put(k, info.get(k))
+                }
+                prefs.edit().putString("profile", profile.toString()).apply()
+                runOnUiThread {
+                    notifyPage("window.onCariosProfile&&onCariosProfile(${profile})")
+                    Toast.makeText(this, "Masuk sebagai ${profile.optString("name", "pengguna Carios")}", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { showError("Masuk gagal: ${e.message ?: "tidak ada sambungan"}") }
+            }
+        }
+    }
+
+    private fun showError(message: String) {
+        notifyPage("window.onCariosBusy&&onCariosBusy(false)")
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun notifyPage(script: String) {
+        if (pageReady) web.evaluateJavascript(script, null)
+    }
+
+    private fun post(url: String, form: Map<String, String>): String {
+        val body = form.entries.joinToString("&") { "${URLEncoder.encode(it.key, "UTF-8")}=${URLEncoder.encode(it.value, "UTF-8")}" }
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.connectTimeout = 15000
+        c.readTimeout = 15000
+        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        c.setRequestProperty("Accept", "application/json")
+        c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        return read(c)
+    }
+
+    private fun get(url: String, bearer: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000
+        c.readTimeout = 15000
+        c.setRequestProperty("Authorization", "Bearer $bearer")
+        c.setRequestProperty("Accept", "application/json")
+        return read(c)
+    }
+
+    private fun read(c: HttpURLConnection): String {
+        val status = c.responseCode
+        val text = (if (status in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        c.disconnect()
+        if (status !in 200..299) {
+            val why = try { JSONObject(text).optString("error", "") } catch (_: Exception) { "" }
+            throw IllegalStateException(if (why.isNotBlank()) why else "HTTP $status")
+        }
+        return text
+    }
+
+    /** Dipanggil dari carios.js di dalam peta. */
+    private inner class Bridge {
+        @JavascriptInterface fun login() { runOnUiThread { this@MainActivity.login() } }
+        @JavascriptInterface fun logout() {
+            prefs.edit().remove("profile").apply()
+            runOnUiThread { notifyPage("window.onCariosProfile&&onCariosProfile(null)") }
+        }
+        @JavascriptInterface fun profile(): String = prefs.getString("profile", "") ?: ""
     }
 
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            val u = request.url
-            if (u.scheme == "santriquest") {
-                when (u.host) {
-                    // Hanya halaman atur.html di dalam aplikasi yang boleh menyimpan alamat server.
-                    "atur" -> if (view.url?.startsWith(setupPage) == true) {
-                        val origin = originOf(u.getQueryParameter("server") ?: "")
-                        if (origin == null) Toast.makeText(this@MainActivity, "Alamat harus diawali https://", Toast.LENGTH_LONG).show()
-                        else { prefs.edit().putString("server", origin).apply(); view.loadUrl(origin) }
-                    }
-                    // Dari lobi: kembali ke halaman atur untuk mengganti server.
-                    "atur-ulang" -> if (BuildConfig.SERVER_URL.isBlank()) view.loadUrl(setupPage)
-                }
-                return true
-            }
-            if (allowedInApp(u)) return false
-            try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: ActivityNotFoundException) {}
+            // Peta tidak berpindah halaman; tautan apa pun dibuka di luar aplikasi.
+            try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: ActivityNotFoundException) {}
             return true
         }
 
-        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame && view.url != setupPage && server().isBlank()) view.loadUrl(setupPage)
-        }
+        override fun onPageFinished(view: WebView, url: String?) { pageReady = true }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -105,16 +218,11 @@ class MainActivity : Activity() {
         onWindowFocusChanged(hasWindowFocus())
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        web.saveState(outState)
-    }
-
-    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-    override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
-    }
-
-    override fun onPause() { super.onPause(); CookieManager.getInstance().flush(); web.onPause() }
+    override fun onPause() { super.onPause(); web.onPause() }
     override fun onResume() { super.onResume(); web.onResume() }
+
+    companion object {
+        private const val BASE_URL = "https://appassets.androidplatform.net/"
+        private const val CALLBACK_SCHEME = "com.nurulhayah4.santriquest"
+    }
 }

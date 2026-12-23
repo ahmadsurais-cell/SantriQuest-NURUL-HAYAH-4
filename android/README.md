@@ -1,12 +1,13 @@
 # SantriQuest untuk Android
 
-Aplikasi Android sederhana yang membuka server game Semesta NURUL HAYAH 4 di dalam aplikasi (WebView), tanpa pustaka tambahan.
+Aplikasi Android yang membuka peta 3D Semesta NURUL HAYAH 4 (dibawa di dalam APK, `index.html` disalin saat build) dengan tombol **Masuk dengan Carios**, tanpa pustaka tambahan.
 
-- Saat pertama dibuka, aplikasi menanyakan alamat server game (harus `https://`). Alamat bisa diganti lewat tombol **Ganti server** di lobi.
-- Bila alamat server sudah pasti, isi `SERVER_URL` di `app/build.gradle.kts` supaya pemain tidak perlu mengetik alamat.
-- Hanya server game dan `cariosin.com` yang dibuka di dalam aplikasi; tautan lain dibuka di peramban HP.
+- Masuk memakai OpenID Connect Carios dengan PKCE (aplikasi "SantriQuest" di cariosin.com/developers/apps, jenis terpasang, tanpa client secret). Client ID dan alamat kembali `com.nurulhayah4.santriquest:/callback` ada di `app/build.gradle.kts`.
+- Halaman izin Carios dibuka di peramban HP atau aplikasi Carios, bukan di dalam aplikasi.
+- Data yang diminta: nama, ID pengguna, foto profil. Tambahkan `school` (peran dan putra/putri) ke `CARIOS_SCOPE` setelah admin Carios mengizinkannya.
+- Selama aplikasi Carios masih berstatus Uji coba, hanya akun pendaftarnya yang bisa masuk.
 - Layar penuh otomatis saat HP diputar mendatar.
-- Ikon: logo Kunci Q (hijau `#0E7A4F`, emas `#F5B301`).
+- Ikon: logo Kunci Q (latar hijau `#0E7A4F`, Q putih, lubang kunci emas `#F5B301`), adaptive icon dengan ikon bertema.
 
 ## APK uji otomatis di GitHub
 
