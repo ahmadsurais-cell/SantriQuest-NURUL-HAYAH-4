@@ -1,7 +1,7 @@
 // Uji terpadu (npm install, lalu npm run test:klien): peta 3D asli dari /peta (dengan semua skrip server) dijalankan di jsdom, WebGL diganti tiruan.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-const { JSDOM, VirtualConsole } = createRequire(import.meta.url)('jsdom');
+const { JSDOM, VirtualConsole, CookieJar } = createRequire(import.meta.url)('jsdom');
 const S = new URL('../src/', import.meta.url).href;
 const { createApp } = await import(S + 'app.js'), { loadConfig } = await import(S + 'config.js'), { openDb } = await import(S + 'db.js');
 const { createRealtime } = await import(S + 'realtime.js'), { hash, token } = await import(S + 'session.js');
@@ -47,8 +47,11 @@ async function open(who, opt = {}) {
   vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errors.push(e.message + (e.detail ? ' ' + e.detail : '')); });
   vc.on('error', e => errors.push(String(e)));
   const NodeWS = WebSocket;
+  // Sesi dibawa sebagai cookie peramban, juga saat halaman /peta itu sendiri diminta (peta hanya untuk yang sudah masuk).
+  const cookieJar = new CookieJar();
+  if (who) cookieJar.setCookieSync(who.cookie, `http://${base}/`);
   const dom = await JSDOM.fromURL(`http://${base}/peta`, {
-    runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc,
+    runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc, cookieJar,
     beforeParse(w) {
       stubs(w);
       for (const [k, v] of Object.entries(opt.storage || {})) w.localStorage.setItem(k, v);
@@ -65,8 +68,15 @@ async function open(who, opt = {}) {
 }
 
 const santri = acc('Fahri', 'santri', 'L'), ospen = acc('Hani', 'ospen', 'P'), mudir = acc('Abi', 'guru', 'L');
+const bima = acc('Bima', 'santri', 'L');   // pernah masuk, tetapi sedang tidak bermain: tampil sebagai karakter yang berjalan sendiri
 const A = await open(santri);
 await sleep(1500);
+{
+  const tanda = A.$$('#labels .mb-tag').filter(t => /Bima/.test(t.textContent));
+  check(tanda.length === 1 && tanda[0].textContent === '◦ Bima' && tanda[0].classList.contains('mb-bot') && /sedang tidak bermain/.test(tanda[0].title), 'karakter pemain yang tidak bermain tampil dengan tanda sederhana: ' + tanda.map(t => t.textContent).join());
+  check(A.w.SQ.scene.children.some(o => o.userData && o.userData.role === 'santri' && o !== A.w.SQ.charObj), 'avatarnya ada di peta sesuai perannya');
+  check(/bertanda ◦ adalah karakter pemain yang sedang tidak bermain/.test(A.$('#mb-log').textContent), 'pemain diberi tahu arti tandanya');
+}
 check(A.w.SQ && A.w.SQ.scene && typeof A.w.SQ.nearest === 'function', 'peta asli memasang window.SQ');
 check(typeof A.w.makeAvatar === 'function', 'avatar.js termuat');
 check(A.$('#mb') && /Dunia Putra · 1 orang/.test(A.$('#mb-stat').textContent), 'main bareng tersambung: ' + A.$('#mb-stat')?.textContent);
@@ -109,10 +119,11 @@ const O = await open(ospen);
 await sleep(1500);
 check(/Dunia Putri · 1 orang/.test(O.$('#mb-stat').textContent) && O.w.SQ.charObj.userData.role === 'ospen', 'OSPEN putri di dunianya sendiri');
 check(O.w.SQ.L.buildings.some(b => b.id === 'kosong_tes'), 'OSPEN memuat peta resmi terbaru');
-// Tanpa masuk: peta tetap jalan sendiri
+// Tanpa masuk: peta mengarahkan ke halaman masuk (satu pintu)
 const G = await open(null);
-await sleep(1200);
-check(/Masuk/.test(G.$('#mb-stat').textContent) && G.w.SQ.scene, 'tanpa masuk: peta jalan, ada ajakan masuk');
+await sleep(600);
+check(G.w.location.pathname === '/' && !!G.$('#lobi') && !G.w.SQ, 'tanpa masuk: diarahkan ke halaman masuk, bukan ke peta: ' + G.w.location.pathname);
+check(A.$('#mb-lobi')?.getAttribute('href') === '/lobi', 'di peta ada jalan ke lobi');
 // ===== Uji perbaikan: obrolan, kuis, draf, usulan, penerbitan bentrok, peran berubah, sambung ulang, gambar garis, gerbang =====
 const umi = acc('Umi', 'guru', 'L'), nadin = acc('Nadin', 'santri', 'P');
 const punya = (X, id) => X.w.SQ.L.buildings.some(b => b.id === id);
@@ -260,9 +271,10 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const R2 = await open(rafi, { storage: s2 }); await sleep(1900);
   check(punya(R2, draf) && R2.toasts.some(t => /belum dikirim/.test(t)), 'draf pemiliknya dipasang lagi saat ia masuk kembali: ' + R2.toasts.at(-1));
   const s3 = R2.storage(); R2.tutup(); await sleep(200);
-  const X = await open(null, { storage: s3 }); await sleep(1700);
-  check(punya(X, draf), 'sesi yang habis tidak menghapus draf');
-  const R3 = await open(rafi, { storage: X.storage() }); await sleep(1700);
+  // Sesi habis: peta mengarahkan ke halaman masuk tanpa menyentuh simpanan di perangkat; setelah masuk lagi drafnya masih ada.
+  const X = await open(null, { storage: s3 }); await sleep(600);
+  check(X.w.location.pathname === '/' && X.storage()[Object.keys(s3).find(k => k.startsWith('sq_bangun'))] === s3[Object.keys(s3).find(k => k.startsWith('sq_bangun'))], 'sesi yang habis tidak menghapus draf');
+  const R3 = await open(rafi, { storage: s3 }); await sleep(1700);
   check(punya(R3, draf), 'draf masih ada setelah masuk lagi');
   for (const x of [Z, R2, X, R3]) check(!x.errors.length, 'tanpa galat skrip (draf per akun): ' + x.errors.slice(0, 3).join(' | '));
   X.tutup(); R3.tutup();
@@ -309,6 +321,33 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   check(!errs.length, 'tanpa galat skrip (gerbang): ' + errs.slice(0, 3).join(' | '));
   w.close();
 }
+// Website lama mengantar ke server game bila server itu hidup; bila tidak, gerbang di halaman tetap dipakai.
+{
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  const situs = async (url, jawab) => {
+    const errs = [], diminta = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
+    const dom = new JSDOM(html, { url, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+      beforeParse(w) { stubs(w); w.fetch = u => { diminta.push(String(u)); return jawab(); }; } });
+    await sleep(900);
+    return { w: dom.window, errs, diminta };
+  };
+  const RESMI = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
+  const hidup = await situs(RESMI, () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200, headers: { 'content-type': 'application/json' } })));
+  check(hidup.diminta[0] === 'https://semesta.nurulhayah.com/api/config' && hidup.w.SantriQuestTujuan === 'https://semesta.nurulhayah.com/', 'server hidup: website mengantar ke server game: ' + hidup.w.SantriQuestTujuan);
+  const mati = await situs(RESMI, () => Promise.resolve(new Response('error code: 502', { status: 502 })));
+  check(mati.w.SantriQuestTujuan === undefined && mati.w.document.documentElement.classList.contains('sq-kunci') && !!mati.w.document.querySelector('#carios-gate'), 'server mati (502): website tetap di tempat dengan gerbangnya sendiri');
+  const putus = await situs(RESMI, () => Promise.reject(new TypeError('gagal tersambung')));
+  check(putus.w.SantriQuestTujuan === undefined && !!putus.w.SQ, 'tanpa sambungan: peta tetap dimuat');
+  const bukanPintu = await situs(RESMI, () => Promise.resolve(new Response('{"devLogin":false}', { status: 200 })));
+  check(bukanPintu.w.SantriQuestTujuan === undefined, 'jawaban yang bukan dari server satu pintu tidak diikuti');
+  const kembali = await situs(RESMI + '?code=abc&state=x', () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200 })));
+  check(!kembali.diminta.some(u => u.includes('/api/config')), 'sedang menyelesaikan masuk cara lama: tidak dipindahkan di tengah jalan');
+  const lain = await situs('https://contoh.example/peta/', () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200 })));
+  check(lain.diminta.length === 0 && lain.w.SantriQuestTujuan === undefined, 'file peta di alamat lain tidak pernah dipindahkan');
+  for (const x of [hidup, mati, putus, bukanPintu, kembali, lain]) { check(!x.errs.length, 'tanpa galat skrip (website): ' + x.errs.slice(0, 3).join(' | ')); x.w.close(); }
+}
+
 // File peta biasa (tanpa server): hasil edit lama tidak menimpa peta yang sudah diperbarui, dan unduhan berjalan di aplikasi Android.
 {
   const { readFileSync } = await import('node:fs');
@@ -365,6 +404,76 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   check(/File JSON disimpan/.test(D.toasts.at(-1) || ''), 'berhasil menyimpan dilaporkan setelah benar-benar tersimpan');
   check(!D.errors.length, 'tanpa galat skrip (aplikasi Android): ' + D.errors.slice(0, 3).join(' | '));
   D.w.close();
+}
+// Usulan misi dari OSPEN di lobi: diusulkan, ditolak dengan alasan, diperbaiki, disetujui, lalu tampil di peta tanpa poin untuk pembuatnya.
+{
+  const { readFileSync } = await import('node:fs');
+  const sumber = readFileSync(new URL('../../web/kelola.js', import.meta.url), 'utf8');
+  const ridwan = acc('Ridwan', 'ospen', 'L'), ade = acc('UstadzAde', 'guru', 'L');
+  /** Bagian "Kelola misi" di lobi, dijalankan dengan skrip aslinya. */
+  const lobi = async who => {
+    const errs = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
+    const dom = new JSDOM('<!doctype html><section id="kelola" hidden></section>', { url: `http://${base}/`, runScripts: 'outside-only', virtualConsole: vc });
+    const w = dom.window;
+    w.fetch = (u, o = {}) => fetch(new URL(u, `http://${base}`), { ...o, headers: { ...(o.headers || {}), cookie: who.cookie } });
+    w.Element.prototype.scrollIntoView = () => {};
+    w.eval(sumber);
+    await sleep(500);
+    const $ = q => w.document.querySelector(q), $$ = q => [...w.document.querySelectorAll(q)];
+    const isi = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    return { w, errs, $, $$, isi, teks: () => $('#kelola').textContent.replace(/\s+/g, ' ') };
+  };
+  // OSPEN mengusulkan.
+  let Os = await lobi(ridwan);
+  check(!Os.$('#kelola').hidden && /Usulkan misi dan kuis/.test(Os.teks()) && /diperiksa Asatidz atau Mudir/.test(Os.teks()), 'lobi OSPEN: bagian usulan misi tampil');
+  Os.$('[data-baru]').click();
+  const dunia = Os.$('[data-f="world"]');
+  check(dunia.disabled && dunia.options.length === 1 && dunia.value === 'L' && Os.$('[data-f="points"]').max === '10', 'formulir OSPEN: hanya dunianya sendiri, poin paling banyak 10');
+  Os.isi(Os.$('[data-f="title"]'), 'Adab Makan');
+  Os.isi(Os.$('[data-q]'), 'Sebelum makan kita membaca…');
+  Os.isi(Os.$('[data-o="0"]'), 'Hamdalah'); Os.isi(Os.$('[data-o="1"]'), 'Basmalah');
+  const kunci = Os.$('[data-k="1"]'); kunci.checked = true; kunci.onchange();
+  Os.$('[data-simpan]').click(); await sleep(500);
+  check(/Adab Makan/.test(Os.teks()) && /Menunggu diperiksa/.test(Os.teks()), 'usulan tercatat dan menunggu diperiksa: ' + Os.teks().slice(-80));
+  const terbuka = async who => (await api('GET', '/misi', who)).body.missions.some(m => m.title === 'Adab Makan');
+  check(!(await terbuka(santri)), 'usulan belum tampil ke santri');
+  // Ustadz memeriksa: soal dan kuncinya terlihat, lalu menolak dengan alasan.
+  let Us = await lobi(ade);
+  check(/Usulan dari OSPEN \(1\)/.test(Us.teks()) && /oleh Ridwan/.test(Us.teks()) && Us.$('.usulan .kunci .benar')?.textContent === 'Basmalah (kunci)', 'lobi ustadz: usulan tampil dengan kuncinya');
+  const alasan = Us.$('.usulan [data-alasan]');
+  Us.$('.usulan [data-tolak]').click();
+  check(!alasan.hidden && Us.$('.usulan [data-tolak]').textContent === 'Kirim penolakan', 'menolak butuh dua langkah dan menawarkan kolom alasan');
+  Us.isi(alasan, 'Tambahkan satu pilihan lagi');
+  Us.$('.usulan [data-tolak]').click(); await sleep(500);
+  check(!/Usulan dari OSPEN/.test(Us.teks()), 'usulan yang ditolak hilang dari antrean ustadz');
+  // OSPEN melihat alasannya, memperbaiki, dan usulan kembali menunggu.
+  Os = await lobi(ridwan);
+  check(/Belum disetujui: Tambahkan satu pilihan lagi/.test(Os.teks()), 'OSPEN melihat alasan penolakan: ' + Os.teks().slice(-90));
+  Os.$('.misi [data-ubah]').click();
+  check(/Ubah usulan/.test(Os.teks()) && /diperiksa lagi/.test(Os.teks()), 'formulir perbaikan usulan');
+  Os.$('[data-tambah-o]').click();
+  Os.isi(Os.$('[data-o="2"]'), 'Takbir');
+  Os.$('[data-simpan]').click(); await sleep(500);
+  check(/Menunggu diperiksa/.test(Os.teks()) && !/Belum disetujui/.test(Os.teks()), 'usulan yang diperbaiki kembali menunggu');
+  // Ustadz menyetujui: misi tampil ke santri, dan terkunci bagi pengusulnya.
+  Us = await lobi(ade);
+  check(Us.$$('.usulan .kunci li').length === 3, 'ustadz melihat usulan yang sudah diperbaiki');
+  Us.$('.usulan [data-setujui]').click(); await sleep(500);
+  check(!/Usulan dari OSPEN/.test(Us.teks()) && Us.$$('.misi[data-id] b').some(b => b.textContent === 'Adab Makan'), 'setelah disetujui, usulan masuk daftar misi');
+  check(await terbuka(santri), 'misi yang disetujui tampil ke santri');
+  Os = await lobi(ridwan);
+  check(/Disetujui, sudah tampil di peta/.test(Os.teks()) && !Os.$('.misi [data-ubah]') && !Os.$('.misi [data-hapus]'), 'usulan yang disetujui terkunci bagi pengusulnya');
+  for (const x of [Os, Us]) check(!x.errs.length, 'tanpa galat skrip (lobi): ' + x.errs.slice(0, 3).join(' | '));
+  // Di peta, pembuatnya hanya bisa melihat soal, tanpa poin.
+  const Rp = await open(ridwan); await sleep(1500);
+  const gerbang = Rp.w.SQ.L.buildings.find(b => b.id === 'gerbang');   // formulir memilih tempat pertama, yaitu Gerbang Utama
+  Object.assign(Rp.w.SQ.player, { x: gerbang.x + 1, z: gerbang.z - 2 }); await sleep(900);
+  Rp.klik('#mb .bar button', 'Misi di sini'); await sleep(150);
+  const baris = Rp.$$('#m-body .mq-item').find(i => /Adab Makan/.test(i.textContent));
+  check(!!baris && /Misi buatanmu/.test(baris.textContent) && baris.querySelector('button')?.textContent === 'Lihat soal', 'di peta, misi buatan sendiri hanya bisa dilihat: ' + baris?.textContent.slice(0, 90));
+  check((await api('POST', `/misi/${(await api('GET', '/misi', ridwan)).body.missions.find(m => m.title === 'Adab Makan').id}/jawab`, ridwan, { answers: [1] })).body?.error === 'misi_sendiri', 'server menolak jawaban pembuat misi');
+  check(!Rp.errors.length, 'tanpa galat skrip (OSPEN di peta): ' + Rp.errors.slice(0, 3).join(' | '));
+  Rp.tutup(); Os.w.close(); Us.w.close();
 }
 for (const [n, x] of [['santri', A], ['santri setelah muat ulang', A2], ['mudir', M], ['mudir kedua', U], ['ospen', O], ['santri putri', N], ['tamu', G]]) check(!x.errors.length, `tanpa galat skrip (${n}): ${x.errors.slice(0, 3).join(' | ')}`);
 console.log(`lolos ${ok}, gagal ${bad}`);

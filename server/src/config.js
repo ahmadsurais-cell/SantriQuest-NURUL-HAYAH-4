@@ -18,22 +18,35 @@ export function loadConfig(env = process.env) {
     publicUrl,
     secure: publicUrl.startsWith('https://'),
     cariosUrl: (env.CARIOS_URL || 'https://cariosin.com').replace(/\/+$/, ''),
-    appId: env.CARIOS_APP_ID || 'santriquest',
-    appSecret: env.CARIOS_APP_SECRET || '',
+    // Aplikasi "SantriQuest" di Carios (cariosin.com/developers/apps), sama dengan yang dipakai website dan APK.
+    // Client ID boleh terlihat: masuk memakai PKCE, tanpa client secret. Secret hanya diisi bila aplikasinya dibuat rahasia di Carios.
+    clientId: env.CARIOS_CLIENT_ID || '7xkjs6yu88xsxyffvbcjteo7',
+    clientSecret: env.CARIOS_CLIENT_SECRET || '',
+    // "school" membawa peran dan putra/putri. Bila Carios belum mengizinkannya untuk aplikasi ini, semua yang masuk menjadi Tamu.
+    scope: (env.CARIOS_SCOPE || 'openid profile username school').trim().split(/\s+/).join(' '),
+    // Alamat kembali milik aplikasi terpasang (APK) yang boleh menukar kodenya lewat server ini.
+    appRedirects: (env.CARIOS_APP_REDIRECTS || 'com.nurulhayah4.santriquest:/callback').split(/[\s,]+/).filter(Boolean),
     mudirUsernames: new Set((env.MUDIR_USERNAMES || '').split(/[\s,]+/).filter(Boolean).map(u => u.toLowerCase().replace(/^@/, ''))),
     dbPath: env.DB_PATH || fileURLToPath(new URL('../data/santriquest.db', import.meta.url)),
     devLogin: !production && env.DEV_LOGIN === '1',
     root,
     sessionDays: number('SESSION_DAYS', 30, v => Number.isFinite(v) && v > 0 && v <= 3650),
     // Hapus otomatis data pemain yang tidak masuk selama sekian hari (0 = tidak pernah).
-    retentionDays: number('DATA_RETENTION_DAYS', 0, v => Number.isFinite(v) && v >= 0)
+    retentionDays: number('DATA_RETENTION_DAYS', 0, v => Number.isFinite(v) && v >= 0),
+    // Karakter pemain yang sedang tidak bermain: paling banyak sekian per dunia (0 = dimatikan), dari yang masuk dalam sekian hari terakhir.
+    // Letak pondok dipakai untuk menghitung waktu shalat (karakter menuju masjid). Bawaan: Luragung, Kuningan.
+    bots: {
+      max: number('BOT_MAX_PER_WORLD', 20, v => Number.isInteger(v) && v >= 0 && v <= 100),
+      days: number('BOT_DAYS', 7, v => Number.isFinite(v) && v > 0 && v <= 365),
+      lat: number('PONDOK_LAT', -6.99, v => Number.isFinite(v) && Math.abs(v) <= 66),
+      lon: number('PONDOK_LON', 108.63, v => Number.isFinite(v) && Math.abs(v) <= 180)
+    }
   };
   config.redirect = `${publicUrl}/masuk`;
   try { if (!/^https?:$/.test(new URL(publicUrl).protocol)) throw new Error(); } catch { throw new Error(`PUBLIC_URL tidak sah: "${publicUrl}". Contoh: https://santriquest.nurulhayah.com`); }
   try { new URL(config.cariosUrl); } catch { throw new Error(`CARIOS_URL tidak sah: "${config.cariosUrl}".`); }
-  if (production && !config.appSecret) throw new Error('CARIOS_APP_SECRET wajib diisi di production.');
-  if (config.appSecret && config.appSecret.length < 32) throw new Error('CARIOS_APP_SECRET minimal 32 karakter, sama dengan LOGIN_APP_SANTRIQUEST_SECRET di server Carios.');
-  if (!/^[a-z0-9-]{2,32}$/.test(config.appId)) throw new Error('CARIOS_APP_ID hanya huruf kecil, angka, dan tanda hubung.');
+  if (!/^[A-Za-z0-9._-]{3,100}$/.test(config.clientId)) throw new Error(`CARIOS_CLIENT_ID tidak sah: "${config.clientId}".`);
+  if (!/^openid( [a-z_]{2,30}){0,10}$/.test(config.scope)) throw new Error(`CARIOS_SCOPE tidak sah: "${config.scope}". Contoh: openid profile username school`);
   if (production && !config.secure) throw new Error('PUBLIC_URL harus https di production.');
   return config;
 }

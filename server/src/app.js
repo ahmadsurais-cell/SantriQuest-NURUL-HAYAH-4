@@ -2,13 +2,15 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import { CariosError, connectUrl, redeem } from './carios.js';
+import { CariosError, authorizeUrl, redeem } from './carios.js';
 import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, sessionHash, token } from './session.js';
-import { createMissions, distToPlace, placesOf, validMission } from './missions.js';
+import { PROPOSAL_MAX_PENDING, PROPOSAL_MAX_POINTS, createMissions, distToPlace, placesOf, validMission } from './missions.js';
 import { createWorld } from './world.js';
 
-const STATE = 'sq_state', STATE_SECONDS = 600;
+const STATE = 'sq_state', PKCE = 'sq_pkce', STATE_SECONDS = 600;
+// Bentuk kode dari Carios dan kata kunci PKCE (RFC 7636): hanya huruf, angka, dan beberapa tanda.
+const CODE_RE = /^[A-Za-z0-9._~+/=-]{8,512}$/, VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 
@@ -31,6 +33,8 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     return placeCache.map;
   };
   const missions = createMissions(db, places, config.mudirUsernames);
+  // Karakter pemain yang sedang tidak bermain berjalan di atas peta resmi yang sama.
+  realtime?.useLayout?.({ rev: () => world.rev(), current: () => world.current() });
   const VISIT_RANGE = 4;
   const cookie = (name, value, seconds, path = '/') =>
     `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${seconds}; HttpOnly; SameSite=Lax${config.secure ? '; Secure' : ''}`;
@@ -52,11 +56,20 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     if (what && !can(effectiveRole(p, config.mudirUsernames), what)) throw new HttpError(403, 'tidak_boleh');
     return p;
   }
-  function startSession(res, playerId) {
-    const t = token();
-    db.newSession(hash(t), playerId, Date.now() + config.sessionDays * 86400e3);
-    return cookie(SESSION, t, config.sessionDays * 86400);
+  function newSession(playerId) {
+    const t = token(), seconds = Math.round(config.sessionDays * 86400);
+    db.newSession(hash(t), playerId, Date.now() + seconds * 1000);
+    return { token: t, seconds, cookie: cookie(SESSION, t, seconds) };
   }
+  const startSession = (res, playerId) => newSession(playerId).cookie;
+  /** Ke mana setelah masuk: langsung ke peta bersama pemain lain; ke lobi hanya bila akunnya belum punya dunia untuk dimasuki. */
+  const home = player => (view(player, config.mudirUsernames).worlds.length ? '/peta' : '/lobi');
+  /** Menukar kode Carios menjadi pemain yang tersimpan. Galat Carios diterjemahkan menjadi kode yang dipahami lobi. */
+  async function signIn(exchange) {
+    try { return db.savePerson(await redeem(config, exchange, fetchImpl)); }
+    catch (err) { throw new HttpError(err instanceof CariosError ? err.status : 502, err instanceof CariosError ? err.code : 'carios'); }
+  }
+  const lobby = (req, res) => file(res, join(config.root, 'web', 'index.html'), page);
 
   async function body(req, max = 10_000) {
     if (req.headers['x-santriquest'] !== '1') throw new HttpError(403, 'csrf');
@@ -79,8 +92,12 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
   const page = { 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
 
   const routes = {
-    'GET /': (req, res) => file(res, join(config.root, 'web', 'index.html'), page),
+    // Satu pintu: yang sudah masuk langsung berada di peta bersama pemain lain. Lobi (profil, privasi, kelola misi) ada di /lobi.
+    'GET /': (req, res) => { const p = who(req); return p && home(p) === '/peta' ? redirect(res, '/peta') : lobby(req, res); },
+    'GET /lobi': lobby,
     'GET /peta': async (req, res) => {
+      // Peta hanya untuk yang sudah masuk; yang belum diarahkan ke halaman masuk.
+      if (!who(req)) return redirect(res, '/');
       // Peta 3D yang sama dengan file index.html, ditambah skrip main bareng.
       let html;
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
@@ -92,25 +109,38 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     },
     'GET /sw.js': (req, res) => file(res, join(config.root, 'web', 'sw.js'), { 'service-worker-allowed': '/' }),
     'GET /manifest.webmanifest': (req, res) => file(res, join(config.root, 'web', 'manifest.webmanifest')),
-    'GET /api/config': (req, res) => send(res, 200, { devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES }),
+    // Boleh dibaca dari alamat lain (website lama dan APK memakainya untuk tahu bahwa server ini hidup dan menjadi pintu masuk).
+    'GET /api/config': (req, res) => send(res, 200, { satuPintu: true, devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES },
+      { 'access-control-allow-origin': '*', 'cache-control': 'no-store' }),
 
     'GET /masuk/carios': (req, res) => {
-      const state = token();
-      redirect(res, connectUrl(config, state), { 'set-cookie': cookie(STATE, state, STATE_SECONDS, '/masuk') });
+      // state mencegah orang lain menyisipkan jawaban; kata kunci PKCE membuat kode hanya bisa ditukar oleh peramban yang memintanya.
+      const state = token(), verifier = token();
+      redirect(res, authorizeUrl(config, state, verifier), { 'set-cookie': [cookie(STATE, state, STATE_SECONDS, '/masuk'), cookie(PKCE, verifier, STATE_SECONDS, '/masuk')] });
     },
     'GET /masuk': async (req, res, url) => {
-      const expected = cookies(req)[STATE], got = url.searchParams.get('state') || '';
-      const clear = cookie(STATE, '', 0, '/masuk');
+      const jar = cookies(req), expected = jar[STATE], verifier = jar[PKCE] || '', got = url.searchParams.get('state') || '';
+      const clear = [cookie(STATE, '', 0, '/masuk'), cookie(PKCE, '', 0, '/masuk')];
       if (!expected || !sameText(expected, got)) return redirect(res, '/?gagal=state', { 'set-cookie': clear });
-      if (url.searchParams.get('error')) return redirect(res, '/?gagal=batal', { 'set-cookie': clear });
+      // Jawaban harus datang dari Carios yang kita tuju (RFC 9207), bukan dari layanan lain yang meniru alurnya.
+      const iss = url.searchParams.get('iss');
+      if (iss && iss.replace(/\/+$/, '') !== config.cariosUrl) return redirect(res, '/?gagal=carios', { 'set-cookie': clear });
+      if (url.searchParams.get('error')) return redirect(res, `/?gagal=${url.searchParams.get('error') === 'access_denied' ? 'batal' : 'carios'}`, { 'set-cookie': clear });
       const code = url.searchParams.get('code') || '';
-      if (!/^[A-Za-z0-9_-]{43}$/.test(code)) return redirect(res, '/?gagal=code', { 'set-cookie': clear });
-      let person;
-      try { person = await redeem(config, code, fetchImpl); } catch (err) {
-        return redirect(res, `/?gagal=${err instanceof CariosError ? err.code : 'carios'}`, { 'set-cookie': clear });
-      }
-      const player = db.savePerson(person);
-      redirect(res, '/', { 'set-cookie': [clear, startSession(res, player.id)] });
+      if (!CODE_RE.test(code) || !VERIFIER_RE.test(verifier)) return redirect(res, '/?gagal=code', { 'set-cookie': clear });
+      let player;
+      try { player = await signIn({ code, verifier }); } catch (err) { return redirect(res, `/?gagal=${err.code}`, { 'set-cookie': clear }); }
+      redirect(res, home(player), { 'set-cookie': [...clear, startSession(res, player.id)] });
+    },
+    // Aplikasi Android meminta izin Carios dengan alamat kembalinya sendiri, lalu menukar kodenya di sini.
+    // Kode hanya berlaku untuk aplikasi SantriQuest dan kata kunci PKCE yang memintanya, jadi alamat ini tidak bisa dipakai dengan kode milik aplikasi lain.
+    'POST /api/masuk/kode': async (req, res) => {
+      const input = await body(req);
+      if (typeof input.redirect !== 'string' || !config.appRedirects.includes(input.redirect)) throw new HttpError(400, 'alamat_kembali');
+      if (typeof input.code !== 'string' || !CODE_RE.test(input.code) || typeof input.verifier !== 'string' || !VERIFIER_RE.test(input.verifier)) throw new HttpError(400, 'code');
+      const player = await signIn({ code: input.code, verifier: input.verifier, redirect: input.redirect });
+      const s = newSession(player.id);
+      send(res, 200, { ok: true, sesi: s.token, cookie: SESSION, umur: s.seconds, tujuan: home(player), nama: player.name }, { 'set-cookie': s.cookie, 'cache-control': 'no-store' });
     },
     'GET /masuk/coba': (req, res, url) => {
       if (!config.devLogin) return send(res, 404, { error: 'tidak_ada' });
@@ -119,7 +149,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const carios = { asatidz: 'guru', santri: 'santri', ospen: 'ospen', pegawai: 'pegawai' }[role] ?? null;
       const player = db.savePerson({ id: `coba-${role}-${side || 'x'}-${name}`, name, username: role === 'mudir' ? null : `coba_${role}`, role: carios, side: side === 'L' || side === 'P' ? side : null });
       if (role === 'mudir') db.setOverride(player.id, 'mudir', player.side_override);
-      redirect(res, '/', { 'set-cookie': startSession(res, player.id) });
+      redirect(res, home(db.player(player.id)), { 'set-cookie': startSession(res, player.id) });
     },
     'POST /api/keluar': async (req, res) => {
       await body(req);
@@ -131,6 +161,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const p = needs(req), input = await body(req);
       if (!Number.isInteger(input.kulit) || input.kulit < 0 || input.kulit >= SKIN_TONES) throw new HttpError(400, 'avatar');
       db.setAvatar(p.id, { kulit: input.kulit });
+      realtime?.bots?.refresh();
       send(res, 200, view(db.player(p.id), config.mudirUsernames));
     },
     'GET /api/saya/data': (req, res) => {
@@ -138,18 +169,21 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const data = {
         diunduh: new Date().toISOString(),
         profil: { nama: p.name, username: p.username, peranCarios: p.carios_role, sisiCarios: p.side, peranDariMudir: p.role_override, sisiDariMudir: p.side_override,
-          avatar: view(p, config.mudirUsernames).avatar, sembunyikanDariPeringkat: !!p.hide_rank, dibuat: new Date(p.created_at).toISOString(), terakhirMasuk: new Date(p.last_seen).toISOString() },
+          avatar: view(p, config.mudirUsernames).avatar, sembunyikanDariPeringkat: !!p.hide_rank, sembunyikanKarakterSaatTidakBermain: !!p.hide_away, dibuat: new Date(p.created_at).toISOString(), terakhirMasuk: new Date(p.last_seen).toISOString() },
         prestasi: missions.achievements(p),
         jawabanMisi: missions.attemptsOf(p.id).map(a => ({ ...a, at: new Date(a.at).toISOString() })),
         usulanBangunan: world.mine(p.id),
-        catatan: 'Obrolan dan posisi di peta tidak disimpan di server. Kata sandi tetap di Carios.'
+        catatan: 'Obrolan dan posisi di peta tidak disimpan di server. Kata sandi tetap di Carios. Saat kamu tidak bermain, karaktermu tetap tampak di peta dan berjalan sendiri (ditandai sebagai tidak aktif), kecuali kamu mematikannya.'
       };
       send(res, 200, data, { 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="data-santriquest.json"' });
     },
     'POST /api/saya/privasi': async (req, res) => {
       const p = needs(req), input = await body(req);
-      if (typeof input.sembunyikanPeringkat !== 'boolean') throw new HttpError(400, 'privasi');
-      db.setHideRank(p.id, input.sembunyikanPeringkat);
+      // Dua pilihan, masing-masing boleh dikirim sendiri: sembunyikan dari peringkat, dan sembunyikan karakter saat tidak bermain.
+      const keys = ['sembunyikanPeringkat', 'sembunyikanKarakter'].filter(k => k in input);
+      if (!keys.length || keys.some(k => typeof input[k] !== 'boolean')) throw new HttpError(400, 'privasi');
+      if ('sembunyikanPeringkat' in input) db.setHideRank(p.id, input.sembunyikanPeringkat);
+      if ('sembunyikanKarakter' in input) { db.setHideAway(p.id, input.sembunyikanKarakter); realtime?.awayChanged?.(p.id, input.sembunyikanKarakter); }
       send(res, 200, view(db.player(p.id), config.mudirUsernames));
     },
     'POST /api/saya/hapus': async (req, res) => {
@@ -176,8 +210,15 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
   }
   function playable(p, id) {
     const m = missions.get(id), me = meOf(p);
-    if (!m || !m.active || (m.world !== 'semua' && !me.worlds.includes(m.world))) throw new HttpError(404, 'tidak_ada');
+    if (!m || !m.active || m.status !== 'aktif' || (m.world !== 'semua' && !me.worlds.includes(m.world))) throw new HttpError(404, 'tidak_ada');
+    // Pembuat misi tahu kuncinya (atau menentukan tempatnya), jadi ia tidak mendapat poin dari misinya sendiri.
+    if (m.created_by === p.id) throw new HttpError(403, 'misi_sendiri');
     return m;
+  }
+  /** Batas misi usulan OSPEN: hanya untuk dunianya sendiri dan poinnya kecil. */
+  function limitProposal(me, m) {
+    if (m.world !== me.side) throw new HttpError(400, 'dunia_sendiri');
+    if (m.points > PROPOSAL_MAX_POINTS) throw new HttpError(400, 'poin_terbatas');
   }
   Object.assign(routes, {
     'GET /api/gedung': (req, res) => send(res, 200, { places: [...places().values()].sort((a, b) => a.no - b.no).map(({ id, no, name }) => ({ id, no, name })) }, { 'cache-control': 'no-store' }),
@@ -191,10 +232,23 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (!me.worlds.includes(w)) throw new HttpError(403, 'tidak_boleh');
       send(res, 200, { world: w, ...missions.leaderboard(w, p.id) }, { 'cache-control': 'no-store' });
     },
-    'GET /api/kelola/misi': (req, res) => { needs(req, 'buat_misi'); send(res, 200, { missions: missions.all() }, { 'cache-control': 'no-store' }); },
+    // Asatidz dan Mudir mengelola semua misi dan memeriksa usulan; OSPEN hanya melihat dan mengusulkan misinya sendiri.
+    'GET /api/kelola/misi': (req, res) => {
+      const p = needsAny(req, 'buat_misi', 'usul_misi'), me = meOf(p);
+      const data = me.can.includes('buat_misi') ? { missions: missions.all(), pending: missions.pending() }
+        : { missions: missions.byAuthor(p.id), pending: [], limited: { world: me.side, maxPoints: PROPOSAL_MAX_POINTS } };
+      send(res, 200, data, { 'cache-control': 'no-store' });
+    },
     'POST /api/kelola/misi': async (req, res) => {
-      const p = needs(req, 'buat_misi');
-      send(res, 200, missions.create(p.id, validMission(await body(req), places())));
+      const p = needsAny(req, 'buat_misi', 'usul_misi'), me = meOf(p), full = me.can.includes('buat_misi');
+      const m = validMission(await body(req), places());
+      if (!full) {
+        limitProposal(me, m);
+        if (missions.pendingCount(p.id) >= PROPOSAL_MAX_PENDING) throw new HttpError(400, 'terlalu_banyak');
+      }
+      const made = missions.create(p.id, m, full ? 'aktif' : 'menunggu');
+      if (!full) realtime?.notifyCan('buat_misi', { t: 'info', teks: `Usulan misi baru dari ${p.name}: "${m.title}". Periksa di lobi, bagian Kelola misi dan kuis.` });
+      send(res, 200, made);
     }
   });
   Object.assign(routes, {
@@ -251,11 +305,33 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (!pos || !place || distToPlace(place, pos.x, pos.z) > VISIT_RANGE) throw new HttpError(400, 'jauh');
       return send(res, 200, missions.visit(p, m));
     }
-    needs(req, action === 'hasil' ? 'lihat_nilai' : 'buat_misi');
+    if (action === 'hasil') {
+      needs(req, 'lihat_nilai');
+      const m = missions.get(id);
+      if (!m || !m.active) throw new HttpError(404, 'tidak_ada');
+      return send(res, 200, { mission: { id: m.id, title: m.title, kind: m.kind }, results: missions.results(m.id) }, { 'cache-control': 'no-store' });
+    }
+    const p = needsAny(req, 'buat_misi', 'usul_misi'), me = meOf(p), full = me.can.includes('buat_misi');
     const m = missions.get(id);
-    if (!m || !m.active) throw new HttpError(404, 'tidak_ada');
-    if (action === 'hasil') return send(res, 200, { mission: { id: m.id, title: m.title, kind: m.kind }, results: missions.results(m.id) }, { 'cache-control': 'no-store' });
-    if (action === 'ubah') return send(res, 200, missions.update(m.id, validMission(await body(req), places())));
+    // Pengusul hanya menyentuh usulannya sendiri; usulan orang lain tidak diakui keberadaannya.
+    if (!m || !m.active || (!full && m.created_by !== p.id)) throw new HttpError(404, 'tidak_ada');
+    if (action === 'setujui' || action === 'tolak') {
+      if (!full) throw new HttpError(403, 'tidak_boleh');
+      const input = await body(req);
+      if (m.status !== 'menunggu') throw new HttpError(409, 'sudah_diputuskan');
+      const approve = action === 'setujui', note = typeof input.alasan === 'string' ? input.alasan.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+      const done = missions.review(m.id, p.id, approve, note);
+      if (m.created_by != null) realtime?.notify(m.created_by, { t: 'info', teks: approve ? `Misi usulanmu "${m.title}" disetujui ${p.name} dan sudah tampil di peta.` : `Misi usulanmu "${m.title}" belum disetujui ${p.name}${note ? `: ${note}` : '.'}` });
+      return send(res, 200, done);
+    }
+    // Usulan yang sudah disetujui tampil ke pemain dan nilainya sudah dihitung, jadi hanya Asatidz atau Mudir yang boleh mengubah atau menghapusnya.
+    if (!full && m.status === 'aktif') throw new HttpError(403, 'sudah_disetujui');
+    if (action === 'ubah') {
+      const v = validMission(await body(req), places());
+      if (!full) limitProposal(me, v);
+      // Usulan yang diubah pengusulnya (termasuk yang sempat ditolak) kembali menunggu diperiksa.
+      return send(res, 200, missions.update(m.id, v, full ? null : 'menunggu'));
+    }
     if (action === 'hapus') { await body(req); missions.retire(m.id); return send(res, 200, { ok: true }); }
   }
 
@@ -287,7 +363,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (m && req.method === 'POST') return await setPlayer(req, res, Number(m[1]));
       const pd = /^\/api\/peta\/usulan\/(\d+)\/(setujui|tolak)$/.exec(url.pathname);
       if (pd && req.method === 'POST') return await decide(req, res, Number(pd[1]), pd[2] === 'setujui');
-      const mm = /^\/api\/misi\/(\d+)\/(jawab|kunjungi)$/.exec(url.pathname) || /^\/api\/kelola\/misi\/(\d+)(?:\/(hasil|hapus))?$/.exec(url.pathname);
+      const mm = /^\/api\/misi\/(\d+)\/(jawab|kunjungi)$/.exec(url.pathname) || /^\/api\/kelola\/misi\/(\d+)(?:\/(hasil|hapus|setujui|tolak))?$/.exec(url.pathname);
       if (mm) {
         const action = mm[2] || 'ubah';
         const method = action === 'hasil' ? 'GET' : 'POST';

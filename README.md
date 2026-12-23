@@ -4,11 +4,11 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 
 ![Denah NURUL HAYAH 4](SantriQuest%20-%20NURUL%20HAYAH%204%20-%20Denah%202D.png)
 
-## Main di website
+## Satu pintu masuk
 
-**https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (GitHub Pages dari cabang `main`, folder akar).
+**https://semesta.nurulhayah.com/** adalah server game: yang masuk dengan Carios langsung berada di peta bersama pemain lain (main bareng, misi, peringkat, dan karakter yang tetap tampak saat pemiliknya tidak bermain). Cara memasangnya ada di `server/README.md`.
 
-Tombol **Masuk dengan Carios** di kiri atas memakai akun Carios (OpenID Connect + PKCE, tanpa client secret). Selama aplikasi SantriQuest di Carios masih berstatus Uji coba, hanya akun pendaftarnya yang bisa masuk. Aplikasi Android ada di folder `android/`.
+Website lama **https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (GitHub Pages dari cabang `main`) dan aplikasi Android di folder `android/` memeriksa apakah server itu hidup, lalu mengantar pemain ke sana. Bila server tidak bisa dihubungi, keduanya tetap bisa dipakai sendiri dengan peta yang dibawanya, lewat gerbang **Masuk dengan Carios** di perangkat (OpenID Connect + PKCE, tanpa client secret).
 
 ## Isi
 | File | Keterangan |
@@ -38,7 +38,7 @@ cd server
 DEV_LOGIN=1 npm start     # coba tanpa Carios di http://localhost:8080
 npm test
 ```
-Butuh Node.js 24. Pemain masuk dengan akun Carios dan mendapat peran Mudir 'Aam, Asatidz, OSPEN, Pegawai, Santri, atau Tamu. Santri dan OSPEN hanya masuk dunia putra atau putri sesuai akunnya. Di `/peta` pemain bisa main bareng: melihat pemain lain, bergerak bersama, dan mengobrol per dunia putra atau putri, dengan moderasi oleh Mudir, Asatidz, dan OSPEN. Ada misi dan kuis per gedung, poin, lencana, dan peringkat; Asatidz membuat misinya sendiri di lobi. Peta resmi disimpan di server: Mudir 'Aam menerbitkan perubahan, sedangkan santri, OSPEN, dan Asatidz mengusulkan bangunan baru di Ruang Kosong untuk disetujui Mudir. Avatar memakai pakaian sesuai peran, dengan pilihan warna kulit. Game bisa dipasang di HP dari Chrome (tombol Pasang di HP), dan peta tetap terbuka tanpa sinyal; proyek APK Android ada di folder `android/`. Aturan privasi (saringan obrolan, unduh dan hapus data, sembunyikan dari peringkat) dijelaskan di halaman `/privasi`. Cara menyambungkan ke Carios ada di `server/README.md`.
+Butuh Node.js 24. Pemain masuk dengan akun Carios dan mendapat peran Mudir 'Aam, Asatidz, OSPEN, Pegawai, Santri, atau Tamu. Santri dan OSPEN hanya masuk dunia putra atau putri sesuai akunnya. Di `/peta` pemain bisa main bareng: melihat pemain lain, bergerak bersama, dan mengobrol per dunia putra atau putri, dengan moderasi oleh Mudir, Asatidz, dan OSPEN. Ada misi dan kuis per gedung, poin, lencana, dan peringkat; Asatidz dan Mudir membuat misinya sendiri di lobi; OSPEN mengusulkan misi yang diperiksa Asatidz atau Mudir dulu, dan pembuat misi tidak mendapat poin dari misinya sendiri. Peta resmi disimpan di server: Mudir 'Aam menerbitkan perubahan, sedangkan santri, OSPEN, dan Asatidz mengusulkan bangunan baru di Ruang Kosong untuk disetujui Mudir. Avatar memakai pakaian sesuai peran, dengan pilihan warna kulit. Pemain yang sedang tidak bermain tetap tampak sebagai karakter bertanda yang berjalan sendiri sesuai perannya (ke masjid menjelang waktu shalat, ke kelas saat jam pelajaran), supaya pondok di peta tidak sepi. Game bisa dipasang di HP dari Chrome (tombol Pasang di HP), dan peta tetap terbuka tanpa sinyal; proyek APK Android ada di folder `android/`. Aturan privasi (saringan obrolan, unduh dan hapus data, sembunyikan dari peringkat) dijelaskan di halaman `/privasi`. Cara menyambungkan ke Carios ada di `server/README.md`.
 
 ## Membangun ulang
 ```bash

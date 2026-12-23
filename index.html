@@ -180,10 +180,23 @@
    Di APK Android dan di server game, gerbangnya dibuat di sana, jadi bagian ini tidak berjalan. */
 (function () {
   if (window.SantriQuestAndroid || window.SantriQuestServer) return;
-  var CARIOS = 'https://cariosin.com', CLIENT = '7xkjs6yu88xsxyffvbcjteo7', SCOPE = 'openid profile username picture';
+  var CARIOS = 'https://cariosin.com', CLIENT = '7xkjs6yu88xsxyffvbcjteo7', SCOPE = 'openid profile username picture school';
+  /* Server game: satu pintu masuk. Di sana yang masuk langsung berada di peta bersama pemain lain. */
+  var SERVER = 'https://semesta.nurulhayah.com';
   var REDIRECT = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
   /* Huruf besar-kecil alamat tidak dibedakan, supaya gerbang tetap terpasang bila alamat diketik dengan huruf kecil. */
   if ((location.origin + location.pathname.replace(/[^/]*$/, '')).toLowerCase() !== REDIRECT.toLowerCase()) return;
+  /* Bila server game hidup, website ini hanya mengantar ke sana. Bila tidak (atau tidak ada sambungan),
+     gerbang di halaman ini tetap dipakai dan peta dimainkan sendiri, seperti sebelumnya. */
+  if (!/[?&](code|error)=/.test(location.search)) {
+    try {
+      var ctl = window.AbortController ? new AbortController() : null, batas = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
+      fetch(SERVER + '/api/config', { mode: 'cors', cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (c) { clearTimeout(batas); if (c && c.satuPintu === true) { window.SantriQuestTujuan = SERVER + '/'; location.replace(SERVER + '/'); } })
+        .catch(function () { clearTimeout(batas); });
+    } catch (e) {}
+  }
   var CAN = !!(window.crypto && crypto.subtle);
   var KEY = 'sq_carios_profile', PKCE = 'sq_pkce_wait', MAX_AGE = 7 * 24 * 3600 * 1000;
   var ROLE = { guru: 'Asatidz', santri: 'Santri', pegawai: 'Pegawai', ospen: 'OSPEN' }, SIDE = { L: 'Putra', P: 'Putri' };

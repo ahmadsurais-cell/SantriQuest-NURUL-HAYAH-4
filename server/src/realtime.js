@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { RANKS, ROLES, can, view } from './roles.js';
 import { playerOf, sessionHash } from './session.js';
 import { filterChat } from './privacy.js';
+import { createBots } from './bots.js';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_FRAME = 2048, HISTORY = 40, TICK_MS = 100, IDLE_MS = 60_000, PING_MS = 25_000;
@@ -88,6 +89,8 @@ export function createRealtime(config, db) {
   const info = (w, teks) => everyone(w, { t: 'info', teks });
   const rankOf = role => ROLES[role]?.rank ?? 0;
   const connsOf = id => WORLDS.map(w => worlds[w].get(id)).filter(Boolean);
+  // Karakter pemain yang sedang tidak bermain (lihat bots.js). Mereka bukan sambungan: tidak mengobrol dan tidak punya posisi untuk misi.
+  const bots = createBots({ db, config, emit: (w, obj) => everyone(w, obj), online: id => connsOf(id).length > 0 });
 
   function onText(c, text) {
     let m; try { m = JSON.parse(text); } catch { return c.close(1007); }
@@ -149,6 +152,9 @@ export function createRealtime(config, db) {
     if (worlds[c.world].get(c.me.id) !== c) return;
     worlds[c.world].delete(c.me.id); dirty[c.world].delete(c.me.id);
     everyone(c.world, { t: 'keluar', id: c.me.id });
+    // Dunia yang kosong tidak perlu karakter; kalau masih ada pemain lain, karakter pemain ini menyusul setelah jeda singkat.
+    if (!worlds[c.world].size) bots.deactivate(c.world);
+    if (!c.gone) bots.left(c.world, c.me.id, { x: c.x, z: c.z, d: c.d });
   }
   /** Menutup sambungan dari sisi server dengan pesan penjelas. Pemain langsung hilang dari layar pemain lain. */
   function kick(c, code, teks) {
@@ -194,12 +200,15 @@ export function createRealtime(config, db) {
     const hash = createHash('sha1').update(key + GUID).digest('base64');
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${hash}\r\n\r\n`);
     socket.setNoDelay(true);
+    // Pemain sungguhan menggantikan karakternya sendiri, dan dunia yang baru berpenghuni menyiapkan karakter pemain lain.
+    bots.enter(me.id);
     const c = new Conn(socket, onText, leave);
     Object.assign(c, { me, world: w, session: sessionHash(req), x: num(Number(url.searchParams.get('x')), -LIMIT_X, LIMIT_X) ?? 0, z: num(Number(url.searchParams.get('z')), -LIMIT_Z, LIMIT_Z) ?? 0, d: 0, m: 0 });
     const old = worlds[w].get(me.id);
     worlds[w].set(me.id, c);
+    bots.activate(w);   // setelah pemain ini tercatat tersambung, supaya ia tidak ikut dibuatkan karakter
     if (old) { old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(CLOSE.replaced); }
-    c.send({ t: 'halo', saya: me, dunia: w, tingkat: RANKS, pemain: [...worlds[w].values()].filter(x => x !== c).map(card), obrolan: history[w] });
+    c.send({ t: 'halo', saya: me, dunia: w, tingkat: RANKS, pemain: [...[...worlds[w].values()].filter(x => x !== c).map(card), ...bots.cards(w)], obrolan: history[w] });
     db.touch?.(me.id);
     if (can(me.role, 'moderasi')) for (let i = pendingReports.length - 1; i >= 0; i--) {
       const r = pendingReports[i];
@@ -226,10 +235,11 @@ export function createRealtime(config, db) {
     /** Posisi terakhir pemain yang sedang tersambung, untuk memeriksa misi kunjungan. */
     positionOf(id) { for (const w of WORLDS) { const c = worlds[w].get(id); if (c) return { x: c.x, z: c.z, world: w }; } return null; },
     /** Peran atau sisi pemain diubah Mudir: sambungannya ditutup supaya klien masuk lagi dengan peran, izin, dan dunia yang baru. */
-    refresh(id) { for (const c of connsOf(id)) kick(c, CLOSE.role, 'Peran atau sisimu diubah Mudir. Menyambung ulang…'); },
+    refresh(id) { for (const c of connsOf(id)) kick(c, CLOSE.role, 'Peran atau sisimu diubah Mudir. Menyambung ulang…'); bots.refresh(); },
     /** Pemain dihapus (hapus data sendiri atau batas penyimpanan): sambungan ditutup dan pesannya dibuang dari riwayat di memori. */
     drop(id, teks = 'Akunmu sudah tidak ada di SantriQuest.') {
-      for (const c of connsOf(id)) kick(c, CLOSE.gone, teks);
+      for (const c of connsOf(id)) { c.gone = true; kick(c, CLOSE.gone, teks); }
+      bots.forget(id);
       for (const w of WORLDS) history[w] = history[w].filter(h => h.id !== id);
       pendingReports = pendingReports.filter(r => r.id !== id);
       muted.delete(id);
@@ -240,6 +250,11 @@ export function createRealtime(config, db) {
       for (const w of WORLDS) for (const c of [...worlds[w].values()]) if (c.session === hash) kick(c, CLOSE.gone, 'Kamu sudah keluar dari SantriQuest.');
     },
     count: w => worlds[w].size,
-    close() { clearInterval(tick); clearInterval(ping); for (const w of WORLDS) for (const c of worlds[w].values()) c.close(1001); }
+    /** Sumber peta resmi untuk karakter: { rev(), current() }. Dipasang oleh app.js. */
+    useLayout(source) { bots.useLayout(source); },
+    /** Pemain memilih karakternya tidak ditampilkan lagi saat ia tidak bermain (atau sebaliknya). */
+    awayChanged(id, hidden) { if (hidden) bots.forget(id); else bots.refresh(); },
+    bots,
+    close() { bots.close(); clearInterval(tick); clearInterval(ping); for (const w of WORLDS) for (const c of worlds[w].values()) c.close(1001); }
   };
 }

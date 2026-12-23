@@ -40,9 +40,13 @@ export function openDb(path) {
   if (!cols.includes('avatar')) db.exec('ALTER TABLE players ADD COLUMN avatar TEXT');
   // Pemain bisa menyembunyikan namanya dari papan peringkat.
   if (!cols.includes('hide_rank')) db.exec('ALTER TABLE players ADD COLUMN hide_rank INTEGER NOT NULL DEFAULT 0');
+  // Pemain bisa memilih karakternya tidak ditampilkan di peta saat ia tidak bermain.
+  if (!cols.includes('hide_away')) db.exec('ALTER TABLE players ADD COLUMN hide_away INTEGER NOT NULL DEFAULT 0');
   const q = {
     setAvatar: db.prepare('UPDATE players SET avatar = ? WHERE id = ?'),
     setHide: db.prepare('UPDATE players SET hide_rank = ? WHERE id = ?'),
+    setAway: db.prepare('UPDATE players SET hide_away = ? WHERE id = ?'),
+    recent: db.prepare('SELECT * FROM players WHERE last_seen >= ? ORDER BY last_seen DESC, id LIMIT ?'),
     touch: db.prepare('UPDATE players SET last_seen = ? WHERE id = ?'),
     remove: db.prepare('DELETE FROM players WHERE id = ?'),
     removeLog: db.prepare('DELETE FROM role_log WHERE player_id = ?'),
@@ -69,6 +73,9 @@ export function openDb(path) {
     setOverride(id, role, side) { q.setOverride.run(role, side, id); },
     setAvatar(id, avatar) { q.setAvatar.run(JSON.stringify(avatar), id); },
     setHideRank(id, hide) { q.setHide.run(hide ? 1 : 0, id); },
+    setHideAway(id, hide) { q.setAway.run(hide ? 1 : 0, id); },
+    /** Pemain yang masuk sejak waktu itu, yang terbaru lebih dulu: calon karakter yang tetap tampil saat pemiliknya tidak bermain. */
+    recentPlayers: (since, limit = 400) => q.recent.all(since, limit),
     touch(id) { q.touch.run(Date.now(), id); },
     /** Menghapus pemain beserta sesi, nilai, dan usulannya (ikut terhapus lewat kunci asing). */
     removePlayer(id) { q.removeLog.run(id); q.remove.run(id); },

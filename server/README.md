@@ -3,12 +3,33 @@
 Server untuk SantriQuest - NURUL HAYAH 4: pemain masuk dengan akun Carios, mendapat peran, dan dipisah putra dan putri.
 Hanya memakai modul bawaan Node.js 24 (tanpa `npm install`). Data tersimpan di SQLite (`server/data/santriquest.db`).
 
-## Menjalankan
+## Memasang di server (satu pintu)
+
+Server game adalah satu-satunya pintu masuk: yang masuk dengan Carios langsung berada di peta bersama pemain lain.
+Website lama (GitHub Pages) dan aplikasi Android memeriksa apakah server ini hidup, lalu mengantar pemain ke sini.
+
+Di mesin server (Linux dengan systemd, Node.js 24):
+
+```
+git clone https://github.com/ahmadsurais-cell/SantriQuest-NURUL-HAYAH-4.git
+cd SantriQuest-NURUL-HAYAH-4
+MUDIR=username_carios_mudir bash server/pasang.sh          # alamat bawaan https://semesta.nurulhayah.com
+```
+
+Skrip itu membuat `server/.env`, memeriksa bahwa server bisa menyala, memasang layanan `santriquest` yang menyala sendiri saat mesin dinyalakan, lalu menuliskan yang masih perlu dilakukan di luar mesin:
+
+1. Arahkan alamatnya ke mesin itu (Cloudflare Tunnel ke `http://localhost:8080`, atau perantara lain yang juga meneruskan WebSocket di `/ws`).
+2. Di Carios (halaman pengembang, aplikasi SantriQuest): tambahkan alamat kembali `https://ALAMAT/masuk`, dan izinkan data sekolah (scope `school`).
+3. Periksa dari luar: `curl https://ALAMAT/api/config` harus berisi `"satuPintu":true`.
+
+Memperbarui: `git pull && sudo systemctl restart santriquest`. Data pemain ada di `server/data/santriquest.db`; cadangkan berkas itu secara berkala.
+
+## Menjalankan sendiri
 
 ```
 cd server
-cp .env.example .env      # isi nilainya, lalu muat ke lingkungan (atau atur di panel hosting)
-npm start
+cp .env.example .env      # isi nilainya
+npm start                 # memuat .env bila ada
 ```
 
 Coba di komputer sendiri tanpa Carios:
@@ -28,32 +49,22 @@ Permintaan yang rusak (alamat tak sah, isi POST yang bukan objek JSON) dijawab 4
 
 ## Menyambungkan ke Carios
 
-Setelah fitur "Masuk dengan Carios" (PR #1 di CariosIn) digabung, isi `.env` server Carios:
+Server memakai OpenID Connect Carios (kode otorisasi + PKCE), dengan aplikasi "SantriQuest" yang sama dengan website dan APK (`CARIOS_CLIENT_ID`, bawaan sudah terisi). Tidak ada client secret. Yang perlu diatur di Carios, pada aplikasi itu:
 
-```
-LOGIN_APPS=santriquest|SantriQuest|https://ALAMAT-GAME/masuk
-LOGIN_APP_SANTRIQUEST_SECRET=rahasia-acak-minimal-32-karakter
-```
+- **Alamat kembali** `PUBLIC_URL/masuk` (misalnya `https://semesta.nurulhayah.com/masuk`). Tanpa ini Carios menolak permintaan masuk dari server.
+- **Data sekolah** (scope `school`). Tanpa ini Carios tidak mengirim peran dan putra/putri, sehingga semua yang masuk menjadi Tamu tanpa dunia sampai Mudir menetapkannya di panel.
 
-Lalu isi `.env` server game ini dengan rahasia yang sama:
-
-```
-PUBLIC_URL=https://ALAMAT-GAME
-CARIOS_URL=https://cariosin.com
-CARIOS_APP_ID=santriquest
-CARIOS_APP_SECRET=rahasia-acak-minimal-32-karakter
-MUDIR_USERNAMES=username-carios-mudir
-```
-
-Rahasia acak bisa dibuat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+Cara memeriksa tanpa masuk (ganti `ALAMAT`): buka `https://cariosin.com/api/oauth/request?response_type=code&client_id=7xkjs6yu88xsxyffvbcjteo7&redirect_uri=https%3A%2F%2FALAMAT%2Fmasuk&scope=openid%20school&state=x&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256` dengan header `x-carios: 1`. Jawaban `not_found` berarti alamat kembali belum terdaftar; daftar `scopes` yang tidak memuat `school` berarti data sekolah belum diizinkan.
 
 ## Alur masuk
 
-1. Pemain menekan "Masuk dengan Carios". Server mengirimnya ke `CARIOS_URL/connect` dengan `state` acak (disimpan di cookie 10 menit).
-2. Pemain menyetujui di Carios. Carios mengembalikannya ke `/masuk?code=…&state=…`.
-3. Server mencocokkan `state`, lalu menukar `code` langsung ke Carios (`/api/connect/redeem`) dengan rahasia aplikasi.
-4. Carios memberi id samaran, nama, username, peran, dan putra/putri. Kata sandi tidak pernah keluar dari Carios.
-5. Server membuat sesi 30 hari (cookie HttpOnly).
+1. Pemain membuka alamat server. Yang belum masuk melihat tombol "Masuk dengan Carios"; yang sudah masuk langsung diantar ke `/peta`.
+2. Tombol itu menuju `CARIOS_URL/oauth/authorize` dengan `state` acak dan tantangan PKCE (kata kuncinya disimpan di cookie HttpOnly selama 10 menit).
+3. Pemain menyetujui di Carios. Carios mengembalikannya ke `/masuk?code=…&state=…&iss=…`.
+4. Server mencocokkan `state` dan `iss`, menukar `code` beserta kata kunci PKCE di `/oauth/token`, lalu menanyakan data orangnya di `/oauth/userinfo`: pengenal, nama, username, dan (bila diizinkan) peran serta putra/putri. Kata sandi tidak pernah keluar dari Carios.
+5. Server membuat sesi 30 hari (cookie HttpOnly) dan mengantar pemain **langsung ke `/peta`**. Akun yang belum punya dunia diantar ke `/lobi`, yang menjelaskan sebabnya.
+
+Aplikasi Android meminta izin Carios dengan alamat kembalinya sendiri (`com.nurulhayah4.santriquest:/callback`), lalu menukar kodenya lewat `POST /api/masuk/kode {code, verifier, redirect}` dan menerima sesinya. Kode hanya berlaku untuk aplikasi SantriQuest dan kata kunci PKCE yang memintanya.
 
 ## Peran
 
@@ -61,7 +72,7 @@ Rahasia acak bisa dibuat dengan `node -e "console.log(require('crypto').randomBy
 |---|---|---|
 | Mudir 'Aam | `MUDIR_USERNAMES` atau ditetapkan Mudir di panel | semua, termasuk atur peran dan setujui bangunan, masuk putra dan putri |
 | Asatidz | guru di Carios | buat misi dan kuis, lihat nilai, pengumuman, moderasi, usul bangunan, masuk putra dan putri |
-| OSPEN | ospen di Carios | misi, pengumuman, moderasi obrolan, usul bangunan |
+| OSPEN | ospen di Carios | misi, usul misi (diperiksa Asatidz atau Mudir), pengumuman, moderasi obrolan, usul bangunan |
 | Pegawai | pegawai di Carios | bermain dan obrolan, masuk putra dan putri |
 | Santri | santri di Carios | bermain, obrolan, misi, usul bangunan |
 | Tamu | akun Carios tanpa peran | hanya jelajah |
@@ -86,7 +97,18 @@ Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket
 - Klien menyambung ulang sendiri dengan jeda yang makin panjang (paling lama 15 detik), juga bila server sempat menjawab galat (misalnya 502 dari proxy saat server dimulai ulang).
 - File peta yang dibuka langsung tanpa server tetap bisa dipakai sendirian.
 
+### Karakter saat tidak bermain
+
+Supaya pondok tidak sepi, pemain yang masuk dalam 7 hari terakhir tetap tampak di dunianya sendiri dan **berjalan sendiri sesuai perannya** (`server/src/bots.js`):
+
+- Menjelang waktu shalat (10 menit sebelum sampai 20 menit sesudah) hampir semua menuju masjid. Waktu shalat dihitung dari posisi matahari di `PONDOK_LAT`/`PONDOK_LON` (bawaan Luragung); ini hanya untuk gerak karakter, bukan jadwal shalat.
+- Di luar itu: santri ke kelas saat jam pelajaran, ke lapangan, gazebo, dan kedai saat sore, dan ke asrama saat malam; Asatidz di sekitar kelas dan ruang tamu; OSPEN berkeliling; Mudir di sekitar ruang tamu dan masjid; Pegawai di kedai, pos, dan gudang. Asrama putra dan putri hanya didatangi sisinya sendiri.
+- Ditandai di layar dengan nama redup dan lingkaran kecil (◦), tidak dihitung dalam jumlah orang, tidak mengobrol, tidak mengerjakan misi, dan posisinya tidak berlaku untuk misi kunjungan.
+- Hanya dijalankan selama ada pemain sungguhan di dunia itu. Begitu pemiliknya masuk, karakternya diganti dirinya sendiri; saat ia keluar, karakternya meneruskan dari tempat terakhir setelah 15 detik.
+- Paling banyak `BOT_MAX_PER_WORLD` (bawaan 20) per dunia; `0` mematikannya. Pemain bisa mematikan karakternya sendiri di lobi (Privasi dan dataku), dan akun yang dihapus langsung hilang.
+
 Pesan di `/ws` berupa JSON. Dari pemain: `gerak {x,z,d,m}`, `obrol {teks}`, `bisukan {id,menit}`, `hapus {id,at}`, `lapor {id,at}`.
+Kartu pemain di `halo.pemain` dan `masuk` membawa `bot: true` untuk karakter yang berjalan sendiri.
 Dari server: `halo` (termasuk `tingkat`, yaitu tingkat tiap peran), `masuk`, `ubah` (pemain yang sama masuk lagi dengan kartu baru), `keluar`, `posisi` (dikirim 10 kali sedetik), `obrol`, `hapus`, `laporan`, `info`, `tolak`.
 Posisi dibatasi sama dengan batas gerak di peta: x dari -170 sampai 170, z dari -150 sampai 150.
 
@@ -99,6 +121,8 @@ Posisi dibatasi sama dengan batas gerak di peta: x dari -170 sampai 170, z dari 
 - Lencana: Langkah Pertama, Santri Rajin, Bintang Kuis, Penjelajah Pondok, 100 Poin, 500 Poin.
 - Peringkat per dunia (putra atau putri), hanya santri dan OSPEN.
 - Asatidz dan Mudir membuat, mengubah, dan menghapus misi di lobi (bagian **Kelola misi dan kuis**), serta melihat hasil tiap santri.
+- **OSPEN mengusulkan misi** di lobi (bagian **Usulkan misi dan kuis**). Usulan baru tampil ke pemain setelah **disetujui Asatidz atau Mudir**, yang melihat soal beserta kuncinya, boleh merapikannya dulu, atau menolaknya dengan alasan. Batasnya: hanya untuk dunia OSPEN itu sendiri (putra atau putri), paling banyak 10 poin per misi, dan paling banyak 10 usulan yang menunggu. Usulan yang ditolak bisa diperbaiki dan otomatis masuk antrean lagi; usulan yang sudah disetujui hanya bisa diubah atau dihapus Asatidz atau Mudir. OSPEN tidak melihat nilai santri.
+- **Pembuat misi tidak mendapat poin dari misinya sendiri** (berlaku untuk semua peran): ia hanya bisa melihat soalnya.
 - Saat pertama dijalankan, server mengisi contoh misi: Adab di Masjid, Fardhu Wudhu, Dasar Informatika, Pancasila, dan kunjungan ke 6 tempat. Contoh ini bisa diubah atau dihapus.
 
 ## Avatar sesuai peran
@@ -147,22 +171,26 @@ Kebijakan lengkap ada di halaman `/privasi` (file `web/privasi.html`). Ringkasny
 - Obrolan dan posisi di peta tidak disimpan ke disk. Riwayat 40 pesan terakhir hanya ada di memori server.
 - Saringan obrolan (`server/src/privacy.js`): kata kasar disamarkan; email, tautan, dan nomor telepon disembunyikan (Mudir dan Asatidz boleh tautan). Nomor telepon mencakup HP dan telepon rumah dengan atau tanpa pemisah (08…, 021…, 62…, +kode negara, 8xx… tanpa nol), angka yang dieja satu per satu, dan deretan 11 angka atau lebih (misalnya NIK). Tanggal, jam, jumlah uang, daftar angka pendek, dan nomor induk tidak ikut tersembunyi, dan kata yang kebetulan mirip akhiran situs ("selesai.mereka") tidak dianggap tautan.
 - Kata "anjing" dan "babi" dibiarkan hanya bila pesannya memuat kata pelajaran (najis, haram, hewan, dan sejenisnya) **dan** tidak ada kata sapaan di dalamnya ("kamu", "lu", "dasar", "si"). Saat ragu, saringan memilih menyamarkan. Ini aturan sederhana yang bisa diakali (misalnya dengan menyebut nama orang), jadi bukan pengganti moderator dan tombol lapor. Pemain bisa **lapor** pesan; laporan dikirim ke moderator di dunia yang sama, atau disimpan di memori sampai ada moderator yang masuk.
-- Di lobi, bagian **Privasi dan dataku**: unduh data sendiri (`GET /api/saya/data`), sembunyikan nama dari peringkat (`POST /api/saya/privasi`), dan hapus data (`POST /api/saya/hapus {"konfirmasi":"HAPUS"}`).
+- Di lobi, bagian **Privasi dan dataku**: unduh data sendiri (`GET /api/saya/data`), sembunyikan nama dari peringkat atau karakter saat tidak bermain (`POST /api/saya/privasi {"sembunyikanPeringkat": true}` atau `{"sembunyikanKarakter": true}`), dan hapus data (`POST /api/saya/hapus {"konfirmasi":"HAPUS"}`).
 - `DATA_RETENTION_DAYS` di `.env` menghapus otomatis data pemain yang lama tidak masuk (0 = tidak pernah).
 
 ## Alamat
 
 | Alamat | Isi |
 |---|---|
-| `GET /` | lobi: masuk, peran, panel Mudir |
-| `GET /peta` | peta 3D SantriQuest - NURUL HAYAH 4, dengan main bareng |
+| `GET /` | pintu masuk: yang sudah masuk diantar ke `/peta`, yang belum melihat halaman masuk |
+| `GET /lobi` | lobi: profil, privasi, kelola misi, panel Mudir |
+| `GET /peta` | peta 3D SantriQuest - NURUL HAYAH 4, dengan main bareng (hanya untuk yang sudah masuk) |
 | `GET /ws?dunia=L` | saluran main bareng (WebSocket) |
 | `GET /masuk/carios`, `GET /masuk` | alur masuk Carios |
+| `POST /api/masuk/kode` | aplikasi Android menukar kode Carios menjadi sesi |
+| `GET /api/config` | keterangan umum server; bisa dibaca dari alamat lain, berisi `satuPintu: true` |
 | `GET /api/saya` | data pemain yang sedang masuk |
 | `POST /api/keluar` | keluar |
 | `GET /api/misi?gedung=…`, `POST /api/misi/:id/jawab`, `POST /api/misi/:id/kunjungi` | misi untuk pemain |
 | `GET /api/prestasi`, `GET /api/peringkat?dunia=L` | poin, lencana, peringkat |
-| `GET/POST /api/kelola/misi`, `POST /api/kelola/misi/:id`, `…/hapus`, `GET …/hasil` | kelola misi (Asatidz, Mudir) |
+| `GET/POST /api/kelola/misi`, `POST /api/kelola/misi/:id`, `…/hapus`, `GET …/hasil` | kelola misi (Asatidz, Mudir); OSPEN hanya usulannya sendiri, tanpa hasil |
+| `POST /api/kelola/misi/:id/setujui`, `…/tolak {"alasan": "…"}` | memutuskan usulan misi dari OSPEN (Asatidz, Mudir) |
 | `GET /api/peta`, `POST /api/peta/terbitkan`, `GET /api/peta/riwayat`, `POST /api/peta/kembalikan` | peta resmi (terbitkan dan riwayat: Mudir) |
 | `POST /api/peta/usul`, `GET /api/peta/usulanku`, `GET /api/peta/usulan`, `POST /api/peta/usulan/:id/setujui\|tolak` | usulan bangunan |
 | `GET /api/admin/pemain`, `POST /api/admin/pemain/:id` | panel Mudir (`{ "role": "ospen" \| null, "side": "L" \| "P" \| null }`) |

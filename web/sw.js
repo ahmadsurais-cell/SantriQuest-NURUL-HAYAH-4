@@ -1,25 +1,36 @@
 /* Service worker SantriQuest: aplikasi bisa dipasang dan peta tetap terbuka tanpa sinyal (main sendiri).
    Data pemain (/api), masuk (/masuk), dan main bareng (/ws) tidak pernah disimpan di perangkat. */
-const VERSI = 'santriquest-3';
-const AWAL = ['/', '/peta', '/manifest.webmanifest', '/web/lobi.css', '/web/lobi.js', '/web/kelola.js', '/web/pasang.js', '/web/avatar.js',
+const VERSI = 'santriquest-4';
+const AWAL = ['/lobi', '/peta', '/manifest.webmanifest', '/web/lobi.css', '/web/lobi.js', '/web/kelola.js', '/web/pasang.js', '/web/avatar.js',
   '/web/main-bareng.js', '/web/misi.js', '/web/bangun.js', '/privasi', '/web/ikon/ikon-192.png', '/web/ikon/ikon-512.png'];
+/** Yang boleh disimpan: jawaban berhasil dari alamat itu sendiri. Jawaban hasil pengalihan (misalnya / ke /peta, atau /peta ke
+    halaman masuk) tidak disimpan, karena peramban menolak memakainya lagi untuk membuka halaman. */
+const layak = res => res.ok && res.type === 'basic' && !res.redirected;
 
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSI).then(c => c.addAll(AWAL)).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => {
+  // Tiap berkas diambil sendiri-sendiri: satu yang gagal atau dialihkan tidak membatalkan pemasangan.
+  e.waitUntil(caches.open(VERSI)
+    .then(c => Promise.all(AWAL.map(u => fetch(u, { credentials: 'same-origin' }).then(res => (layak(res) ? c.put(u, res) : null)).catch(() => null))))
+    .then(() => self.skipWaiting()));
+});
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSI).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+/** Simpanan pertama yang ada dari beberapa alamat, berurutan. */
+const pertama = list => list.reduce((p, u) => p.then(r => r || caches.match(u)), Promise.resolve(undefined));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   if (/^\/(api|masuk|ws)(\/|$)/.test(url.pathname)) return;
   // Utamakan jaringan supaya selalu terbaru; pakai simpanan hanya saat tidak ada sinyal.
   e.respondWith(fetch(e.request).then(res => {
-    if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(VERSI).then(c => c.put(e.request, copy)); }
+    if (layak(res)) { const copy = res.clone(); caches.open(VERSI).then(c => c.put(e.request, copy)); }
     return res;
-  }).catch(() => caches.match(e.request).then(r => {
-    if (r) return r;
-    // Halaman pengganti hanya untuk perpindahan halaman. Skrip atau gambar yang tidak tersimpan tidak boleh dijawab dengan HTML.
-    if (e.request.mode === 'navigate') return caches.match(url.pathname === '/peta' ? '/peta' : '/').then(page => page || Response.error());
-    return Response.error();
-  })));
+  }).catch(() => {
+    // Tanpa sinyal. Skrip atau gambar yang tidak tersimpan tidak boleh dijawab dengan HTML; halaman pengganti hanya untuk perpindahan halaman.
+    if (e.request.mode !== 'navigate') return caches.match(e.request).then(r => r || Response.error());
+    // Alamat utama biasanya mengalihkan ke peta, jadi tanpa sinyal peta yang tersimpan lebih dulu ditawarkan.
+    const urut = url.pathname === '/' ? ['/peta', '/', '/lobi'] : [e.request.url, '/peta', '/lobi'];
+    return pertama(urut).then(r => r || Response.error());
+  }));
 });

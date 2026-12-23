@@ -14,6 +14,8 @@ export const BADGES = [
 
 /** Kuis dihitung selesai bila nilai terbaiknya minimal separuh soal benar; kunjungan selesai begitu tercatat. */
 export const PASS_RATIO = 0.5;
+/** Batas untuk misi usulan OSPEN: poin tiap misi, dan jumlah usulan yang boleh menunggu sekaligus. */
+export const PROPOSAL_MAX_POINTS = 10, PROPOSAL_MAX_PENDING = 10;
 
 /** Tempat bernomor dari sebuah layout peta. Hanya tempat bernomor dan bernama yang bisa diberi misi. */
 export function placesOf(layout) {
@@ -111,22 +113,33 @@ export function createMissions(db, source, mudirUsernames) {
     CREATE INDEX IF NOT EXISTS attempts_player ON attempts (player_id, mission_id);
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
   `);
+  // Kolom tambahan untuk data lama. Misi usulan OSPEN menunggu persetujuan Asatidz atau Mudir sebelum tampil:
+  // status 'aktif' (tampil ke pemain), 'menunggu' (belum diperiksa), atau 'ditolak' (dikembalikan ke pengusul dengan catatan).
+  const cols = sql.prepare('PRAGMA table_info(missions)').all().map(c => c.name);
+  if (!cols.includes('status')) sql.exec("ALTER TABLE missions ADD COLUMN status TEXT NOT NULL DEFAULT 'aktif'");
+  if (!cols.includes('reviewed_by')) sql.exec('ALTER TABLE missions ADD COLUMN reviewed_by INTEGER');
+  if (!cols.includes('review_note')) sql.exec('ALTER TABLE missions ADD COLUMN review_note TEXT');
   if (!sql.prepare("SELECT 1 FROM meta WHERE key = 'seeded'").get()) {
     const now = Date.now(), ins = sql.prepare('INSERT INTO missions (building, title, kind, questions, points, world, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)');
     for (const m of SEED) if (places.has(m.building)) ins.run(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, now, now);
     sql.prepare("INSERT INTO meta (key, value) VALUES ('seeded', '1')").run();
   }
   const q = {
-    active: sql.prepare('SELECT * FROM missions WHERE active = 1 ORDER BY building, id'),
+    active: sql.prepare("SELECT * FROM missions WHERE active = 1 AND status = 'aktif' ORDER BY building, id"),
+    pending: sql.prepare(`SELECT m.*, p.name AS author FROM missions m LEFT JOIN players p ON p.id = m.created_by
+      WHERE m.active = 1 AND m.status = 'menunggu' ORDER BY m.updated_at, m.id`),
+    byAuthor: sql.prepare('SELECT * FROM missions WHERE active = 1 AND created_by = ? ORDER BY id DESC'),
+    pendingBy: sql.prepare("SELECT COUNT(*) AS n FROM missions WHERE active = 1 AND created_by = ? AND status = 'menunggu'"),
+    review: sql.prepare('UPDATE missions SET status = ?, reviewed_by = ?, review_note = ?, updated_at = ? WHERE id = ? RETURNING *'),
     one: sql.prepare('SELECT * FROM missions WHERE id = ?'),
-    insert: sql.prepare('INSERT INTO missions (building, title, kind, questions, points, world, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *'),
-    update: sql.prepare('UPDATE missions SET building = ?, title = ?, kind = ?, questions = ?, points = ?, world = ?, updated_at = ? WHERE id = ? RETURNING *'),
+    insert: sql.prepare('INSERT INTO missions (building, title, kind, questions, points, world, created_by, created_at, updated_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *'),
+    update: sql.prepare('UPDATE missions SET building = ?, title = ?, kind = ?, questions = ?, points = ?, world = ?, updated_at = ?, status = COALESCE(?, status) WHERE id = ? RETURNING *'),
     retire: sql.prepare('UPDATE missions SET active = 0, updated_at = ? WHERE id = ?'),
     attempt: sql.prepare('INSERT INTO attempts (mission_id, player_id, correct, total, points, at) VALUES (?, ?, ?, ?, ?, ?)'),
     best: sql.prepare('SELECT MAX(points) AS points, MAX(correct * 1.0 / total) AS ratio, MAX(at) AS last FROM attempts WHERE player_id = ? AND mission_id = ?'),
     bestAll: sql.prepare(`SELECT a.player_id, a.mission_id, MAX(a.points) AS points, MAX(a.correct = a.total) AS perfect,
         MAX(a.correct * 1.0 / MAX(a.total, 1)) AS ratio, m.kind, m.building
-      FROM attempts a JOIN missions m ON m.id = a.mission_id WHERE m.active = 1 GROUP BY a.player_id, a.mission_id`),
+      FROM attempts a JOIN missions m ON m.id = a.mission_id WHERE m.active = 1 AND m.status = 'aktif' GROUP BY a.player_id, a.mission_id`),
     mine: sql.prepare(`SELECT a.correct, a.total, a.points, a.at, m.title, m.kind, m.building FROM attempts a JOIN missions m ON m.id = a.mission_id WHERE a.player_id = ? ORDER BY a.at`),
     results: sql.prepare(`SELECT a.player_id, p.name, p.username, MAX(a.correct) AS correct, MAX(a.total) AS total, MAX(a.points) AS points, COUNT(*) AS tries, MAX(a.at) AS last
       FROM attempts a JOIN players p ON p.id = a.player_id WHERE a.mission_id = ? GROUP BY a.player_id ORDER BY points DESC, lower(p.name)`)
@@ -147,6 +160,8 @@ export function createMissions(db, source, mudirUsernames) {
   }
   const badges = s => BADGES.filter(b => b.test(s)).map(({ id, name, desc }) => ({ id, name, desc }));
   const forWorld = (m, w) => m.world === 'semua' || w.includes(m.world);
+  /** Misi untuk layar kelola: nama tempatnya, dan apakah tempat itu masih ada di peta resmi. */
+  const decorate = m => ({ ...m, place: places.get(m.building)?.name ?? 'Tempat sudah tidak ada di peta', missing: !places.has(m.building) });
 
   return {
     /** Misi untuk pemain, tanpa kunci jawaban. */
@@ -154,7 +169,8 @@ export function createMissions(db, source, mudirUsernames) {
       // Misi yang tempatnya sudah tidak ada di peta resmi tidak ditawarkan ke pemain; pembuatnya masih melihatnya di Kelola misi.
       return q.active.all().map(parse).filter(m => places.has(m.building) && forWorld(m, me.worlds) && (!building || m.building === building)).map(m => {
         const b = q.best.get(player.id, m.id);
-        return { id: m.id, building: m.building, place: places.get(m.building)?.name ?? m.building, title: m.title, kind: m.kind, points: m.points, world: m.world,
+        // `own`: misi buatan pemain ini sendiri. Pembuat boleh melihat soalnya, tetapi tidak mendapat poin darinya.
+        return { id: m.id, building: m.building, place: places.get(m.building)?.name ?? m.building, title: m.title, kind: m.kind, points: m.points, world: m.world, own: m.created_by === player.id,
           questions: m.questions.map(x => ({ q: x.q, options: x.options })),
           best: b.last ? { points: b.points, ratio: b.ratio } : null };
       });
@@ -194,9 +210,15 @@ export function createMissions(db, source, mudirUsernames) {
       return { top: shown.slice(0, 20).map((x, i) => ({ rank: i + 1, ...x })), mine: mine ? { rank: rank >= 0 ? rank + 1 : null, ...mine } : null };
     },
     // Untuk Asatidz dan Mudir.
-    all: () => q.active.all().map(parse).map(m => ({ ...m, place: places.get(m.building)?.name ?? 'Tempat sudah tidak ada di peta', missing: !places.has(m.building) })),
-    create(by, m) { const now = Date.now(); return parse(q.insert.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, by, now, now)); },
-    update(id, m) { return parse(q.update.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, Date.now(), id)); },
+    all: () => q.active.all().map(parse).map(decorate),
+    create(by, m, status = 'aktif') { const now = Date.now(); return parse(q.insert.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, by, now, now, status)); },
+    /** `status` null berarti statusnya tetap; pengusul yang mengubah usulannya mengirim 'menunggu' supaya diperiksa lagi. */
+    update(id, m, status = null) { return parse(q.update.get(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, Date.now(), status, id)); },
+    // Usulan misi dari OSPEN.
+    pending: () => q.pending.all().map(parse).map(decorate),
+    byAuthor: playerId => q.byAuthor.all(playerId).map(parse).map(decorate),
+    pendingCount: playerId => q.pendingBy.get(playerId).n,
+    review(id, by, approve, note) { return parse(q.review.get(approve ? 'aktif' : 'ditolak', by, note || null, Date.now(), id)); },
     retire(id) { q.retire.run(Date.now(), id); },
     results: id => q.results.all(id),
     /** Semua jawaban dan kunjungan seorang pemain, untuk fitur Unduh dataku. */

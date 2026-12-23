@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.DocumentsContract
 import android.util.Base64
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -17,6 +18,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -25,9 +27,13 @@ import java.security.SecureRandom
 import kotlin.concurrent.thread
 
 /**
- * SantriQuest untuk Android: membuka peta SantriQuest - NURUL HAYAH 4 yang ada di dalam aplikasi,
- * yang hanya bisa dimainkan setelah "Masuk dengan Carios" (OpenID Connect + PKCE, tanpa client secret).
- * Halaman Carios dibuka di peramban atau aplikasi Carios, bukan di WebView.
+ * SantriQuest untuk Android.
+ *
+ * Satu pintu: bila server game (BuildConfig.SERVER_URL) hidup, aplikasi membuka server itu, sehingga yang masuk langsung
+ * berada di peta bersama pemain lain. "Masuk dengan Carios" (OpenID Connect + PKCE, tanpa client secret) tetap dibuka di
+ * peramban atau aplikasi Carios, bukan di WebView; kode yang kembali ditukar oleh server, yang memberi sesinya.
+ *
+ * Tanpa sambungan ke server, aplikasi memakai peta yang dibawa di dalam APK (main sendiri), seperti sebelumnya.
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -40,6 +46,11 @@ class MainActivity : Activity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     /** Isi file yang sedang menunggu pemain memilih tempat menyimpan (menu Berkas > Unduh). */
     private var pendingSave: ByteArray? = null
+    /** Benar bila WebView sedang membuka server game, bukan peta di dalam aplikasi. */
+    private var serverMode = false
+    /** Sedang menukar kode masuk: pemeriksaan server di latar tidak boleh memindahkan halaman di tengah jalan. */
+    private var loggingIn = false
+    private val serverHost: String? by lazy { Uri.parse(BuildConfig.SERVER_URL).host }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,10 +68,28 @@ class MainActivity : Activity() {
         web.webChromeClient = Chrome()
         web.webViewClient = Client()
         web.addJavascriptInterface(Bridge(), "SantriQuestAndroid")
+        CookieManager.getInstance().setAcceptCookie(true)
         loadMap()
         // Hanya saat aplikasi benar-benar baru dibuka. Bila layar dibuat ulang oleh sistem, intent lama dari Carios
         // sudah pernah diproses dan tidak boleh diproses lagi (hasilnya pesan "Masuk gagal" yang keliru).
         if (savedInstanceState == null) handleCallback(intent)
+        probeServer()
+    }
+
+    /** Memeriksa di latar apakah server game hidup; bila ya, aplikasi pindah ke sana. Bila tidak, peta di dalam aplikasi tetap dipakai. */
+    private fun probeServer() {
+        thread {
+            val alive = try { JSONObject(fetchText("${BuildConfig.SERVER_URL}/api/config")).optBoolean("satuPintu") } catch (_: Exception) { false }
+            if (alive) runOnUiThread { if (!serverMode && !loggingIn && !isFinishing) openServer("/") }
+        }
+    }
+
+    /** Membuka halaman di server game. Sesi tersimpan sebagai cookie, jadi yang sudah masuk langsung diantar server ke peta. */
+    private fun openServer(path: String) {
+        serverMode = true
+        pageReady = false
+        queuedScripts.clear()
+        web.loadUrl(BuildConfig.SERVER_URL + (if (path.startsWith("/")) path else "/"))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -128,8 +157,21 @@ class MainActivity : Activity() {
             return
         }
         notifyPage("window.onCariosBusy&&onCariosBusy(true)")
+        loggingIn = true
         thread {
             try {
+                // Satu pintu: kode ditukar oleh server game, yang langsung memberi sesi. Hanya bila server tidak bisa
+                // dihubungi sama sekali, kode ditukar di sini dan permainan berjalan sendiri dengan peta di dalam aplikasi.
+                val session = try { exchangeOnServer(code, verifier) } catch (_: IOException) { null }
+                if (session != null) {
+                    runOnUiThread {
+                        loggingIn = false
+                        storeSession(session)
+                        openServer(session.optString("tujuan", "/"))
+                        Toast.makeText(this, "Masuk sebagai ${session.optString("nama", "pengguna Carios")}", Toast.LENGTH_SHORT).show()
+                    }
+                    return@thread
+                }
                 val token = JSONObject(post("${BuildConfig.CARIOS_URL}/oauth/token", mapOf(
                     "grant_type" to "authorization_code",
                     "client_id" to BuildConfig.CARIOS_CLIENT_ID,
@@ -147,13 +189,66 @@ class MainActivity : Activity() {
                 if (profile.optString("sub").isBlank()) throw IllegalStateException("akun tanpa ID")
                 prefs.edit().putString("profile", profile.toString()).apply()
                 runOnUiThread {
+                    loggingIn = false
                     notifyPage("window.onCariosProfile&&onCariosProfile(${profile})")
                     Toast.makeText(this, "Masuk sebagai ${profile.optString("name", "pengguna Carios")}", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
-                runOnUiThread { showError("Masuk gagal: ${e.message ?: "tidak ada sambungan"}") }
+                runOnUiThread { loggingIn = false; showError("Masuk gagal: ${e.message ?: "tidak ada sambungan"}") }
             }
         }
+    }
+
+    /**
+     * Menukar kode Carios di server game. Mengembalikan jawaban server (sesi, cookie, umur, tujuan, nama).
+     * IOException berarti server tidak bisa dihubungi (pemanggil boleh memakai jalan cadangan);
+     * galat lain berarti server menjawab dan menolak, jadi tidak ada jalan cadangan.
+     */
+    private fun exchangeOnServer(code: String, verifier: String): JSONObject {
+        val body = JSONObject().put("code", code).put("verifier", verifier).put("redirect", BuildConfig.CARIOS_REDIRECT).toString()
+        val c = URL("${BuildConfig.SERVER_URL}/api/masuk/kode").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.connectTimeout = 8000
+        c.readTimeout = 20000
+        c.setRequestProperty("Content-Type", "application/json")
+        c.setRequestProperty("Accept", "application/json")
+        c.setRequestProperty("X-SantriQuest", "1")
+        c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val status = c.responseCode
+        val text = (if (status in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        c.disconnect()
+        val json = try { JSONObject(text) } catch (_: Exception) { null }
+        if (status in 200..299 && json != null && json.optBoolean("ok")) return json
+        val why = json?.optString("error", "") ?: ""
+        // Jawaban galat yang bukan dari program game (misalnya 502 dari perantara saat servernya mati) sama dengan tidak terhubung.
+        if (why.isBlank()) throw IOException("server tidak menjawab (HTTP $status)")
+        throw IllegalStateException(when (why) {
+            "code" -> "kode masuk tidak berlaku lagi, coba sekali lagi"
+            "carios_unreachable" -> "server tidak bisa menghubungi Carios"
+            "alamat_kembali", "app_secret" -> "aplikasi ini belum terdaftar dengan benar di server"
+            else -> "server menolak ($why)"
+        })
+    }
+
+    /** Menyimpan sesi dari server sebagai cookie WebView, supaya halaman server langsung mengenali pemainnya. */
+    private fun storeSession(session: JSONObject) {
+        val name = session.optString("cookie")
+        val value = session.optString("sesi")
+        val seconds = session.optLong("umur", 0)
+        if (!Regex("^[A-Za-z0-9_]{1,40}$").matches(name) || !Regex("^[A-Za-z0-9_-]{20,200}$").matches(value) || seconds <= 0) return
+        val cookies = CookieManager.getInstance()
+        cookies.setCookie(BuildConfig.SERVER_URL, "$name=$value; Path=/; Max-Age=$seconds; Secure; HttpOnly; SameSite=Lax")
+        cookies.flush()
+    }
+
+    /** Mengambil teks dari sebuah alamat (dipakai untuk memeriksa server). */
+    private fun fetchText(url: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 6000
+        c.readTimeout = 6000
+        c.setRequestProperty("Accept", "application/json")
+        return read(c)
     }
 
     private fun showError(message: String) {
@@ -299,8 +394,18 @@ class MainActivity : Activity() {
 
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            // Peta tidak berpindah halaman; tautan apa pun dibuka di luar aplikasi.
-            try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: ActivityNotFoundException) {}
+            val url = request.url
+            // Halaman server game tetap di dalam aplikasi. Masuk dengan Carios dijalankan aplikasi sendiri
+            // (peramban atau aplikasi Carios), bukan di dalam WebView.
+            if (url.scheme == "https" && serverHost != null && url.host == serverHost) {
+                if (url.path == "/masuk/carios") {
+                    login()
+                    return true
+                }
+                return false
+            }
+            // Tautan lain dibuka di luar aplikasi.
+            try { startActivity(Intent(Intent.ACTION_VIEW, url)) } catch (_: ActivityNotFoundException) {}
             return true
         }
 
@@ -328,7 +433,14 @@ class MainActivity : Activity() {
         onWindowFocusChanged(hasWindowFocus())
     }
 
-    override fun onPause() { super.onPause(); web.onPause() }
+    /** Tombol kembali: mundur di dalam halaman server (misalnya dari lobi ke peta) sebelum menutup aplikasi. */
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (serverMode && web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    override fun onPause() { super.onPause(); web.onPause(); CookieManager.getInstance().flush() }
     override fun onResume() { super.onResume(); web.onResume() }
 
     companion object {

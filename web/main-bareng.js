@@ -12,6 +12,7 @@
   #mb .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   #mb .pill{background:rgba(255,255,255,.92);border-radius:999px;padding:5px 10px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:600;color:#123326}
   #mb .pill a{color:#0E7A4F}
+  #mb a.pill{text-decoration:none;color:#0E7A4F}
   #mb .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#aaa;margin-right:6px;vertical-align:middle}
   #mb .dot.on{background:#1fa463}
   #mb button{padding:6px 10px;font-size:12px;border-radius:10px}
@@ -26,6 +27,7 @@
   #mb-form input{flex:1;min-width:0;border:0;padding:9px 10px;font:inherit;font-size:16px;background:transparent;outline:none}
   #mb-form button{border-radius:0;box-shadow:none;background:#0E7A4F;color:#fff}
   .lbl.mb-tag{font-size:11px;padding:2px 7px;border-width:1px}
+  .lbl.mb-tag.mb-bot{background:rgba(70,70,70,.55)!important;border-color:transparent;font-weight:600;font-size:10.5px}
   .mb-say{position:absolute;left:0;top:0;max-width:200px;white-space:normal;background:#fff;color:#1b1b1b;font-size:12px;padding:5px 9px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.25);transform:translate(-50%,-100%)}
   body.mb-on #b-char{display:none!important}`;
   document.head.appendChild(css);
@@ -33,6 +35,7 @@
   const box = document.createElement('div');
   box.id = 'mb';
   box.innerHTML = `<div class="bar"><span class="pill"><span class="dot"></span><span id="mb-stat">Menyambung…</span></span>
+    <a id="mb-lobi" class="pill" href="/lobi" title="Profil, privasi, dan kelola misi">Lobi</a>
     <button id="mb-world" hidden></button><button id="mb-open" hidden>Obrolan<span class="badge" hidden>0</span></button></div>
     <div id="mb-chat" hidden><div id="mb-log" aria-live="polite"></div>
     <form id="mb-form"><input maxlength="200" placeholder="Tulis pesan, Enter untuk kirim" aria-label="Pesan obrolan" enterkeyhint="send"><button>Kirim</button></form></div>`;
@@ -93,8 +96,9 @@
     obj.position.set(p.x, 0, p.z); obj.rotation.y = p.d || 0;
     scene.add(obj);
     const tag = document.createElement('div');
-    tag.className = 'lbl mb-tag'; tag.textContent = p.name;
-    tag.style.background = ROLE_COL[p.role] || '#555'; tag.title = p.roleLabel;
+    // Karakter pemain yang sedang tidak bermain: label redup dengan lingkaran kecil di depan nama.
+    tag.className = p.bot ? 'lbl mb-tag mb-bot' : 'lbl mb-tag'; tag.textContent = p.bot ? '◦ ' + p.name : p.name;
+    tag.style.background = ROLE_COL[p.role] || '#555'; tag.title = p.bot ? `${p.roleLabel} · sedang tidak bermain` : p.roleLabel;
     labelBox.appendChild(tag);
     const o = { p, obj, tag, bubble: null, bubbleT: 0, x: p.x, z: p.z, d: p.d || 0, tx: p.x, tz: p.z, td: p.d || 0, m: 0, walk: 0 };
     others.set(p.id, o);
@@ -113,7 +117,9 @@
   function clearOthers() { [...others.keys()].forEach(dropOther); }
   function updateStat() {
     if (!ws || ws.readyState !== 1) return;
-    stat.textContent = `${WORLD[world]} · ${others.size + 1} orang`;
+    // Yang dihitung hanya pemain yang sungguh sedang bermain, bukan karakter yang berjalan sendiri.
+    let n = 1; for (const o of others.values()) if (!o.p.bot) n++;
+    stat.textContent = `${WORLD[world]} · ${n} orang`;
   }
 
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
@@ -158,12 +164,18 @@
         m.pemain.forEach(makeOther); m.obrolan.forEach(x => chatLine(x, true));
         unread = 0; badge.hidden = true;
         sys(`Kamu masuk ${WORLD[world]} sebagai ${me.roleLabel}.`);
+        if (m.pemain.some(p => p.bot)) sys('Nama redup bertanda ◦ adalah karakter pemain yang sedang tidak bermain.');
         btnOpen.hidden = false;
         input.disabled = !me.can.includes('obrolan');
         input.placeholder = input.disabled ? 'Peranmu belum bisa mengobrol' : 'Tulis pesan, Enter untuk kirim';
-      } else if (m.t === 'masuk') { if (!others.has(m.p.id)) makeOther(m.p); sys(`${m.p.name} (${m.p.roleLabel}) masuk.`); }
+      } else if (m.t === 'masuk') {
+        // Karakter yang berjalan sendiri muncul dan pergi tanpa kabar; hanya pemain sungguhan yang diumumkan.
+        if (others.has(m.p.id)) dropOther(m.p.id);
+        makeOther(m.p);
+        if (!m.p.bot) sys(`${m.p.name} (${m.p.roleLabel}) masuk.`);
+      }
       else if (m.t === 'ubah') { dropOther(m.p.id); makeOther(m.p); }   // pemain yang sama masuk lagi, mungkin dengan peran atau avatar baru
-      else if (m.t === 'keluar') { const o = others.get(m.id); if (o) sys(`${o.p.name} keluar.`); dropOther(m.id); }
+      else if (m.t === 'keluar') { const o = others.get(m.id); if (o && !o.p.bot) sys(`${o.p.name} keluar.`); dropOther(m.id); }
       else if (m.t === 'posisi') {
         for (const [id, x, z, d, mv] of m.d) { const o = others.get(id); if (o) { o.tx = x; o.tz = z; o.td = d; o.m = mv; } }
       } else if (m.t === 'obrol') chatLine(m);
