@@ -172,6 +172,114 @@
   </div>
 </div>
 
+<script data-sq="1">
+/* Masuk dengan Carios di versi website (GitHub Pages): OpenID Connect + PKCE, tanpa client secret.
+   Di APK Android, tombolnya dibuat aplikasi sendiri, jadi bagian ini tidak berjalan. */
+(function () {
+  if (window.SantriQuestAndroid || !window.crypto || !crypto.subtle) return;
+  var CARIOS = 'https://cariosin.com', CLIENT = '1hgqb7pytswx8sggnw2ykxnh', SCOPE = 'openid profile username picture';
+  var REDIRECT = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
+  if (location.origin + location.pathname.replace(/[^/]*$/, '') !== REDIRECT) return;
+  var KEY = 'sq_carios_profile', ROLE = { guru: 'Asatidz', santri: 'Santri', pegawai: 'Pegawai', ospen: 'OSPEN' }, SIDE = { L: 'Putra', P: 'Putri' };
+  var st = document.createElement('style');
+  st.id = 'carios-css';
+  st.textContent =
+    '#carios{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);z-index:12;' +
+    'display:flex;align-items:center;gap:8px;min-height:40px;max-width:70vw;padding:4px 14px 4px 6px;border-radius:22px;border:0;' +
+    'background:#8a1c50;color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 3px 8px rgba(0,0,0,.25);text-align:left;cursor:pointer}' +
+    '#carios img,#carios .awal{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}' +
+    '#carios .awal{display:flex;align-items:center;justify-content:center;background:#0E7A4F;color:#fff;font-weight:800}' +
+    '#carios.on{background:rgba(255,255,255,.95);color:#10231B}' +
+    '#carios small{display:block;font-weight:500;font-size:11px;color:#4A5B52}' +
+    '#carios b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '#carios[disabled]{opacity:.7}' +
+    '@media (max-height:430px){#carios{top:calc(max(10px,env(safe-area-inset-top)) + 52px);min-height:34px;font-size:12px}}';
+  document.head.appendChild(st);
+  var b = document.createElement('button');
+  b.id = 'carios';
+  b.type = 'button';
+  document.body.appendChild(b);
+  var me = null;
+  function say(t) { if (window.SQ && SQ.toast) SQ.toast(t); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function rnd(n) { return b64(crypto.getRandomValues(new Uint8Array(n))); }
+
+  function render(p) {
+    me = p || null;
+    window.SantriQuestCarios = me;
+    b.disabled = false;
+    b.textContent = '';
+    if (!me) {
+      b.className = '';
+      var ic = el('img'); ic.src = CARIOS + '/icon.svg'; ic.alt = '';
+      ic.style.background = 'transparent'; ic.style.width = '24px'; ic.style.height = '24px';
+      ic.onerror = function () { ic.remove(); };
+      b.appendChild(ic);
+      b.appendChild(el('span', '', 'Masuk dengan Carios'));
+      return;
+    }
+    b.className = 'on';
+    var name = me.name || me.preferred_username || 'Pengguna Carios';
+    if (me.picture) {
+      var img = el('img'); img.src = me.picture; img.alt = '';
+      img.onerror = function () { img.replaceWith(el('span', 'awal', name.charAt(0).toUpperCase())); };
+      b.appendChild(img);
+    } else b.appendChild(el('span', 'awal', name.charAt(0).toUpperCase()));
+    var t = el('span');
+    t.appendChild(el('b', '', name));
+    var info = [ROLE[me.carios_role], SIDE[me.carios_side]].filter(Boolean).join(' · ');
+    t.appendChild(el('small', '', info || (me.preferred_username ? '@' + me.preferred_username : 'Akun Carios')));
+    b.appendChild(t);
+  }
+
+  async function login() {
+    var verifier = rnd(48), state = rnd(24);
+    var challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    sessionStorage.setItem('sq_pkce', JSON.stringify({ verifier: verifier, state: state }));
+    var q = new URLSearchParams({ response_type: 'code', client_id: CLIENT, redirect_uri: REDIRECT, scope: SCOPE, state: state, code_challenge: challenge, code_challenge_method: 'S256' });
+    location.assign(CARIOS + '/oauth/authorize?' + q.toString());
+  }
+
+  async function finish(params) {
+    history.replaceState(null, '', REDIRECT);
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem('sq_pkce') || 'null'); } catch (e) { saved = null; }
+    sessionStorage.removeItem('sq_pkce');
+    if (params.get('error')) { say(params.get('error') === 'access_denied' ? 'Masuk dibatalkan.' : 'Carios menolak: ' + params.get('error')); return; }
+    if (!saved || params.get('state') !== saved.state) { say('Masuk gagal. Coba tekan Masuk dengan Carios sekali lagi.'); return; }
+    b.disabled = true; b.textContent = 'Masuk…';
+    try {
+      var tr = await fetch(CARIOS + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: new URLSearchParams({ grant_type: 'authorization_code', client_id: CLIENT, code: params.get('code'), redirect_uri: REDIRECT, code_verifier: saved.verifier }) });
+      var tok = await tr.json();
+      if (!tr.ok || !tok.access_token) throw new Error(tok.error || ('HTTP ' + tr.status));
+      var ur = await fetch(CARIOS + '/oauth/userinfo', { headers: { Authorization: 'Bearer ' + tok.access_token, Accept: 'application/json' } });
+      var info = await ur.json();
+      if (!ur.ok) throw new Error(info.error || ('HTTP ' + ur.status));
+      var p = {};
+      ['sub', 'name', 'preferred_username', 'picture', 'carios_role', 'carios_side'].forEach(function (k) { if (info[k] != null) p[k] = info[k]; });
+      localStorage.setItem(KEY, JSON.stringify(p));
+      render(p);
+      say('Masuk sebagai ' + (p.name || p.preferred_username || 'pengguna Carios'));
+    } catch (e) {
+      render(me);
+      say('Masuk gagal: ' + (e && e.message ? e.message : 'tidak ada sambungan'));
+    }
+  }
+
+  b.onclick = function () {
+    if (!me) { b.disabled = true; b.textContent = 'Membuka Carios…'; login(); return; }
+    if (confirm('Keluar dari akun Carios di SantriQuest?')) { localStorage.removeItem(KEY); render(null); say('Sudah keluar dari akun Carios.'); }
+  };
+
+  var p0 = null;
+  try { p0 = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { p0 = null; }
+  render(p0);
+  var params = new URLSearchParams(location.search);
+  if (params.get('code') || params.get('error')) finish(params);
+})();
+</script>
 <script data-sq="1">/*__THREE__*/</script>
 <script id="layout-data" data-sq="1" type="application/json">/*__LAYOUT__*/</script>
 <script data-sq="1">
@@ -1734,7 +1842,7 @@ function fullLayout() {
 }
 function exportHTML() {
   const doc = PRISTINE.cloneNode(true);
-  doc.querySelectorAll('script:not([data-sq]),base').forEach(x => x.remove());
+  doc.querySelectorAll('script:not([data-sq]),base,#carios,#carios-css').forEach(x => x.remove());
   doc.querySelector('#layout-data').textContent = JSON.stringify(fullLayout()).replace(/</g, '\\u003c');
   download('SantriQuest - NURUL HAYAH 4 (edit).html', new Blob(['<!DOCTYPE html>\n' + doc.outerHTML], { type: 'text/html' }), 'File HTML peta baru disimpan. Buka file itu untuk melihat hasil edit di perangkat lain.');
 }

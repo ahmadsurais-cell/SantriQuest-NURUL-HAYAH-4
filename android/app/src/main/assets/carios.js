@@ -5,6 +5,7 @@
   var ROLE = { guru: 'Asatidz', santri: 'Santri', pegawai: 'Pegawai', ospen: 'OSPEN' };
   var SIDE = { L: 'Putra', P: 'Putri' };
   var st = document.createElement('style');
+  st.id = 'carios-css';
   st.textContent =
     '#carios{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);z-index:12;' +
     'display:flex;align-items:center;gap:8px;min-height:40px;max-width:70vw;padding:4px 14px 4px 6px;border-radius:22px;border:0;' +

@@ -4,6 +4,12 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 
 ![Denah NURUL HAYAH 4](SantriQuest%20-%20NURUL%20HAYAH%204%20-%20Denah%202D.png)
 
+## Main di website
+
+**https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (GitHub Pages dari cabang `main`, folder akar).
+
+Tombol **Masuk dengan Carios** di kiri atas memakai akun Carios (OpenID Connect + PKCE, tanpa client secret). Selama aplikasi SantriQuest di Carios masih berstatus Uji coba, hanya akun pendaftarnya yang bisa masuk. Aplikasi Android ada di folder `android/`.
+
 ## Isi
 | File | Keterangan |
 |---|---|
