@@ -96,7 +96,6 @@ export function terrain(layout) {
     const place = { id: typeof b.id === 'string' && /^[^#]{1,64}$/.test(b.id) ? b.id : null, kinds: [], x: b.x, z: b.z, w, d, c, s,
       flat: FLAT.has(b.type) || b.solid === false, group: b.group === 'putra' ? 'L' : b.group === 'putri' ? 'P' : null };
     const add = k => { spots[k].push(place); place.kinds.push(k); };
-    if (place.id) places.push(place);
     if (b.type === 'masjid' || b.type === 'mushola') add('masjid');
     else if (place.group && !FLAT.has(b.type)) add('asrama');
     else if (b.type === 'sekolah' || /sekolah|kelas|diniyah|madrasah/.test(text)) add('kelas');
@@ -107,6 +106,8 @@ export function terrain(layout) {
     else if (b.type === 'pos' || b.type === 'gerbang') add('jaga');
     else if (b.type === 'gudang' || /multimedia|data|kantor/.test(text)) add('kerja');
     if (b.no && typeof b.name === 'string' && b.name && b.label !== false) add('semua');
+    // Hanya tempat yang memang bisa dituju yang dicatat dalam pola main: lampu taman, bangku, dan area permukaan bukan tempat.
+    if (place.id && place.kinds.length) places.push(place);
   }
   const fences = [];
   for (const f of Array.isArray(layout?.fences) ? layout.fences : []) {

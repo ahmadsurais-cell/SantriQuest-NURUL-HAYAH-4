@@ -115,6 +115,11 @@ test('tempat dikenali dari posisi pemain', () => {
   assert.ok(T.places.length >= 20 && T.places.every(p => typeof p.id === 'string'));
   for (const id of ['masjid', 'gerbang', 'lap_depan']) assert.equal(placeAt(T, at(id).x, at(id).z), id);
   assert.equal(placeAt(T, 169, 149), null, 'pojok peta bukan tempat mana pun');
+  // Lampu taman dan area permukaan bukan tempat: berdiri di dekatnya tidak dicatat sebagai mendatangi "lampu".
+  const lampu = at('lampu_2');
+  assert.ok(lampu && !T.places.some(p => /^(lampu|area)_/.test(p.id)));
+  assert.ok(!String(placeAt(T, lampu.x, lampu.z)).startsWith('lampu'));
+  assert.ok(T.places.every(p => p.kinds.length > 0));
   assert.equal(placeAt(terrain({}), 0, 0), null);
   assert.equal(terrain({ buildings: [{ id: '#gerak', x: 0, z: 0, w: 4, d: 4 }, { x: 9, z: 9 }] }).places.length, 0, 'id yang bisa menyamar jadi kunci pola tidak dipakai');
 });
