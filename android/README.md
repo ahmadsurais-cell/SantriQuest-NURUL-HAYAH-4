@@ -8,7 +8,18 @@ Aplikasi Android sederhana yang membuka server game Semesta NURUL HAYAH 4 di dal
 - Layar penuh otomatis saat HP diputar mendatar.
 - Ikon: logo Kunci Q (hijau `#0E7A4F`, emas `#F5B301`).
 
-## Membangun APK
+## APK uji otomatis di GitHub
+
+Setiap kali folder `android/` berubah, GitHub Actions membuat APK uji (debug) sendiri.
+
+1. Buka repo di GitHub, lalu tab **Actions**.
+2. Pilih **APK uji**, lalu run terbaru yang bertanda centang hijau.
+3. Di bagian **Artifacts**, unduh **Semesta NURUL HAYAH 4 - APK uji** (file .zip berisi APK). Disimpan 30 hari.
+4. Untuk membuat ulang tanpa mengubah kode: **Actions > APK uji > Run workflow**.
+
+APK uji memakai kunci debug sementara. Hapus dulu dari HP sebelum memasang APK resmi (release).
+
+## Membangun APK resmi
 
 1. Buka folder `android/` di Android Studio (versi Ladybug atau lebih baru). Android Studio akan mengunduh Gradle dan Android SDK.
 2. Pilih **Build > Generate Signed App Bundle or APK > APK**.
