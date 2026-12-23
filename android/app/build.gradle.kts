@@ -16,7 +16,7 @@ android {
         // Masuk dengan Carios (aplikasi "SantriQuest" di cariosin.com/developers/apps, jenis terpasang, PKCE).
         // Client ID boleh terlihat: aplikasi ini tidak memakai client secret.
         buildConfigField("String", "CARIOS_URL", "\"https://cariosin.com\"")
-        buildConfigField("String", "CARIOS_CLIENT_ID", "\"1hgqb7pytswx8sggnw2ykxnh\"")
+        buildConfigField("String", "CARIOS_CLIENT_ID", "\"7xkjs6yu88xsxyffvbcjteo7\"")
         buildConfigField("String", "CARIOS_REDIRECT", "\"com.nurulhayah4.santriquest:/callback\"")
         // Tambahkan " school" setelah admin Carios mengizinkan data peran dan putra/putri.
         buildConfigField("String", "CARIOS_SCOPE", "\"openid profile username picture\"")
