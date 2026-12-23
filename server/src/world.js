@@ -48,23 +48,41 @@ function inside(plot, x, z) {
   return Math.abs(lx) <= (plot.w || 4) / 2 + 0.05 && Math.abs(lz) <= (plot.d || 4) / 2 + 0.05;
 }
 
-/** Bangunan yang diusulkan: hanya nilai sederhana, jenis yang boleh, dan seluruh tapaknya di dalam satu Ruang Kosong. */
+const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/, RESERVED = new Set(['constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty']);
+/** Salinan objek yang hanya berisi nilai sederhana: teks pendek, angka wajar, dan ya/tidak. */
+function simple(raw, max) {
+  const out = {};
+  for (const [k, v] of Object.entries(raw).slice(0, max)) {
+    if (!KEY_RE.test(k) || RESERVED.has(k)) continue;
+    if (typeof v === 'string' && v.length <= 120) out[k] = v;
+    else if (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1000) out[k] = v;
+    else if (typeof v === 'boolean') out[k] = v;
+  }
+  return out;
+}
+const between = (v, lo, hi) => typeof v === 'number' && v > lo && v <= hi;
+
+/** Bangunan yang diusulkan: hanya nilai sederhana (ditambah tampilan di `style`), jenis yang boleh, ukuran yang wajar,
+    dan seluruh tapaknya di dalam satu Ruang Kosong. Batas ukuran sama dengan batas di panel Mode Edit. */
 export function validAdditions(add, layout) {
   if (!Array.isArray(add) || add.length < 1 || add.length > MAX_ADD) fail('usulan');
   const taken = new Set(layout.buildings.map(b => b.id)), plots = layout.buildings.filter(b => b.type === 'kosong');
   if (!plots.length) fail('tidak_ada_ruang_kosong');
   return add.map(raw => {
-    if (!raw || typeof raw !== 'object') fail('usulan');
-    const b = {};
-    for (const [k, v] of Object.entries(raw).slice(0, 40)) {
-      if (!/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(k)) continue;
-      if (typeof v === 'string' && v.length <= 120) b[k] = v;
-      else if (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1000) b[k] = v;
-      else if (typeof v === 'boolean') b[k] = v;
-    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('usulan');
+    const b = simple(raw, 40);
+    // Warna, model atap, teras, dan tulisan papan disimpan peta di dalam `style`; tanpa ini bangunan usulan tampil polos.
+    if (raw.style && typeof raw.style === 'object' && !Array.isArray(raw.style)) b.style = simple(raw.style, 24);
     if (typeof b.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(b.id) || taken.has(b.id)) fail('usulan');
     if (!PROPOSABLE.includes(b.type)) fail('jenis');
-    if (!finite(b.x, 400) || !finite(b.z, 400) || !(b.w > 0 && b.w <= 60) || !(b.d > 0 && b.d <= 60)) fail('usulan');
+    if (!finite(raw.x, 400) || !finite(raw.z, 400) || !between(raw.w, 0, 60) || !between(raw.d, 0, 60)) fail('usulan');
+    // Diperiksa pada nilai asli: angka yang tidak wajar ditolak, bukan diam-diam diganti nilai bawaan.
+    if (raw.h === undefined) b.h = 3; else if (!between(raw.h, 0, 60)) fail('usulan');
+    if (raw.rot === undefined) b.rot = 0; else if (!finite(raw.rot, 360)) fail('usulan');
+    if (raw.floors !== undefined && !(Number.isInteger(raw.floors) && raw.floors >= 1 && raw.floors <= 8)) fail('usulan');
+    if (!(Number.isInteger(b.no) && b.no >= 1 && b.no <= 999)) delete b.no;
+    for (const k of ['name', 'group', 'kind', 'desc', 'mapColor']) if (b[k] !== undefined && typeof b[k] !== 'string') delete b[k];
+    for (const k of ['solid', 'label', 'sure']) if (b[k] !== undefined && typeof b[k] !== 'boolean') delete b[k];
     const pts = corners(b);
     if (!plots.some(p => pts.every(([x, z]) => inside(p, x, z)))) fail('luar_petak');
     taken.add(b.id);
@@ -84,6 +102,7 @@ export function createWorld(db, root) {
   `);
   const q = {
     latest: sql.prepare('SELECT * FROM layouts ORDER BY rev DESC LIMIT 1'),
+    maxRev: sql.prepare('SELECT MAX(rev) AS rev FROM layouts'),
     rev: sql.prepare('SELECT * FROM layouts WHERE rev = ?'),
     insert: sql.prepare('INSERT INTO layouts (layout, by_player, note, at) VALUES (?, ?, ?, ?) RETURNING rev'),
     history: sql.prepare(`SELECT l.rev, l.note, l.at, p.name FROM layouts l LEFT JOIN players p ON p.id = l.by_player ORDER BY l.rev DESC LIMIT 30`),
@@ -105,6 +124,8 @@ export function createWorld(db, root) {
 
   return {
     current,
+    /** Nomor versi peta resmi sekarang, tanpa membaca isinya. */
+    rev: () => q.maxRev.get().rev,
     publish(by, base, layout, text) {
       if (base !== current().rev) conflict();
       return save(validLayout(layout), by, note(text) || 'Diterbitkan dari Mode Edit');
@@ -131,11 +152,21 @@ export function createWorld(db, root) {
       if (approve) {
         // Diperiksa lagi terhadap peta resmi saat ini, karena peta bisa sudah berubah sejak usulan dikirim.
         const cur = current(), items = validAdditions(JSON.parse(p.additions), cur.layout);
+        // Nomor label dipilih pengusul di petanya sendiri; di peta resmi nomor itu bisa sudah terpakai, jadi dinomori ulang.
+        let no = cur.layout.buildings.reduce((m, b) => (Number.isInteger(b?.no) && b.no > m ? b.no : m), 0);
+        for (const it of items) if (it.no !== undefined) it.no = ++no;
         cur.layout.buildings.push(...items);
-        rev = save(cur.layout, by, `Usulan #${p.id} disetujui`);
+        // Peta baru dan status usulan disimpan bersama, supaya tidak ada usulan yang terpasang tetapi masih "menunggu".
+        sql.exec('BEGIN');
+        try {
+          rev = save(cur.layout, by, `Usulan #${p.id} disetujui`);
+          q.decide.run('disetujui', by, Date.now(), note(reason), rev, id);
+          sql.exec('COMMIT');
+        } catch (err) { sql.exec('ROLLBACK'); throw err; }
+        return { rev, proposer: p.by_player };
       }
-      q.decide.run(approve ? 'disetujui' : 'ditolak', by, Date.now(), note(reason), rev, id);
-      return { rev, proposer: p.by_player };
+      q.decide.run('ditolak', by, Date.now(), note(reason), null, id);
+      return { rev: null, proposer: p.by_player };
     }
   };
 }

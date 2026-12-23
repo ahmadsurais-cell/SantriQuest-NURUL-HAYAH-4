@@ -12,6 +12,14 @@ export const ROLES = {
 };
 
 export const SIDES = { L: 'Putra', P: 'Putri' };
+/** Tingkat tiap peran, dipakai klien untuk tahu pesan siapa yang boleh dimoderasi. */
+export const RANKS = Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, v.rank]));
+
+/** Username di daftar MUDIR_USERNAMES? Huruf besar-kecil dan awalan @ tidak dibedakan. */
+export function lockedMudir(player, mudirUsernames) {
+  const u = typeof player.username === 'string' ? player.username.trim().toLowerCase().replace(/^@/, '') : '';
+  return !!u && mudirUsernames.has(u);
+}
 
 /** Peran Carios menjadi peran SantriQuest. Akun tanpa peran (belum tersambung ke Dirosah/SIRI) menjadi tamu. */
 export function fromCarios(role) {
@@ -20,7 +28,7 @@ export function fromCarios(role) {
 
 /** Peran yang berlaku: daftar Mudir di konfigurasi, lalu ketetapan Mudir di panel, lalu peran dari Carios. */
 export function effectiveRole(player, mudirUsernames) {
-  if (player.username && mudirUsernames.has(player.username.toLowerCase())) return 'mudir';
+  if (lockedMudir(player, mudirUsernames)) return 'mudir';
   if (player.role_override && ROLES[player.role_override]) return player.role_override;
   return fromCarios(player.carios_role);
 }
@@ -41,7 +49,7 @@ export function view(player, mudirUsernames) {
     id: player.id, name: player.name, username: player.username,
     role, roleLabel: ROLES[role].label, side, sideLabel: SIDES[side] ?? null,
     can: ROLES[role].can, worlds: worldsFor(role, side),
-    lockedMudir: !!(player.username && mudirUsernames.has(player.username.toLowerCase())),
+    lockedMudir: lockedMudir(player, mudirUsernames),
     avatar: readAvatar(player.avatar),
     hideRank: !!player.hide_rank
   };

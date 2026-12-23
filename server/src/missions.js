@@ -12,12 +12,24 @@ export const BADGES = [
   { id: 'poin_500', name: '500 Poin', desc: 'Mengumpulkan 500 poin', test: s => s.points >= 500 }
 ];
 
-/** Gedung dari layout peta yang sama dengan index.html. Hanya tempat bernomor yang bisa diberi misi. */
-export function loadPlaces(root) {
-  const L = JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8'));
+/** Kuis dihitung selesai bila nilai terbaiknya minimal separuh soal benar; kunjungan selesai begitu tercatat. */
+export const PASS_RATIO = 0.5;
+
+/** Tempat bernomor dari sebuah layout peta. Hanya tempat bernomor dan bernama yang bisa diberi misi. */
+export function placesOf(layout) {
   const map = new Map();
-  for (const b of L.buildings) if (b.no && b.name) map.set(b.id, { id: b.id, no: b.no, name: b.name, x: b.x, z: b.z, w: b.w || 4, d: b.d || 4, rot: b.rot || 0, group: b.group || null, parts: b.parts || null });
+  for (const b of Array.isArray(layout?.buildings) ? layout.buildings : []) {
+    if (!b || typeof b.id !== 'string' || !b.no || typeof b.name !== 'string' || !b.name) continue;
+    const size = v => (typeof v === 'number' && v > 0 ? v : 4);
+    const parts = Array.isArray(b.parts) && b.parts.length && b.parts.every(p => p && [p.dx, p.dz, p.w, p.d].every(Number.isFinite)) ? b.parts : null;
+    map.set(b.id, { id: b.id, no: b.no, name: b.name, x: b.x, z: b.z, w: size(b.w), d: size(b.d), rot: Number.isFinite(b.rot) ? b.rot : 0, group: b.group || null, parts });
+  }
   return map;
+}
+
+/** Tempat dari layout awal di repo (sama dengan index.html). Server memakai peta resmi terbaru; lihat app.js. */
+export function loadPlaces(root) {
+  return placesOf(JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')));
 }
 
 /** Jarak titik ke tepi gedung (0 bila di dalam), dengan cara yang sama seperti peta (distToBuilding). */
@@ -34,6 +46,7 @@ export function distToPlace(p, x, z) {
 
 export function validMission(input, places) {
   const bad = f => { throw Object.assign(new Error(f), { status: 400, code: f }); };
+  if (!input || typeof input !== 'object' || Array.isArray(input)) bad('json');
   const str = (v, lo, hi, f) => { if (typeof v !== 'string') bad(f); const t = v.replace(/\s+/g, ' ').trim(); if (t.length < lo || t.length > hi) bad(f); return t; };
   const building = typeof input.building === 'string' && places.has(input.building) ? input.building : bad('gedung');
   const title = str(input.title, 3, 80, 'judul');
@@ -80,7 +93,10 @@ const SEED = [
     .map(([building, n]) => ({ building, title: `Kenali Pondok: ${n}`, kind: 'kunjungi', points: 5, world: 'semua', questions: [] }))
 ];
 
-export function createMissions(db, places, mudirUsernames) {
+/** `source` adalah Map tempat, atau fungsi yang mengembalikan Map tempat terbaru (mengikuti peta resmi). */
+export function createMissions(db, source, mudirUsernames) {
+  const current = typeof source === 'function' ? source : () => source;
+  const places = { has: id => current().has(id), get: id => current().get(id) };
   const sql = db.raw;
   sql.exec(`
     CREATE TABLE IF NOT EXISTS missions (
@@ -108,7 +124,8 @@ export function createMissions(db, places, mudirUsernames) {
     retire: sql.prepare('UPDATE missions SET active = 0, updated_at = ? WHERE id = ?'),
     attempt: sql.prepare('INSERT INTO attempts (mission_id, player_id, correct, total, points, at) VALUES (?, ?, ?, ?, ?, ?)'),
     best: sql.prepare('SELECT MAX(points) AS points, MAX(correct * 1.0 / total) AS ratio, MAX(at) AS last FROM attempts WHERE player_id = ? AND mission_id = ?'),
-    bestAll: sql.prepare(`SELECT a.player_id, a.mission_id, MAX(a.points) AS points, MAX(a.correct = a.total) AS perfect, m.kind, m.building
+    bestAll: sql.prepare(`SELECT a.player_id, a.mission_id, MAX(a.points) AS points, MAX(a.correct = a.total) AS perfect,
+        MAX(a.correct * 1.0 / MAX(a.total, 1)) AS ratio, m.kind, m.building
       FROM attempts a JOIN missions m ON m.id = a.mission_id WHERE m.active = 1 GROUP BY a.player_id, a.mission_id`),
     mine: sql.prepare(`SELECT a.correct, a.total, a.points, a.at, m.title, m.kind, m.building FROM attempts a JOIN missions m ON m.id = a.mission_id WHERE a.player_id = ? ORDER BY a.at`),
     results: sql.prepare(`SELECT a.player_id, p.name, p.username, MAX(a.correct) AS correct, MAX(a.total) AS total, MAX(a.points) AS points, COUNT(*) AS tries, MAX(a.at) AS last
@@ -119,7 +136,9 @@ export function createMissions(db, places, mudirUsernames) {
   function stats(playerId, rows = q.bestAll.all()) {
     const s = { points: 0, done: 0, perfect: 0, visited: 0, places: new Set(), finished: new Set() };
     for (const r of rows) if (r.player_id === playerId) {
-      s.points += r.points; s.done++; s.finished.add(r.mission_id);
+      s.points += r.points;
+      // Sekadar mencoba belum berarti selesai: kuis harus mencapai batas lulus.
+      if (r.kind === 'kunjungi' || r.ratio >= PASS_RATIO) { s.done++; s.finished.add(r.mission_id); }
       if (r.kind === 'kuis' && r.perfect) s.perfect++;
       if (r.kind === 'kunjungi') s.places.add(r.building);
     }
@@ -146,7 +165,10 @@ export function createMissions(db, places, mudirUsernames) {
       const before = q.best.get(player.id, mission.id).points ?? 0;
       const points = Math.round(mission.points * correct / total);
       q.attempt.run(mission.id, player.id, correct, total, points, Date.now());
-      return { correct, total, points, gained: Math.max(0, points - before), key: mission.questions.map(x => x.answer) };
+      // Kunci hanya dibuka untuk soal yang sudah dijawab benar. Soal yang salah cukup ditandai,
+      // supaya kuis yang diulang tetap dikerjakan sendiri, bukan disalin dari kunci percobaan sebelumnya.
+      const marks = mission.questions.map((x, i) => answers[i] === x.answer);
+      return { correct, total, points, gained: Math.max(0, points - before), marks, key: mission.questions.map((x, i) => (marks[i] ? x.answer : null)) };
     },
     visit(player, mission) {
       const before = q.best.get(player.id, mission.id).points;

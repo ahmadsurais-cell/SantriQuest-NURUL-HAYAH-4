@@ -12,7 +12,7 @@ const server = createServer(createApp(config, db, { realtime }));
 server.on('upgrade', realtime.upgrade);
 function cleanup() {
   db.purge();
-  if (config.retentionDays > 0) for (const id of db.staleSince(Date.now() - config.retentionDays * 86400e3)) db.removePlayer(id);
+  if (config.retentionDays > 0) for (const id of db.staleSince(Date.now() - config.retentionDays * 86400e3)) { db.removePlayer(id); realtime.drop(id); }
 }
 cleanup();
 setInterval(cleanup, 3600e3).unref();
