@@ -180,11 +180,11 @@
    Di APK Android dan di server game, gerbangnya dibuat di sana, jadi bagian ini tidak berjalan. */
 (function () {
   if (window.SantriQuestAndroid || window.SantriQuestServer) return;
-  var CARIOS = 'https://cariosin.com', CLIENT = '7xkjs6yu88xsxyffvbcjteo7', SCOPE = 'openid profile username picture';
+  var CARIOS = 'https://cariosin.com', CLIENT = '1hgqb7pytswx8sggnw2ykxnh', SCOPE = 'openid profile username picture';
   var REDIRECT = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
   if (location.origin + location.pathname.replace(/[^/]*$/, '') !== REDIRECT) return;
   var CAN = !!(window.crypto && crypto.subtle);
-  var KEY = 'sq_carios_profile', MAX_AGE = 7 * 24 * 3600 * 1000;
+  var KEY = 'sq_carios_profile', PKCE = 'sq_pkce_wait', MAX_AGE = 7 * 24 * 3600 * 1000;
   var ROLE = { guru: 'Asatidz', santri: 'Santri', pegawai: 'Pegawai', ospen: 'OSPEN' }, SIDE = { L: 'Putra', P: 'Putri' };
   var root = document.documentElement;
   root.classList.add('sq-kunci');
@@ -274,18 +274,32 @@
   async function login() {
     var verifier = rnd(48), state = rnd(24);
     var challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-    sessionStorage.setItem('sq_pkce', JSON.stringify({ verifier: verifier, state: state }));
+    /* Disimpan di localStorage, bukan sessionStorage: di HP, Carios sering kembali ke tab peramban baru
+       (misalnya setelah aplikasi Carios terbuka), dan sessionStorage tab lama tidak ikut. */
+    var all = pending();
+    all[state] = { verifier: verifier, t: Date.now() };
+    localStorage.setItem(PKCE, JSON.stringify(all));
     var q = new URLSearchParams({ response_type: 'code', client_id: CLIENT, redirect_uri: REDIRECT, scope: SCOPE, state: state, code_challenge: challenge, code_challenge_method: 'S256' });
     location.assign(CARIOS + '/oauth/authorize?' + q.toString());
   }
 
+  /* Permintaan masuk yang belum selesai, per state, berlaku 10 menit. */
+  function pending() {
+    var all = {}, now = Date.now();
+    try { all = JSON.parse(localStorage.getItem(PKCE) || '{}') || {}; } catch (e) { all = {}; }
+    Object.keys(all).forEach(function (k) { if (!all[k] || !all[k].verifier || !(now - all[k].t < 600000)) delete all[k]; });
+    return all;
+  }
+
   async function finish(params) {
     history.replaceState(null, '', REDIRECT);
-    var saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem('sq_pkce') || 'null'); } catch (e) { saved = null; }
-    sessionStorage.removeItem('sq_pkce');
+    var all = pending(), st = params.get('state') || '';
+    var saved = Object.prototype.hasOwnProperty.call(all, st) ? all[st] : null;
+    delete all[st];
+    localStorage.setItem(PKCE, JSON.stringify(all));
+    try { sessionStorage.removeItem('sq_pkce'); } catch (e) {}
     if (params.get('error')) { say(params.get('error') === 'access_denied' ? 'Masuk dibatalkan.' : 'Carios menolak: ' + params.get('error')); return; }
-    if (!saved || params.get('state') !== saved.state) { say('Masuk gagal. Coba tekan Masuk dengan Carios sekali lagi.'); return; }
+    if (!saved) { say('Masuk gagal. Coba tekan Masuk dengan Carios sekali lagi.'); return; }
     go.disabled = true; goLabel('Masuk…');
     try {
       var tr = await fetch(CARIOS + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
