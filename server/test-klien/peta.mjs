@@ -366,6 +366,76 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   check(!D.errors.length, 'tanpa galat skrip (aplikasi Android): ' + D.errors.slice(0, 3).join(' | '));
   D.w.close();
 }
+// Usulan misi dari OSPEN di lobi: diusulkan, ditolak dengan alasan, diperbaiki, disetujui, lalu tampil di peta tanpa poin untuk pembuatnya.
+{
+  const { readFileSync } = await import('node:fs');
+  const sumber = readFileSync(new URL('../../web/kelola.js', import.meta.url), 'utf8');
+  const ridwan = acc('Ridwan', 'ospen', 'L'), ade = acc('UstadzAde', 'guru', 'L');
+  /** Bagian "Kelola misi" di lobi, dijalankan dengan skrip aslinya. */
+  const lobi = async who => {
+    const errs = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
+    const dom = new JSDOM('<!doctype html><section id="kelola" hidden></section>', { url: `http://${base}/`, runScripts: 'outside-only', virtualConsole: vc });
+    const w = dom.window;
+    w.fetch = (u, o = {}) => fetch(new URL(u, `http://${base}`), { ...o, headers: { ...(o.headers || {}), cookie: who.cookie } });
+    w.Element.prototype.scrollIntoView = () => {};
+    w.eval(sumber);
+    await sleep(500);
+    const $ = q => w.document.querySelector(q), $$ = q => [...w.document.querySelectorAll(q)];
+    const isi = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    return { w, errs, $, $$, isi, teks: () => $('#kelola').textContent.replace(/\s+/g, ' ') };
+  };
+  // OSPEN mengusulkan.
+  let Os = await lobi(ridwan);
+  check(!Os.$('#kelola').hidden && /Usulkan misi dan kuis/.test(Os.teks()) && /diperiksa Asatidz atau Mudir/.test(Os.teks()), 'lobi OSPEN: bagian usulan misi tampil');
+  Os.$('[data-baru]').click();
+  const dunia = Os.$('[data-f="world"]');
+  check(dunia.disabled && dunia.options.length === 1 && dunia.value === 'L' && Os.$('[data-f="points"]').max === '10', 'formulir OSPEN: hanya dunianya sendiri, poin paling banyak 10');
+  Os.isi(Os.$('[data-f="title"]'), 'Adab Makan');
+  Os.isi(Os.$('[data-q]'), 'Sebelum makan kita membaca…');
+  Os.isi(Os.$('[data-o="0"]'), 'Hamdalah'); Os.isi(Os.$('[data-o="1"]'), 'Basmalah');
+  const kunci = Os.$('[data-k="1"]'); kunci.checked = true; kunci.onchange();
+  Os.$('[data-simpan]').click(); await sleep(500);
+  check(/Adab Makan/.test(Os.teks()) && /Menunggu diperiksa/.test(Os.teks()), 'usulan tercatat dan menunggu diperiksa: ' + Os.teks().slice(-80));
+  const terbuka = async who => (await api('GET', '/misi', who)).body.missions.some(m => m.title === 'Adab Makan');
+  check(!(await terbuka(santri)), 'usulan belum tampil ke santri');
+  // Ustadz memeriksa: soal dan kuncinya terlihat, lalu menolak dengan alasan.
+  let Us = await lobi(ade);
+  check(/Usulan dari OSPEN \(1\)/.test(Us.teks()) && /oleh Ridwan/.test(Us.teks()) && Us.$('.usulan .kunci .benar')?.textContent === 'Basmalah (kunci)', 'lobi ustadz: usulan tampil dengan kuncinya');
+  const alasan = Us.$('.usulan [data-alasan]');
+  Us.$('.usulan [data-tolak]').click();
+  check(!alasan.hidden && Us.$('.usulan [data-tolak]').textContent === 'Kirim penolakan', 'menolak butuh dua langkah dan menawarkan kolom alasan');
+  Us.isi(alasan, 'Tambahkan satu pilihan lagi');
+  Us.$('.usulan [data-tolak]').click(); await sleep(500);
+  check(!/Usulan dari OSPEN/.test(Us.teks()), 'usulan yang ditolak hilang dari antrean ustadz');
+  // OSPEN melihat alasannya, memperbaiki, dan usulan kembali menunggu.
+  Os = await lobi(ridwan);
+  check(/Belum disetujui: Tambahkan satu pilihan lagi/.test(Os.teks()), 'OSPEN melihat alasan penolakan: ' + Os.teks().slice(-90));
+  Os.$('.misi [data-ubah]').click();
+  check(/Ubah usulan/.test(Os.teks()) && /diperiksa lagi/.test(Os.teks()), 'formulir perbaikan usulan');
+  Os.$('[data-tambah-o]').click();
+  Os.isi(Os.$('[data-o="2"]'), 'Takbir');
+  Os.$('[data-simpan]').click(); await sleep(500);
+  check(/Menunggu diperiksa/.test(Os.teks()) && !/Belum disetujui/.test(Os.teks()), 'usulan yang diperbaiki kembali menunggu');
+  // Ustadz menyetujui: misi tampil ke santri, dan terkunci bagi pengusulnya.
+  Us = await lobi(ade);
+  check(Us.$$('.usulan .kunci li').length === 3, 'ustadz melihat usulan yang sudah diperbaiki');
+  Us.$('.usulan [data-setujui]').click(); await sleep(500);
+  check(!/Usulan dari OSPEN/.test(Us.teks()) && Us.$$('.misi[data-id] b').some(b => b.textContent === 'Adab Makan'), 'setelah disetujui, usulan masuk daftar misi');
+  check(await terbuka(santri), 'misi yang disetujui tampil ke santri');
+  Os = await lobi(ridwan);
+  check(/Disetujui, sudah tampil di peta/.test(Os.teks()) && !Os.$('.misi [data-ubah]') && !Os.$('.misi [data-hapus]'), 'usulan yang disetujui terkunci bagi pengusulnya');
+  for (const x of [Os, Us]) check(!x.errs.length, 'tanpa galat skrip (lobi): ' + x.errs.slice(0, 3).join(' | '));
+  // Di peta, pembuatnya hanya bisa melihat soal, tanpa poin.
+  const Rp = await open(ridwan); await sleep(1500);
+  const gerbang = Rp.w.SQ.L.buildings.find(b => b.id === 'gerbang');   // formulir memilih tempat pertama, yaitu Gerbang Utama
+  Object.assign(Rp.w.SQ.player, { x: gerbang.x + 1, z: gerbang.z - 2 }); await sleep(900);
+  Rp.klik('#mb .bar button', 'Misi di sini'); await sleep(150);
+  const baris = Rp.$$('#m-body .mq-item').find(i => /Adab Makan/.test(i.textContent));
+  check(!!baris && /Misi buatanmu/.test(baris.textContent) && baris.querySelector('button')?.textContent === 'Lihat soal', 'di peta, misi buatan sendiri hanya bisa dilihat: ' + baris?.textContent.slice(0, 90));
+  check((await api('POST', `/misi/${(await api('GET', '/misi', ridwan)).body.missions.find(m => m.title === 'Adab Makan').id}/jawab`, ridwan, { answers: [1] })).body?.error === 'misi_sendiri', 'server menolak jawaban pembuat misi');
+  check(!Rp.errors.length, 'tanpa galat skrip (OSPEN di peta): ' + Rp.errors.slice(0, 3).join(' | '));
+  Rp.tutup(); Os.w.close(); Us.w.close();
+}
 for (const [n, x] of [['santri', A], ['santri setelah muat ulang', A2], ['mudir', M], ['mudir kedua', U], ['ospen', O], ['santri putri', N], ['tamu', G]]) check(!x.errors.length, `tanpa galat skrip (${n}): ${x.errors.slice(0, 3).join(' | ')}`);
 console.log(`lolos ${ok}, gagal ${bad}`);
 for (const x of [A2, M, O, N, G]) x.tutup();

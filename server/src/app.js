@@ -5,7 +5,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { CariosError, connectUrl, redeem } from './carios.js';
 import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, sessionHash, token } from './session.js';
-import { createMissions, distToPlace, placesOf, validMission } from './missions.js';
+import { PROPOSAL_MAX_PENDING, PROPOSAL_MAX_POINTS, createMissions, distToPlace, placesOf, validMission } from './missions.js';
 import { createWorld } from './world.js';
 
 const STATE = 'sq_state', STATE_SECONDS = 600;
@@ -176,8 +176,15 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
   }
   function playable(p, id) {
     const m = missions.get(id), me = meOf(p);
-    if (!m || !m.active || (m.world !== 'semua' && !me.worlds.includes(m.world))) throw new HttpError(404, 'tidak_ada');
+    if (!m || !m.active || m.status !== 'aktif' || (m.world !== 'semua' && !me.worlds.includes(m.world))) throw new HttpError(404, 'tidak_ada');
+    // Pembuat misi tahu kuncinya (atau menentukan tempatnya), jadi ia tidak mendapat poin dari misinya sendiri.
+    if (m.created_by === p.id) throw new HttpError(403, 'misi_sendiri');
     return m;
+  }
+  /** Batas misi usulan OSPEN: hanya untuk dunianya sendiri dan poinnya kecil. */
+  function limitProposal(me, m) {
+    if (m.world !== me.side) throw new HttpError(400, 'dunia_sendiri');
+    if (m.points > PROPOSAL_MAX_POINTS) throw new HttpError(400, 'poin_terbatas');
   }
   Object.assign(routes, {
     'GET /api/gedung': (req, res) => send(res, 200, { places: [...places().values()].sort((a, b) => a.no - b.no).map(({ id, no, name }) => ({ id, no, name })) }, { 'cache-control': 'no-store' }),
@@ -191,10 +198,23 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (!me.worlds.includes(w)) throw new HttpError(403, 'tidak_boleh');
       send(res, 200, { world: w, ...missions.leaderboard(w, p.id) }, { 'cache-control': 'no-store' });
     },
-    'GET /api/kelola/misi': (req, res) => { needs(req, 'buat_misi'); send(res, 200, { missions: missions.all() }, { 'cache-control': 'no-store' }); },
+    // Asatidz dan Mudir mengelola semua misi dan memeriksa usulan; OSPEN hanya melihat dan mengusulkan misinya sendiri.
+    'GET /api/kelola/misi': (req, res) => {
+      const p = needsAny(req, 'buat_misi', 'usul_misi'), me = meOf(p);
+      const data = me.can.includes('buat_misi') ? { missions: missions.all(), pending: missions.pending() }
+        : { missions: missions.byAuthor(p.id), pending: [], limited: { world: me.side, maxPoints: PROPOSAL_MAX_POINTS } };
+      send(res, 200, data, { 'cache-control': 'no-store' });
+    },
     'POST /api/kelola/misi': async (req, res) => {
-      const p = needs(req, 'buat_misi');
-      send(res, 200, missions.create(p.id, validMission(await body(req), places())));
+      const p = needsAny(req, 'buat_misi', 'usul_misi'), me = meOf(p), full = me.can.includes('buat_misi');
+      const m = validMission(await body(req), places());
+      if (!full) {
+        limitProposal(me, m);
+        if (missions.pendingCount(p.id) >= PROPOSAL_MAX_PENDING) throw new HttpError(400, 'terlalu_banyak');
+      }
+      const made = missions.create(p.id, m, full ? 'aktif' : 'menunggu');
+      if (!full) realtime?.notifyCan('buat_misi', { t: 'info', teks: `Usulan misi baru dari ${p.name}: "${m.title}". Periksa di lobi, bagian Kelola misi dan kuis.` });
+      send(res, 200, made);
     }
   });
   Object.assign(routes, {
@@ -251,11 +271,33 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (!pos || !place || distToPlace(place, pos.x, pos.z) > VISIT_RANGE) throw new HttpError(400, 'jauh');
       return send(res, 200, missions.visit(p, m));
     }
-    needs(req, action === 'hasil' ? 'lihat_nilai' : 'buat_misi');
+    if (action === 'hasil') {
+      needs(req, 'lihat_nilai');
+      const m = missions.get(id);
+      if (!m || !m.active) throw new HttpError(404, 'tidak_ada');
+      return send(res, 200, { mission: { id: m.id, title: m.title, kind: m.kind }, results: missions.results(m.id) }, { 'cache-control': 'no-store' });
+    }
+    const p = needsAny(req, 'buat_misi', 'usul_misi'), me = meOf(p), full = me.can.includes('buat_misi');
     const m = missions.get(id);
-    if (!m || !m.active) throw new HttpError(404, 'tidak_ada');
-    if (action === 'hasil') return send(res, 200, { mission: { id: m.id, title: m.title, kind: m.kind }, results: missions.results(m.id) }, { 'cache-control': 'no-store' });
-    if (action === 'ubah') return send(res, 200, missions.update(m.id, validMission(await body(req), places())));
+    // Pengusul hanya menyentuh usulannya sendiri; usulan orang lain tidak diakui keberadaannya.
+    if (!m || !m.active || (!full && m.created_by !== p.id)) throw new HttpError(404, 'tidak_ada');
+    if (action === 'setujui' || action === 'tolak') {
+      if (!full) throw new HttpError(403, 'tidak_boleh');
+      const input = await body(req);
+      if (m.status !== 'menunggu') throw new HttpError(409, 'sudah_diputuskan');
+      const approve = action === 'setujui', note = typeof input.alasan === 'string' ? input.alasan.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+      const done = missions.review(m.id, p.id, approve, note);
+      if (m.created_by != null) realtime?.notify(m.created_by, { t: 'info', teks: approve ? `Misi usulanmu "${m.title}" disetujui ${p.name} dan sudah tampil di peta.` : `Misi usulanmu "${m.title}" belum disetujui ${p.name}${note ? `: ${note}` : '.'}` });
+      return send(res, 200, done);
+    }
+    // Usulan yang sudah disetujui tampil ke pemain dan nilainya sudah dihitung, jadi hanya Asatidz atau Mudir yang boleh mengubah atau menghapusnya.
+    if (!full && m.status === 'aktif') throw new HttpError(403, 'sudah_disetujui');
+    if (action === 'ubah') {
+      const v = validMission(await body(req), places());
+      if (!full) limitProposal(me, v);
+      // Usulan yang diubah pengusulnya (termasuk yang sempat ditolak) kembali menunggu diperiksa.
+      return send(res, 200, missions.update(m.id, v, full ? null : 'menunggu'));
+    }
     if (action === 'hapus') { await body(req); missions.retire(m.id); return send(res, 200, { ok: true }); }
   }
 
@@ -287,7 +329,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (m && req.method === 'POST') return await setPlayer(req, res, Number(m[1]));
       const pd = /^\/api\/peta\/usulan\/(\d+)\/(setujui|tolak)$/.exec(url.pathname);
       if (pd && req.method === 'POST') return await decide(req, res, Number(pd[1]), pd[2] === 'setujui');
-      const mm = /^\/api\/misi\/(\d+)\/(jawab|kunjungi)$/.exec(url.pathname) || /^\/api\/kelola\/misi\/(\d+)(?:\/(hasil|hapus))?$/.exec(url.pathname);
+      const mm = /^\/api\/misi\/(\d+)\/(jawab|kunjungi)$/.exec(url.pathname) || /^\/api\/kelola\/misi\/(\d+)(?:\/(hasil|hapus|setujui|tolak))?$/.exec(url.pathname);
       if (mm) {
         const action = mm[2] || 'ubah';
         const method = action === 'hasil' ? 'GET' : 'POST';

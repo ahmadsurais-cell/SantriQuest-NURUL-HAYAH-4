@@ -6,7 +6,7 @@ const GAGAL = {
   code: 'Kode dari Carios tidak berlaku lagi. Silakan coba lagi.', carios_unreachable: 'Server Carios tidak bisa dihubungi.',
   app_secret: 'SantriQuest belum terdaftar dengan benar di Carios. Hubungi pengelola.', carios: 'Carios menolak permintaan masuk.'
 };
-const IZIN = { jelajah: 'Jelajah peta', main: 'Bermain', obrolan: 'Obrolan', misi: 'Kerjakan misi', buat_misi: 'Buat misi & kuis',
+const IZIN = { jelajah: 'Jelajah peta', main: 'Bermain', obrolan: 'Obrolan', misi: 'Kerjakan misi', buat_misi: 'Buat misi & kuis', usul_misi: 'Usul misi & kuis',
   lihat_nilai: 'Lihat nilai', umumkan: 'Pengumuman', moderasi: 'Moderasi obrolan', setujui_bangunan: 'Setujui bangunan',
   usul_bangunan: 'Usul bangunan', atur_peran: 'Atur peran', semua_sisi: 'Masuk putra & putri' };
 

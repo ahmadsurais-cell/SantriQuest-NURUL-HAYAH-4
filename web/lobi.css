@@ -28,6 +28,15 @@ input[type=search]{width:100%;min-height:42px;border:1px solid var(--garis);bord
 .misi{border:1px solid var(--garis);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .misi b{display:block}
 .misi small{color:var(--abu)}
+.misi .st{display:block;font-weight:600;font-size:.88rem;margin-top:2px}
+.st.menunggu{color:#8a6a00}.st.aktif{color:var(--hijau)}.st.ditolak{color:#b02a37}
+.usulan{background:#fffdf3;border-color:#ecd98f}
+.usulan .tanya{margin:8px 0 2px;font-size:.92rem}
+.kunci{margin:0 0 4px;padding-left:20px;font-size:.88rem;color:var(--abu)}
+.kunci .benar{color:var(--hijau);font-weight:700}
+.usulan input[type=text]{width:100%;min-height:40px;border:1px solid var(--garis);border-radius:10px;padding:0 10px;font:inherit;font-size:16px;margin-top:8px}
+.misi .btn{margin:6px 6px 0 0}
+h3{margin:14px 0 4px;font-size:1.02rem}
 .form label{display:block;font-size:.85rem;color:var(--abu);margin:10px 0 4px}
 .form input,.form select,.form textarea{width:100%;min-height:42px;border:1px solid var(--garis);border-radius:10px;padding:8px 10px;font:inherit;font-size:16px}
 .form textarea{min-height:64px;resize:vertical}

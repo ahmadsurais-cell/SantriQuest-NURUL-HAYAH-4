@@ -61,7 +61,7 @@ Rahasia acak bisa dibuat dengan `node -e "console.log(require('crypto').randomBy
 |---|---|---|
 | Mudir 'Aam | `MUDIR_USERNAMES` atau ditetapkan Mudir di panel | semua, termasuk atur peran dan setujui bangunan, masuk putra dan putri |
 | Asatidz | guru di Carios | buat misi dan kuis, lihat nilai, pengumuman, moderasi, usul bangunan, masuk putra dan putri |
-| OSPEN | ospen di Carios | misi, pengumuman, moderasi obrolan, usul bangunan |
+| OSPEN | ospen di Carios | misi, usul misi (diperiksa Asatidz atau Mudir), pengumuman, moderasi obrolan, usul bangunan |
 | Pegawai | pegawai di Carios | bermain dan obrolan, masuk putra dan putri |
 | Santri | santri di Carios | bermain, obrolan, misi, usul bangunan |
 | Tamu | akun Carios tanpa peran | hanya jelajah |
@@ -99,6 +99,8 @@ Posisi dibatasi sama dengan batas gerak di peta: x dari -170 sampai 170, z dari 
 - Lencana: Langkah Pertama, Santri Rajin, Bintang Kuis, Penjelajah Pondok, 100 Poin, 500 Poin.
 - Peringkat per dunia (putra atau putri), hanya santri dan OSPEN.
 - Asatidz dan Mudir membuat, mengubah, dan menghapus misi di lobi (bagian **Kelola misi dan kuis**), serta melihat hasil tiap santri.
+- **OSPEN mengusulkan misi** di lobi (bagian **Usulkan misi dan kuis**). Usulan baru tampil ke pemain setelah **disetujui Asatidz atau Mudir**, yang melihat soal beserta kuncinya, boleh merapikannya dulu, atau menolaknya dengan alasan. Batasnya: hanya untuk dunia OSPEN itu sendiri (putra atau putri), paling banyak 10 poin per misi, dan paling banyak 10 usulan yang menunggu. Usulan yang ditolak bisa diperbaiki dan otomatis masuk antrean lagi; usulan yang sudah disetujui hanya bisa diubah atau dihapus Asatidz atau Mudir. OSPEN tidak melihat nilai santri.
+- **Pembuat misi tidak mendapat poin dari misinya sendiri** (berlaku untuk semua peran): ia hanya bisa melihat soalnya.
 - Saat pertama dijalankan, server mengisi contoh misi: Adab di Masjid, Fardhu Wudhu, Dasar Informatika, Pancasila, dan kunjungan ke 6 tempat. Contoh ini bisa diubah atau dihapus.
 
 ## Avatar sesuai peran
@@ -162,7 +164,8 @@ Kebijakan lengkap ada di halaman `/privasi` (file `web/privasi.html`). Ringkasny
 | `POST /api/keluar` | keluar |
 | `GET /api/misi?gedung=…`, `POST /api/misi/:id/jawab`, `POST /api/misi/:id/kunjungi` | misi untuk pemain |
 | `GET /api/prestasi`, `GET /api/peringkat?dunia=L` | poin, lencana, peringkat |
-| `GET/POST /api/kelola/misi`, `POST /api/kelola/misi/:id`, `…/hapus`, `GET …/hasil` | kelola misi (Asatidz, Mudir) |
+| `GET/POST /api/kelola/misi`, `POST /api/kelola/misi/:id`, `…/hapus`, `GET …/hasil` | kelola misi (Asatidz, Mudir); OSPEN hanya usulannya sendiri, tanpa hasil |
+| `POST /api/kelola/misi/:id/setujui`, `…/tolak {"alasan": "…"}` | memutuskan usulan misi dari OSPEN (Asatidz, Mudir) |
 | `GET /api/peta`, `POST /api/peta/terbitkan`, `GET /api/peta/riwayat`, `POST /api/peta/kembalikan` | peta resmi (terbitkan dan riwayat: Mudir) |
 | `POST /api/peta/usul`, `GET /api/peta/usulanku`, `GET /api/peta/usulan`, `POST /api/peta/usulan/:id/setujui\|tolak` | usulan bangunan |
 | `GET /api/admin/pemain`, `POST /api/admin/pemain/:id` | panel Mudir (`{ "role": "ospen" \| null, "side": "L" \| "P" \| null }`) |

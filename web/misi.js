@@ -36,7 +36,8 @@
   const T = (tag, text, cls) => { const e = el(tag, text != null ? { text: String(text) } : {}); if (cls) e.className = cls; return e; };
   const btn = (text, onclick, cls) => { const b = el('button', { text, onclick }); if (cls) b.className = cls; b.type = 'button'; return b; };
   const WORLD = { L: 'Putra', P: 'Putri' };
-  const ERR = { jauh: 'Dekati tempat ini dulu, lalu coba lagi.', terlalu_cepat: 'Tunggu beberapa detik sebelum mencoba lagi.', tidak_boleh: 'Peranmu belum bisa mengerjakan misi.' };
+  const ERR = { jauh: 'Dekati tempat ini dulu, lalu coba lagi.', terlalu_cepat: 'Tunggu beberapa detik sebelum mencoba lagi.', tidak_boleh: 'Peranmu belum bisa mengerjakan misi.',
+    misi_sendiri: 'Ini misi buatanmu sendiri, jadi tidak memberi poin untukmu.' };
 
   let me = null, missions = [], here = null, shownFor = new Set();
   let bar = null, btnHere = null, btnAch = null;
@@ -54,7 +55,9 @@
       it.appendChild(T('b', m.title));
       it.appendChild(T('small', `${m.kind === 'kuis' ? `Kuis ${m.questions.length} soal` : 'Kunjungan'} · ${m.points} poin`));
       if (m.best) it.appendChild(T('div', doneTxt(m), 'mq-done'));
-      const can = me.can.includes('misi');
+      // Misi buatan sendiri hanya bisa dilihat: pembuatnya tahu kuncinya, jadi tidak mendapat poin dari situ.
+      const can = me.can.includes('misi') && !m.own;
+      if (m.own) it.appendChild(T('small', 'Misi buatanmu. Kamu tidak mendapat poin dari misi ini.'));
       if (m.kind === 'kuis') it.appendChild(btn(can ? (m.best ? 'Ulangi' : 'Mulai') : 'Lihat soal', () => quiz(m, place, !can), 'pri'));
       else if (can && !m.best) it.appendChild(btn('Tandai kunjungan', () => visit(m, place), 'pri'));
       box.appendChild(it);
@@ -163,7 +166,7 @@
       here = id;
       btnHere.hidden = !id;
       if (id) {
-        const list = at(id), open = list.filter(m => !m.best).length;
+        const list = at(id), open = list.filter(m => !m.best && !m.own).length;
         btnHere.textContent = `Misi di sini (${list.length})`;
         if (open && me.can.includes('misi') && !shownFor.has(id)) { shownFor.add(id); toast(`Ada ${open} misi di ${b.name}.`); }
       }
