@@ -2,6 +2,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
+import { dayOf } from './bots.js';
 import { CariosError, authorizeUrl, redeem } from './carios.js';
 import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, sessionHash, token } from './session.js';
@@ -173,7 +174,11 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
         prestasi: missions.achievements(p),
         jawabanMisi: missions.attemptsOf(p.id).map(a => ({ ...a, at: new Date(a.at).toISOString() })),
         usulanBangunan: world.mine(p.id),
-        catatan: 'Obrolan dan posisi di peta tidak disimpan di server. Kata sandi tetap di Carios. Saat kamu tidak bermain, karaktermu tetap tampak di peta dan berjalan sendiri (ditandai sebagai tidak aktif), kecuali kamu mematikannya.'
+        polaBermain: {
+          keterangan: `Jumlah detik dalam ${config.bots.days} hari terakhir: di tiap dunia (#dunia:L putra, #dunia:P putri), sambil berjalan (#gerak), dan di tiap tempat. Dipakai karaktermu saat kamu tidak bermain.`,
+          detik: Object.fromEntries(db.habitsOf(p.id, dayOf(Date.now()) - config.bots.days).map(r => [r.key, Math.round(r.seconds)]))
+        },
+        catatan: 'Obrolan dan jejak posisi di peta tidak disimpan di server; yang disimpan hanya ringkasan pola bermain di atas. Kata sandi tetap di Carios. Saat kamu tidak bermain, karaktermu tetap tampak di peta dan bergerak meniru pola bermainmu (ditandai sebagai tidak aktif), kecuali kamu mematikannya. Mematikannya juga menghapus pola bermainmu dan menghentikan pencatatannya.'
       };
       send(res, 200, data, { 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="data-santriquest.json"' });
     },
@@ -183,7 +188,11 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const keys = ['sembunyikanPeringkat', 'sembunyikanKarakter'].filter(k => k in input);
       if (!keys.length || keys.some(k => typeof input[k] !== 'boolean')) throw new HttpError(400, 'privasi');
       if ('sembunyikanPeringkat' in input) db.setHideRank(p.id, input.sembunyikanPeringkat);
-      if ('sembunyikanKarakter' in input) { db.setHideAway(p.id, input.sembunyikanKarakter); realtime?.awayChanged?.(p.id, input.sembunyikanKarakter); }
+      if ('sembunyikanKarakter' in input) {
+        db.setHideAway(p.id, input.sembunyikanKarakter); realtime?.awayChanged?.(p.id, input.sembunyikanKarakter);
+        // Tanpa karakter, pola main tidak ada gunanya: yang sudah tercatat dihapus, dan pencatatan berhenti.
+        if (input.sembunyikanKarakter) db.clearHabits(p.id);
+      }
       send(res, 200, view(db.player(p.id), config.mudirUsernames));
     },
     'POST /api/saya/hapus': async (req, res) => {

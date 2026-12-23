@@ -92,9 +92,9 @@ async function mulai() {
     <div class="kulit"><span class="muted">Warna kulit avatar:</span>${KULIT.map((c, i) => `<button type="button" data-kulit="${i}" aria-label="Warna kulit ${i + 1}" aria-pressed="${me.avatar?.kulit === i}" style="background:${c}"></button>`).join('')}</div>
     <p class="muted">Pakaianmu di peta mengikuti peran: ${esc(PAKAIAN[me.role] || '')}.</p>
     <details class="privasi"><summary>Privasi dan dataku</summary>
-      <p class="muted">Obrolan dan posisimu di peta tidak disimpan. Yang disimpan: nama, peran, nilai misi, usulan misi dan bangunan, dan pilihan avatar. <a href="/privasi">Baca kebijakan privasi</a>.</p>
+      <p class="muted">Obrolan dan jejak posisimu di peta tidak disimpan. Yang disimpan: nama, peran, nilai misi, usulan misi dan bangunan, pilihan avatar, dan ringkasan pola bermainmu selama 7 hari. <a href="/privasi">Baca kebijakan privasi</a>.</p>
       ${me.role === 'santri' || me.role === 'ospen' ? `<label class="cek"><input type="checkbox" data-sembunyi${me.hideRank ? ' checked' : ''}> Sembunyikan namaku dari papan peringkat</label>` : ''}
-      <label class="cek"><input type="checkbox" data-tampil${me.hideAway ? '' : ' checked'}> Tampilkan karakterku di peta saat aku tidak bermain (berjalan sendiri, ditandai tidak aktif)</label>
+      <label class="cek"><input type="checkbox" data-tampil${me.hideAway ? '' : ' checked'}> Tampilkan karakterku di peta saat aku tidak bermain (meniru pola bermainku, ditandai tidak aktif). Bila dimatikan, pola bermainku dihapus dan tidak dicatat lagi.</label>
       <a class="btn soft kecil" href="/api/saya/data" download="data-santriquest.json">Unduh dataku</a>
       <button class="btn soft kecil" type="button" data-hapus-data>Hapus dataku dari SantriQuest</button>
       <p class="salah" data-hapus-ket hidden></p>
