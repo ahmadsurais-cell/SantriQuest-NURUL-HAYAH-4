@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { RANKS, ROLES, can, view } from './roles.js';
 import { playerOf, sessionHash } from './session.js';
 import { filterChat } from './privacy.js';
-import { createBots } from './bots.js';
+import { createBots, dayOf } from './bots.js';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_FRAME = 2048, HISTORY = 40, TICK_MS = 100, IDLE_MS = 60_000, PING_MS = 25_000;
@@ -92,12 +92,51 @@ export function createRealtime(config, db) {
   // Karakter pemain yang sedang tidak bermain (lihat bots.js). Mereka bukan sambungan: tidak mengobrol dan tidak punya posisi untuk misi.
   const bots = createBots({ db, config, emit: (w, obj) => everyone(w, obj), online: id => connsOf(id).length > 0 });
 
+  // ----- Pola main: ringkasan yang dipakai karakter pemain saat ia tidak bermain (lihat bots.js) -----
+  // Tiap HABIT_MS dicatat: pemain berada di dunia mana, sedang berjalan atau tidak, dan di tempat mana.
+  // Yang disimpan hanya jumlah detik per hari, bukan jejak posisi. Pemain yang mematikan karakternya tidak dicatat.
+  const HABIT_MS = 2000, HABIT_FLUSH_MS = 60_000;
+  let habitFlushedAt = Date.now();
+  function sampleHabits(seconds) {
+    const t = Date.now();
+    for (const w of WORLDS) for (const c of worlds[w].values()) {
+      const dt = seconds ?? Math.min(5, (t - (c.habitAt ?? t)) / 1000);
+      // Berjalan atau tidak dilihat dari jarak yang benar-benar ditempuh sejak catatan terakhir (dijumlah saat pesan gerak tiba),
+      // bukan dari selisih dua posisi, supaya bolak-balik di tempat yang sama tetap terhitung berjalan.
+      const moved = (c.walked || 0) > 0.5;
+      Object.assign(c, { habitAt: t, walked: 0 });
+      if (c.me.hideAway || c.gone || !(dt > 0)) continue;
+      const acc = c.habit ??= {}, add = (k, v) => { acc[k] = (acc[k] || 0) + v; };
+      add('#dunia:' + w, dt);
+      if (moved) add('#gerak', dt);
+      const place = bots.placeAt(c.x, c.z);
+      if (place) add(place, dt);
+    }
+  }
+  function flushHabits(c) {
+    const acc = c.habit;
+    c.habit = null;
+    if (!acc || c.me.hideAway || c.gone || typeof db.addHabits !== 'function') return;
+    try { db.addHabits(c.me.id, dayOf(Date.now()), acc); } catch (err) { console.error(err); }
+  }
+  function flushAllHabits() {
+    habitFlushedAt = Date.now();
+    for (const w of WORLDS) for (const c of worlds[w].values()) flushHabits(c);
+    // Pola yang lebih lama dari rentang karakter tidak dipakai lagi, jadi dihapus.
+    try { db.pruneHabits?.(dayOf(Date.now()) - config.bots.days - 1); } catch (err) { console.error(err); }
+  }
+  const habitTimer = setInterval(() => {
+    try { sampleHabits(); if (Date.now() - habitFlushedAt >= HABIT_FLUSH_MS) flushAllHabits(); } catch (err) { console.error(err); }
+  }, HABIT_MS);
+  habitTimer.unref?.();
+
   function onText(c, text) {
     let m; try { m = JSON.parse(text); } catch { return c.close(1007); }
     if (!m || typeof m !== 'object') return;
     if (m.t === 'gerak') {
       const x = num(m.x, -LIMIT_X, LIMIT_X), z = num(m.z, -LIMIT_Z, LIMIT_Z), d = num(m.d, -1e3, 1e3);
       if (x === null || z === null || d === null) return;
+      c.walked = (c.walked || 0) + Math.min(10, Math.hypot(x - c.x, z - c.z));   // lompatan jauh tidak dihitung sebagai berjalan jauh
       c.x = Math.round(x * 100) / 100; c.z = Math.round(z * 100) / 100; c.d = Math.round(d * 100) / 100; c.m = m.m ? 1 : 0;
       dirty[c.world].add(c.me.id);
     } else if (m.t === 'obrol') {
@@ -154,6 +193,7 @@ export function createRealtime(config, db) {
     everyone(c.world, { t: 'keluar', id: c.me.id });
     // Dunia yang kosong tidak perlu karakter; kalau masih ada pemain lain, karakter pemain ini menyusul setelah jeda singkat.
     if (!worlds[c.world].size) bots.deactivate(c.world);
+    flushHabits(c);   // sebelum karakternya dibuat, supaya ia memakai pola main yang terbaru
     if (!c.gone) bots.left(c.world, c.me.id, { x: c.x, z: c.z, d: c.d });
   }
   /** Menutup sambungan dari sisi server dengan pesan penjelas. Pemain langsung hilang dari layar pemain lain. */
@@ -207,7 +247,7 @@ export function createRealtime(config, db) {
     const old = worlds[w].get(me.id);
     worlds[w].set(me.id, c);
     bots.activate(w);   // setelah pemain ini tercatat tersambung, supaya ia tidak ikut dibuatkan karakter
-    if (old) { old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(CLOSE.replaced); }
+    if (old) { flushHabits(old); old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(CLOSE.replaced); }
     c.send({ t: 'halo', saya: me, dunia: w, tingkat: RANKS, pemain: [...[...worlds[w].values()].filter(x => x !== c).map(card), ...bots.cards(w)], obrolan: history[w] });
     db.touch?.(me.id);
     if (can(me.role, 'moderasi')) for (let i = pendingReports.length - 1; i >= 0; i--) {
@@ -253,8 +293,14 @@ export function createRealtime(config, db) {
     /** Sumber peta resmi untuk karakter: { rev(), current() }. Dipasang oleh app.js. */
     useLayout(source) { bots.useLayout(source); },
     /** Pemain memilih karakternya tidak ditampilkan lagi saat ia tidak bermain (atau sebaliknya). */
-    awayChanged(id, hidden) { if (hidden) bots.forget(id); else bots.refresh(); },
+    awayChanged(id, hidden) {
+      // Pilihan ini juga menentukan apakah pola mainnya dicatat, jadi sambungan yang sedang terbuka ikut diberi tahu.
+      for (const c of connsOf(id)) { c.me = { ...c.me, hideAway: !!hidden }; if (hidden) c.habit = null; }
+      if (hidden) bots.forget(id); else bots.refresh();
+    },
+    /** Pencatat pola main; dibuka untuk uji dan untuk menyimpan sebelum server berhenti. */
+    habits: { sample: sampleHabits, flush: flushAllHabits },
     bots,
-    close() { bots.close(); clearInterval(tick); clearInterval(ping); for (const w of WORLDS) for (const c of worlds[w].values()) c.close(1001); }
+    close() { clearInterval(habitTimer); try { flushAllHabits(); } catch (err) { console.error(err); } bots.close(); clearInterval(tick); clearInterval(ping); for (const w of WORLDS) for (const c of worlds[w].values()) c.close(1001); }
   };
 }

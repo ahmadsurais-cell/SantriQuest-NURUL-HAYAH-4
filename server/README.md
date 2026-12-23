@@ -99,13 +99,17 @@ Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket
 
 ### Karakter saat tidak bermain
 
-Supaya pondok tidak sepi, pemain yang masuk dalam 7 hari terakhir tetap tampak di dunianya sendiri dan **berjalan sendiri sesuai perannya** (`server/src/bots.js`):
+Supaya pondok tidak sepi, pemain yang bermain di peta dalam 7 hari terakhir tetap tampak di dunianya sendiri dan **bergerak meniru pola main pemiliknya** (`server/src/bots.js`):
 
-- Menjelang waktu shalat (10 menit sebelum sampai 20 menit sesudah) hampir semua menuju masjid. Waktu shalat dihitung dari posisi matahari di `PONDOK_LAT`/`PONDOK_LON` (bawaan Luragung); ini hanya untuk gerak karakter, bukan jadwal shalat.
-- Di luar itu: santri ke kelas saat jam pelajaran, ke lapangan, gazebo, dan kedai saat sore, dan ke asrama saat malam; Asatidz di sekitar kelas dan ruang tamu; OSPEN berkeliling; Mudir di sekitar ruang tamu dan masjid; Pegawai di kedai, pos, dan gudang. Asrama putra dan putri hanya didatangi sisinya sendiri.
+- **Pola main** dicatat selama pemain bermain, sebagai jumlah detik per hari (tabel `habits`): lama di tiap dunia, lama berjalan, dan lama di tiap tempat. Bukan jejak posisi. Yang lebih lama dari `BOT_DAYS` dihapus.
+- Karakter **hanya mendatangi tempat yang pernah didatangi pemiliknya**; makin lama pemiliknya di suatu tempat, makin sering tempat itu dipilih, dan di antara tempat itu yang cocok dengan peran dan waktu didahulukan.
+- Karakter **hanya seaktif pemiliknya**: 10 menit berjalan dalam rentang itu dianggap aktif penuh; di bawahnya, lama diam di tiap tempat memanjang sebanding (paling lama 30 menit). Tanpa tempat yang dikenal, karakter diam di sekitar titik masuk.
+- **Akun tanpa sisi** putra atau putri (misalnya guru, karena Carios tidak mengirim sisinya) tampil di dunia yang paling lama dimainkannya, dan tidak pernah diarahkan ke asrama putra atau putri. Yang belum pernah bermain di peta tidak ditampilkan.
+- **Jadwal pondok tetap berlaku untuk semua, apa pun polanya.** Menjelang waktu shalat (10 menit sebelum sampai 20 menit sesudah) hampir semua menuju masjid, dan saat malam (21.30 sampai 04.00) semua beristirahat: santri dan OSPEN di asrama sisinya sendiri, Asatidz dan Mudir di ruang tamu, Pegawai di pos. Waktu shalat dihitung dari posisi matahari di `PONDOK_LAT`/`PONDOK_LON` (bawaan Luragung); ini hanya untuk gerak karakter, bukan jadwal shalat.
+- Kecocokan dengan peran dan waktu: santri condong ke kelas saat jam pelajaran dan ke lapangan, gazebo, serta kedai saat sore; Asatidz ke kelas dan ruang tamu; OSPEN berkeliling; Mudir ke ruang tamu dan masjid; Pegawai ke kedai, pos, dan gudang. Ini hanya mendahulukan di antara tempat yang memang pernah didatangi pemiliknya.
 - Ditandai di layar dengan nama redup dan lingkaran kecil (◦), tidak dihitung dalam jumlah orang, tidak mengobrol, tidak mengerjakan misi, dan posisinya tidak berlaku untuk misi kunjungan.
 - Hanya dijalankan selama ada pemain sungguhan di dunia itu. Begitu pemiliknya masuk, karakternya diganti dirinya sendiri; saat ia keluar, karakternya meneruskan dari tempat terakhir setelah 15 detik.
-- Paling banyak `BOT_MAX_PER_WORLD` (bawaan 20) per dunia; `0` mematikannya. Pemain bisa mematikan karakternya sendiri di lobi (Privasi dan dataku), dan akun yang dihapus langsung hilang.
+- Paling banyak `BOT_MAX_PER_WORLD` (bawaan 20) per dunia; `0` mematikannya. Pemain bisa mematikan karakternya sendiri di lobi (Privasi dan dataku); itu juga menghapus pola mainnya dan menghentikan pencatatannya. Akun yang dihapus langsung hilang beserta polanya.
 
 Pesan di `/ws` berupa JSON. Dari pemain: `gerak {x,z,d,m}`, `obrol {teks}`, `bisukan {id,menit}`, `hapus {id,at}`, `lapor {id,at}`.
 Kartu pemain di `halo.pemain` dan `masuk` membawa `bot: true` untuk karakter yang berjalan sendiri.

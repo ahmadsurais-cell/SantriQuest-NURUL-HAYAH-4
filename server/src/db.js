@@ -34,6 +34,15 @@ export function openDb(path) {
       change TEXT NOT NULL,
       at INTEGER NOT NULL
     );
+    -- Pola main: berapa detik pemain berada di tiap tempat, berjalan, dan di tiap dunia, dijumlah per hari.
+    -- Bukan jejak posisi: tidak ada urutan, jam, atau koordinat. Dipakai karakternya saat ia tidak bermain.
+    CREATE TABLE IF NOT EXISTS habits (
+      player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      day INTEGER NOT NULL,
+      key TEXT NOT NULL,
+      seconds REAL NOT NULL,
+      PRIMARY KEY (player_id, day, key)
+    ) WITHOUT ROWID;
   `);
   // Kolom tambahan untuk data lama: avatar (pilihan warna kulit, JSON).
   const cols = db.prepare('PRAGMA table_info(players)').all().map(c => c.name);
@@ -48,6 +57,11 @@ export function openDb(path) {
     setAway: db.prepare('UPDATE players SET hide_away = ? WHERE id = ?'),
     recent: db.prepare('SELECT * FROM players WHERE last_seen >= ? ORDER BY last_seen DESC, id LIMIT ?'),
     touch: db.prepare('UPDATE players SET last_seen = ? WHERE id = ?'),
+    addHabit: db.prepare('INSERT INTO habits (player_id, day, key, seconds) VALUES (?, ?, ?, ?) ON CONFLICT (player_id, day, key) DO UPDATE SET seconds = seconds + excluded.seconds'),
+    habitsOf: db.prepare('SELECT key, SUM(seconds) AS seconds FROM habits WHERE player_id = ? AND day >= ? GROUP BY key ORDER BY key'),
+    worldTimes: db.prepare("SELECT player_id, key, SUM(seconds) AS seconds FROM habits WHERE day >= ? AND key IN ('#dunia:L', '#dunia:P') GROUP BY player_id, key"),
+    clearHabits: db.prepare('DELETE FROM habits WHERE player_id = ?'),
+    pruneHabits: db.prepare('DELETE FROM habits WHERE day < ?'),
     remove: db.prepare('DELETE FROM players WHERE id = ?'),
     removeLog: db.prepare('DELETE FROM role_log WHERE player_id = ?'),
     stale: db.prepare('SELECT id FROM players WHERE last_seen < ?'),
@@ -77,6 +91,22 @@ export function openDb(path) {
     /** Pemain yang masuk sejak waktu itu, yang terbaru lebih dulu: calon karakter yang tetap tampil saat pemiliknya tidak bermain. */
     recentPlayers: (since, limit = 400) => q.recent.all(since, limit),
     touch(id) { q.touch.run(Date.now(), id); },
+    /** Menambah pola main satu hari: { kunci: detik }. Kunci berupa id tempat, '#gerak' (berjalan), atau '#dunia:L' / '#dunia:P'. */
+    addHabits(id, day, seconds) {
+      if (!Number.isInteger(day) || !q.player.get(id)) return 0;
+      let n = 0;
+      for (const [key, value] of Object.entries(seconds || {}).slice(0, 80)) {
+        if (typeof key !== 'string' || !key || key.length > 64 || !Number.isFinite(value) || value <= 0) continue;
+        q.addHabit.run(id, day, key, Math.min(value, 86400)); n++;
+      }
+      return n;
+    },
+    /** Pola main seorang pemain sejak hari itu: [{ key, seconds }]. */
+    habitsOf: (id, sinceDay) => q.habitsOf.all(id, sinceDay),
+    /** Lama bermain tiap pemain di tiap dunia sejak hari itu: [{ player_id, key, seconds }]. */
+    worldTimes: sinceDay => q.worldTimes.all(sinceDay),
+    clearHabits(id) { return q.clearHabits.run(id).changes; },
+    pruneHabits(beforeDay) { return q.pruneHabits.run(beforeDay).changes; },
     /** Menghapus pemain beserta sesi, nilai, dan usulannya (ikut terhapus lewat kunci asing). */
     removePlayer(id) { q.removeLog.run(id); q.remove.run(id); },
     /** Pemain yang tidak masuk sejak waktu itu, untuk batas penyimpanan data. */

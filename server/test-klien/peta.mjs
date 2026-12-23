@@ -10,7 +10,7 @@ const base = `127.0.0.1:${server.address().port}`;
 const config = loadConfig({ PUBLIC_URL: `http://${base}`, DB_PATH: ':memory:', MUDIR_USERNAMES: 'abi,umi' });
 const db = openDb(':memory:'), rt = createRealtime(config, db);
 server.on('request', createApp(config, db, { realtime: rt })); server.on('upgrade', rt.upgrade);
-const acc = (name, role, side) => { const p = db.savePerson({ id: name, name, username: name.toLowerCase(), role, side }); const t = token(); db.newSession(hash(t), p.id, Date.now() + 1e8); return { cookie: `sq_sesi=${t}`, id: p.id }; };
+const acc = (name, role, side) => { const p = db.savePerson({ id: name, name, username: name.toLowerCase(), role, side }); if (side) db.addHabits(p.id, Math.floor((Date.now() + 7 * 3600e3) / 86400e3), { ['#dunia:' + side]: 900, '#gerak': 700, masjid: 200, lap_depan: 200, gerbang: 100 }); const t = token(); db.newSession(hash(t), p.id, Date.now() + 1e8); return { cookie: `sq_sesi=${t}`, id: p.id }; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0, bad = 0; const check = (c, m) => { if (c) ok++; else { bad++; console.log('GAGAL:', m); } };
 

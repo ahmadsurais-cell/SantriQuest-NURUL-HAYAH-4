@@ -2,6 +2,13 @@
    Supaya pondok di peta tidak sepi, pemain yang baru-baru ini bermain tetap tampak di dunianya dan berjalan sendiri
    sesuai perannya dan sesuai waktu di pondok (ke masjid menjelang shalat, ke kelas saat jam pelajaran, dan seterusnya).
 
+   Karakter meniru pola main pemiliknya (tabel `habits`, ringkasan 7 hari terakhir):
+   - ia hanya mendatangi tempat yang pernah didatangi pemiliknya, dan makin sering tempat itu didatangi makin sering dipilih;
+   - ia hanya seaktif pemiliknya: yang sedikit berjalan saat bermain, karakternya pun lama diam di satu tempat;
+   - akun tanpa sisi putra atau putri ditampilkan di dunia yang paling lama dimainkannya;
+   - yang belum pernah bermain di peta tidak ditampilkan.
+   Jadwal pondok tetap berlaku untuk semua: ke masjid saat waktu shalat, dan beristirahat saat malam.
+
    Aturan yang dijaga:
    - Selalu ditandai (`bot: true`): pemain lain tahu itu bukan orangnya yang sedang bermain.
    - Tidak mengobrol, tidak mengerjakan misi, tidak mendapat poin, dan posisinya tidak dipakai untuk misi kunjungan.
@@ -11,6 +18,14 @@ import { can, view } from './roles.js';
 
 const FLAT = new Set(['lapangan', 'area', 'kosong', 'parkir', 'kolam', 'taman']);
 const R = 0.55, SPEED = 3.2, ARRIVE = 1.4, LIMIT_X = 170, LIMIT_Z = 150, DEG = Math.PI / 180;
+/** Berjalan selama ini (detik) dalam rentang pola sudah dianggap pemain yang aktif penuh. */
+export const FULL_WALK = 600;
+/** Tempat baru dihitung "pernah didatangi" setelah pemain berada di sana selama ini (detik). */
+export const MIN_VISIT = 10;
+/** Pemain baru dibuatkan karakter setelah berada di peta selama ini (detik). */
+export const MIN_PLAY = 10;
+/** Nomor hari menurut waktu pondok (WIB), untuk menjumlah pola main per hari. */
+export const dayOf = (ms, tz = 7) => Math.floor((ms + tz * 3600e3) / 86400e3);
 
 // ---------- waktu shalat ----------
 /** Waktu shalat hari itu dalam jam setempat (misalnya 11.77 = 11:46), dihitung dari posisi matahari.
@@ -72,14 +87,16 @@ function dwell(role, period, kind, rnd) {
 export function terrain(layout) {
   const buildings = (Array.isArray(layout?.buildings) ? layout.buildings : []).filter(b => b && Number.isFinite(b.x) && Number.isFinite(b.z));
   const size = v => (typeof v === 'number' && v > 0 ? v : 4);
-  const colliders = [], spots = { masjid: [], asrama: [], kelas: [], lapang: [], santai: [], kedai: [], tamu: [], jaga: [], kerja: [], semua: [] };
+  const colliders = [], places = [], spots = { masjid: [], asrama: [], kelas: [], lapang: [], santai: [], kedai: [], tamu: [], jaga: [], kerja: [], semua: [] };
   for (const b of buildings) {
     const r = (Number.isFinite(b.rot) ? b.rot : 0) * DEG, c = Math.cos(r), s = Math.sin(r), w = size(b.w), d = size(b.d);
     const parts = Array.isArray(b.parts) && b.parts.length && b.parts.every(p => p && [p.dx, p.dz, p.w, p.d].every(Number.isFinite)) ? b.parts : [{ dx: 0, dz: 0, w, d }];
     if (b.solid !== false && !FLAT.has(b.type)) for (const p of parts) colliders.push({ cx: b.x + p.dx * c - p.dz * s, cz: b.z + p.dx * s + p.dz * c, hw: p.w / 2, hd: p.d / 2, rot: r });
     const text = `${b.id || ''} ${typeof b.name === 'string' ? b.name : ''}`.toLowerCase();
-    const place = { x: b.x, z: b.z, w, d, c, s, flat: FLAT.has(b.type) || b.solid === false, group: b.group === 'putra' ? 'L' : b.group === 'putri' ? 'P' : null };
-    const add = k => spots[k].push(place);
+    const place = { id: typeof b.id === 'string' && /^[^#]{1,64}$/.test(b.id) ? b.id : null, kinds: [], x: b.x, z: b.z, w, d, c, s,
+      flat: FLAT.has(b.type) || b.solid === false, group: b.group === 'putra' ? 'L' : b.group === 'putri' ? 'P' : null };
+    const add = k => { spots[k].push(place); place.kinds.push(k); };
+    if (place.id) places.push(place);
     if (b.type === 'masjid' || b.type === 'mushola') add('masjid');
     else if (place.group && !FLAT.has(b.type)) add('asrama');
     else if (b.type === 'sekolah' || /sekolah|kelas|diniyah|madrasah/.test(text)) add('kelas');
@@ -97,7 +114,19 @@ export function terrain(layout) {
     for (let i = 0; i < pts.length - 1; i++) fences.push([pts[i], pts[i + 1]]);
   }
   const spawn = layout?.spawn && Number.isFinite(layout.spawn.x) && Number.isFinite(layout.spawn.z) ? layout.spawn : { x: 0, z: 0 };
-  return { colliders, fences, spots, spawn };
+  return { colliders, fences, spots, places, spawn };
+}
+
+/** Id tempat di posisi itu: di dalam lapangan atau taman, atau di gedung dan halamannya (sampai 6 meter). Tanpa tempat: null. */
+export function placeAt(T, x, z) {
+  let best = null, nearest = Infinity;
+  for (const p of T.places) {
+    const dx = x - p.x, dz = z - p.z, lx = dx * p.c + dz * p.s, lz = -dx * p.s + dz * p.c, margin = p.flat ? 1 : 6;
+    if (Math.abs(lx) > p.w / 2 + margin || Math.abs(lz) > p.d / 2 + margin) continue;
+    const far = Math.hypot(dx, dz) / (Math.hypot(p.w, p.d) / 2 + margin);
+    if (far < nearest) { nearest = far; best = p; }
+  }
+  return best ? best.id : null;
 }
 
 /** Mendorong titik keluar dari gedung dan pagar, dengan cara yang sama seperti tabrakan di peta (collide). */
@@ -129,11 +158,33 @@ function pointAt(place, rnd, T) {
   return collide({ x: place.x + lx * place.c - lz * place.s, z: place.z + lx * place.s + lz * place.c }, T);
 }
 
-/** Tujuan berikutnya untuk sebuah karakter: jenis tempat dipilih menurut peran dan waktu, lalu satu titik di tempat itu. */
+/**
+ * Tujuan menurut pola main pemiliknya: hanya tempat yang pernah ia datangi, makin lama ia di sana makin sering dipilih,
+ * dan di antara tempat itu yang cocok dengan peran dan waktu didahulukan. Lama diamnya berbanding terbalik dengan
+ * keaktifan pemiliknya. Tanpa tempat yang dikenal, karakter diam di tempatnya.
+ */
+function habitGoal(bot, weights, period, T, rnd) {
+  const h = bot.habit, energy = Math.max(0, Math.min(1, Number(h.energy) || 0));
+  const seen = p => (h.places instanceof Map ? h.places.get(p.id) : 0) || 0;
+  const known = energy > 0 ? T.places.filter(p => seen(p) >= MIN_VISIT && (!p.group || p.group === bot.side)) : [];
+  if (!known.length) return { x: bot.x, z: bot.z, kind: 'diam', wait: 120 + rnd() * 240 };
+  const score = p => seen(p) * (1 + Math.max(0, ...p.kinds.map(k => weights[k] || 0)));
+  let roll = rnd() * known.reduce((n, p) => n + score(p), 0);
+  const place = known.find(p => (roll -= score(p)) < 0) || known[known.length - 1];
+  const point = pointAt(place, rnd, T), kind = place.kinds[0] || 'semua';
+  return { x: point.x, z: point.z, kind, wait: Math.min(1800, dwell(bot.role, period, kind, rnd) / Math.max(energy, 0.02)) };
+}
+
+/**
+ * Tujuan berikutnya untuk sebuah karakter. Saat waktu shalat dan saat istirahat malam, jadwal pondok yang berlaku.
+ * Di luar itu karakter yang membawa pola main (`bot.habit`) mengikuti pola itu; tanpa pola, jenis tempat dipilih
+ * menurut peran dan waktu.
+ */
 export function nextGoal(bot, period, T, rnd) {
   const plan = PLAN[bot.role] || PLAN.tamu;
   // Saat waktu shalat hampir semua menuju masjid; sebagian pegawai tetap berjaga.
   const weights = period === 'shalat' ? (bot.role === 'pegawai' && rnd() < 0.3 ? { jaga: 1 } : { masjid: 1 }) : plan[period] || plan.lain || plan.sore;
+  if (bot.habit && period !== 'shalat' && period !== 'tidur') return habitGoal(bot, weights, period, T, rnd);
   const allowed = kind => T.spots[kind].filter(s => !s.group || s.group === bot.side);
   const kinds = Object.keys(weights).filter(k => allowed(k).length);
   let kind = null;
@@ -153,10 +204,15 @@ const assignGoal = (bot, g) => Object.assign(bot, { goal: { x: g.x, z: g.z }, ki
 /** Karakter baru. Dengan posisi terakhir pemain, ia meneruskan dari sana; tanpa itu ia langsung ditaruh di tempat yang wajar untuk waktu itu. */
 export function spawn(info, period, T, rnd, at) {
   const bot = { ...info, x: 0, z: 0, d: 0, m: 0, wait: 0, goal: null, kind: 'semua', pauseAfter: 0, detour: null, fails: 0, checkT: 0, checkX: 0, checkZ: 0, abandoned: 0, turn: rnd() < 0.5 ? 1 : -1 };
+  // Posisi ditentukan dulu, karena karakter yang diam (tanpa tempat yang dikenal) memakai posisinya sendiri sebagai tujuan.
+  if (at) collide(Object.assign(bot, { x: at.x, z: at.z, d: Number.isFinite(at.d) ? at.d : 0 }), T);
+  else collide(Object.assign(bot, { x: T.spawn.x + (rnd() - 0.5) * 16, z: T.spawn.z + (rnd() - 0.5) * 16, d: rnd() * Math.PI * 2 }), T);
   const first = nextGoal(bot, period, T, rnd);
   assignGoal(bot, first);
-  if (at) collide(Object.assign(bot, { x: at.x, z: at.z, d: Number.isFinite(at.d) ? at.d : 0 }), T);
-  else Object.assign(bot, { x: first.x, z: first.z, d: rnd() * Math.PI * 2, wait: Math.max(1, first.wait * rnd()) });
+  if (!at) {
+    if (first.kind !== 'diam') Object.assign(bot, { x: first.x, z: first.z });
+    bot.wait = Math.max(1, first.wait * rnd());
+  }
   bot.checkX = bot.x; bot.checkZ = bot.z;
   return bot;
 }
@@ -230,13 +286,22 @@ export function createBots({ db, config, emit, online, now = Date.now, random = 
   function sync(w, silent) {
     const sim = sims[w];
     if (!sim || !enabled()) return;
-    const ground_ = ground(), per = period(), want = new Map();
+    const ground_ = ground(), per = period(), want = new Map(), since = dayOf(now()) - opt.days;
+    // Lama bermain tiap pemain di tiap dunia dalam rentang pola.
+    const played = new Map();
+    for (const r of typeof db.worldTimes === 'function' ? db.worldTimes(since) : []) {
+      const t = played.get(r.player_id) || { L: 0, P: 0 };
+      t[r.key === '#dunia:P' ? 'P' : 'L'] += r.seconds; played.set(r.player_id, t);
+    }
     for (const p of db.recentPlayers(now() - opt.days * 86400e3, 400)) {
       if (want.size >= opt.max) break;
       if (p.hide_away || online(p.id)) continue;
-      const me = view(p, config.mudirUsernames);
-      // Tampil di dunia sisinya sendiri saja, dan hanya bila perannya memang boleh berada di sana.
-      if (me.side !== w || !me.worlds.includes(w) || !can(me.role, 'jelajah')) continue;
+      const me = view(p, config.mudirUsernames), t = played.get(p.id) || { L: 0, P: 0 };
+      // Yang belum pernah bermain di peta tidak punya karakter untuk ditampilkan.
+      if (t.L + t.P < MIN_PLAY || !can(me.role, 'jelajah')) continue;
+      // Tampil di dunia sisinya sendiri. Akun tanpa sisi (misalnya guru) tampil di dunia yang paling lama dimainkannya.
+      const home = me.side || (t.L === t.P ? null : t.L > t.P ? 'L' : 'P');
+      if (home !== w || !me.worlds.includes(w)) continue;
       want.set(p.id, me);
     }
     for (const id of [...sim.keys()]) {
@@ -248,10 +313,20 @@ export function createBots({ db, config, emit, online, now = Date.now, random = 
     for (const [id, me] of want) {
       if (sim.has(id)) continue;
       const last = lastSeenAt.get(id), at = last && last.w === w && now() - last.at < 5 * 60_000 ? last : null;
-      const b = spawn({ id, name: me.name, role: me.role, roleLabel: me.roleLabel, side: me.side, avatar: me.avatar }, per, ground_, random, at);
+      const b = spawn({ id, name: me.name, role: me.role, roleLabel: me.roleLabel, side: me.side, avatar: me.avatar, habit: habitOf(id, since) }, per, ground_, random, at);
       sim.set(id, b);
       if (!silent) emit(w, { t: 'masuk', p: card(b) });
     }
+  }
+  /** Pola main seorang pemain: seberapa aktif (0 sampai 1) dan berapa lama ia di tiap tempat. */
+  function habitOf(id, since) {
+    const places = new Map();
+    let walked = 0;
+    for (const r of typeof db.habitsOf === 'function' ? db.habitsOf(id, since) : []) {
+      if (r.key === '#gerak') walked = r.seconds;
+      else if (!r.key.startsWith('#')) places.set(r.key, r.seconds);
+    }
+    return { energy: Math.min(1, walked / FULL_WALK), places };
   }
   function later(ms, fn) {
     const t = setTimeout(() => { timers.delete(t); try { fn(); } catch (err) { console.error(err); } }, ms);
@@ -300,6 +375,8 @@ export function createBots({ db, config, emit, online, now = Date.now, random = 
     refresh() { for (const w of ['L', 'P']) try { sync(w, false); } catch (err) { console.error(err); } },
     cards: w => (sims[w] ? [...sims[w].values()].map(card) : []),
     has: (w, id) => !!sims[w]?.has(id),
+    /** Id tempat di posisi itu menurut peta resmi saat ini, untuk mencatat pola main. */
+    placeAt: (x, z) => { try { return source ? placeAt(ground(), x, z) : null; } catch { return null; } },
     tick,
     close() { clearInterval(ticker); clearInterval(syncer); for (const t of timers) clearTimeout(t); timers.clear(); }
   };

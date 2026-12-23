@@ -8,7 +8,7 @@ import { loadConfig } from '../src/config.js';
 import { openDb } from '../src/db.js';
 import { createRealtime } from '../src/realtime.js';
 import { hash, token } from '../src/session.js';
-import { advance, nextGoal, periodOf, prayerTimes, spawn, terrain } from '../src/bots.js';
+import { FULL_WALK, advance, dayOf, nextGoal, periodOf, placeAt, prayerTimes, spawn, terrain } from '../src/bots.js';
 
 const LAT = -6.99, LON = 108.63;
 const wib = text => Date.parse(text + '+07:00');
@@ -88,8 +88,12 @@ before(async () => {
 });
 after(() => { open.forEach(w => w.close()); rt.close(); server.close(); db.close(); });
 
-function account(name, role, side, seenDaysAgo = 0) {
+/** Pola main seorang pemain yang aktif di dunia w: cukup berjalan, dan pernah ke masjid, lapangan depan, dan gerbang. */
+const POLA = w => ({ ['#dunia:' + w]: 900, '#gerak': 700, masjid: 200, lap_depan: 200, gerbang: 100 });
+const polaOf = id => Object.fromEntries(db.habitsOf(id, 0).map(r => [r.key, r.seconds]));
+function account(name, role, side, seenDaysAgo = 0, pola = side ? POLA(side) : null) {
   const p = db.savePerson({ id: 'id-' + name, name, username: name.toLowerCase(), role, side }, Date.now() - seenDaysAgo * 86400e3);
+  if (pola) db.addHabits(p.id, dayOf(Date.now()), pola);
   const t = token(); db.newSession(hash(t), p.id, Date.now() + 1e8);
   return { cookie: `sq_sesi=${t}`, id: p.id, name };
 }
@@ -106,12 +110,82 @@ function join(a, dunia, query = '') {
   return ws;
 }
 
+test('tempat dikenali dari posisi pemain', () => {
+  const T = terrain(layout), at = id => layout.buildings.find(b => b.id === id);
+  assert.ok(T.places.length >= 20 && T.places.every(p => typeof p.id === 'string'));
+  for (const id of ['masjid', 'gerbang', 'lap_depan']) assert.equal(placeAt(T, at(id).x, at(id).z), id);
+  assert.equal(placeAt(T, 169, 149), null, 'pojok peta bukan tempat mana pun');
+  assert.equal(placeAt(terrain({}), 0, 0), null);
+  assert.equal(terrain({ buildings: [{ id: '#gerak', x: 0, z: 0, w: 4, d: 4 }, { x: 9, z: 9 }] }).places.length, 0, 'id yang bisa menyamar jadi kunci pola tidak dipakai');
+});
+
+test('karakter hanya mendatangi tempat yang pernah didatangi pemiliknya, dan hanya seaktif pemiliknya', () => {
+  const T = terrain(layout), rnd = seeded(11), B = id => layout.buildings.find(b => b.id === id);
+  const near = (g, id) => Math.hypot(g.x - B(id).x, g.z - B(id).z) < Math.hypot(B(id).w, B(id).d) / 2 + 8;
+  const bot = (habit, extra = {}) => ({ role: 'santri', side: 'L', x: 5, z: 6, habit, ...extra });
+  const goals = (b, period, n = 300) => Array.from({ length: n }, () => nextGoal(b, period, T, rnd));
+
+  // Hanya dua tempat yang pernah didatangi: tidak ada tujuan lain, dan keduanya terpakai.
+  const dua = goals(bot({ energy: 1, places: new Map([['masjid', 300], ['lap_depan', 100]]) }), 'sore');
+  assert.ok(dua.every(g => near(g, 'masjid') || near(g, 'lap_depan')), 'tidak pernah ke tempat yang belum didatangi pemiliknya');
+  assert.ok(dua.some(g => near(g, 'masjid')) && dua.some(g => near(g, 'lap_depan')));
+  // Tempat yang lebih lama didatangi lebih sering dipilih (keduanya sama-sama di luar rencana peran untuk sore).
+  const berat = goals(bot({ energy: 1, places: new Map([['masjid', 1000], ['gerbang', 20]]) }), 'sore');
+  assert.ok(berat.filter(g => near(g, 'masjid')).length > 270, 'masjid jauh lebih sering');
+  // Di antara tempat yang dikenal, yang cocok dengan peran dan waktu didahulukan: santri sore hari condong ke lapangan.
+  const cocok = goals(bot({ energy: 1, places: new Map([['masjid', 100], ['lap_depan', 100]]) }), 'sore');
+  assert.ok(cocok.filter(g => near(g, 'lap_depan')).length > 200);
+  // Yang terlalu sebentar (di bawah 10 detik) belum dihitung pernah didatangi.
+  assert.ok(goals(bot({ energy: 1, places: new Map([['masjid', 100], ['gerbang', 4]]) }), 'sore').every(g => near(g, 'masjid')));
+
+  // Seaktif pemiliknya: yang sedikit berjalan, diamnya jauh lebih lama.
+  const mean = list => list.reduce((n, g) => n + g.wait, 0) / list.length;
+  const places = new Map([['masjid', 300], ['lap_depan', 300]]);
+  const aktif = mean(goals(bot({ energy: 1, places }), 'sore')), jarang = mean(goals(bot({ energy: 0.1, places }), 'sore'));
+  assert.ok(aktif > 20 && aktif < 100, `pemain aktif diam sebentar: ${aktif.toFixed(0)} detik`);
+  assert.ok(jarang > aktif * 7 && jarang <= 1800, `pemain jarang diam lama: ${jarang.toFixed(0)} detik`);
+  assert.ok(goals(bot({ energy: 0.001, places }), 'sore').every(g => g.wait <= 1800), 'diam paling lama 30 menit');
+
+  // Tanpa tempat yang dikenal, atau tanpa pernah berjalan: diam di tempatnya sendiri.
+  for (const habit of [{ energy: 1, places: new Map() }, { energy: 0, places }, { energy: 1, places: new Map([['tidak_ada', 500]]) }])
+    assert.ok(goals(bot(habit), 'sore', 20).every(g => g.kind === 'diam' && g.x === 5 && g.z === 6 && g.wait >= 120));
+
+  // Akun tanpa sisi tidak pernah diarahkan ke asrama putra atau putri, walau pemiliknya pernah berdiri di sana.
+  const asrama = layout.buildings.find(b => b.group === 'putri' && b.type !== 'lapangan' && b.solid !== false);
+  const guru = goals(bot({ energy: 1, places: new Map([[asrama.id, 5000], ['masjid', 50]]) }, { role: 'asatidz', side: null }), 'sore');
+  assert.ok(guru.every(g => near(g, 'masjid')), 'guru tanpa sisi tidak ke asrama putri');
+  const santriwati = goals(bot({ energy: 1, places: new Map([[asrama.id, 5000], ['masjid', 50]]) }, { side: 'P' }), 'sore');
+  assert.ok(santriwati.some(g => near(g, asrama.id)), 'santri putri boleh ke asramanya sendiri');
+
+  // Jadwal pondok tetap berlaku: waktu shalat ke masjid, malam beristirahat, walau polanya kosong.
+  const kosong = bot({ energy: 0, places: new Map() });
+  assert.ok(goals(kosong, 'shalat', 30).every(g => g.kind === 'masjid'));
+  assert.ok(goals(kosong, 'tidur', 30).every(g => g.kind === 'asrama'));
+  assert.equal(FULL_WALK, 600);
+});
+
+test('karakter tanpa pola yang dikenal berdiri di sekitar gerbang dan tidak ke mana-mana', () => {
+  const T = terrain(layout), rnd = seeded(5);
+  const b = spawn({ id: 1, name: 'Diam', role: 'santri', side: 'L', habit: { energy: 0, places: new Map() } }, 'sore', T, rnd, null);
+  const mulai = { x: b.x, z: b.z };
+  assert.ok(Math.hypot(b.x - T.spawn.x, b.z - T.spawn.z) < 14, 'mulai di sekitar titik masuk');
+  for (let i = 0; i < 4 * 1800; i++) advance(b, 0.25, 'sore', T, rnd);
+  assert.ok(Math.hypot(b.x - mulai.x, b.z - mulai.z) < 0.01, 'setengah jam kemudian masih di tempat yang sama');
+  // Yang punya pola langsung ditaruh di salah satu tempat kesukaannya, dan yang baru keluar meneruskan dari tempat terakhirnya.
+  const habit = { energy: 1, places: new Map([['masjid', 300]]) }, masjid = layout.buildings.find(x => x.id === 'masjid');
+  const c = spawn({ id: 2, name: 'Rajin', role: 'santri', side: 'L', habit }, 'sore', T, rnd, null);
+  assert.ok(Math.hypot(c.x - masjid.x, c.z - masjid.z) < Math.hypot(masjid.w, masjid.d) / 2 + 8);
+  const d = spawn({ id: 3, name: 'Baru', role: 'santri', side: 'L', habit: { energy: 0, places: new Map() } }, 'sore', T, rnd, { x: 40, z: -20, d: 1 });
+  assert.ok(Math.hypot(d.x - 40, d.z + 20) < 3 && Math.hypot(d.goal.x - d.x, d.goal.z - d.z) < 0.01);
+});
+
 let fahri, andra, ustadz, hani, wf;
 test('pemain yang baru-baru ini bermain tampil sebagai karakter bertanda di dunianya sendiri', async () => {
   fahri = account('Fahri', 'santri', 'L'); andra = account('Andra', 'santri', 'L'); ustadz = account('UstadzAde', 'guru', 'L'); hani = account('Hani', 'santri', 'P');
   account('Lama', 'santri', 'L', 30);           // terakhir masuk sebulan lalu
-  account('Abi', 'guru', null);                 // Mudir tanpa sisi: tidak punya dunia sendiri
-  account('TanpaSisi', 'santri', null);
+  account('Abi', 'guru', null);                 // Mudir tanpa sisi yang belum pernah bermain di peta
+  account('TanpaSisi', 'santri', null, 0, POLA('L'));   // santri tanpa sisi tidak boleh masuk dunia mana pun
+  account('BelumMain', 'santri', 'L', 0, null); // sudah masuk ke lobi, tetapi belum pernah bermain di peta
   const sembunyi = account('Sembunyi', 'santri', 'L');
   assert.equal((await post('/api/saya/privasi', sembunyi, { sembunyikanKarakter: 'ya' })).status, 400);
   assert.equal((await post('/api/saya/privasi', sembunyi, {})).status, 400);
@@ -163,7 +237,11 @@ test('pemain bisa mematikan karakternya, dan akun yang dihapus langsung hilang',
   assert.equal((await post('/api/saya/privasi', ustadz, { sembunyikanKarakter: true })).body.hideAway, true); await wait(60);
   assert.ok(wf.find('keluar').some(m => m.id === ustadz.id));
   assert.equal((await post('/api/saya/privasi', ustadz, { sembunyikanKarakter: false })).body.hideAway, false); await wait(60);
-  assert.ok(wf.find('masuk').some(m => m.p.id === ustadz.id && m.p.bot));
+  assert.ok(!wf.find('masuk').some(m => m.p.id === ustadz.id), 'pola mainnya ikut terhapus, jadi karakternya baru muncul setelah ia bermain lagi');
+  const main = join(ustadz, 'L'); await main.ready; await wait(60);
+  rt.habits.sample(40); wf.got.length = 0;
+  main.close(); await wait(350);
+  assert.ok(wf.find('masuk').some(m => m.p.id === ustadz.id && m.p.bot), 'setelah bermain lagi, karakternya kembali');
   assert.equal((await get('/api/saya/data', ustadz)).body.profil.sembunyikanKarakterSaatTidakBermain, false);
   wf.got.length = 0;
   assert.equal((await post('/api/saya/hapus', andra, { konfirmasi: 'HAPUS' })).status, 200); await wait(60);
@@ -186,6 +264,89 @@ test('jumlah karakter dibatasi, dunia putri terpisah, dan dunia kosong tidak men
   const lagi = join(fahri, 'L'); await lagi.ready; await wait(80);
   assert.deepEqual(lagi.find('halo')[0].pemain, [], 'BOT_MAX_PER_WORLD=0 mematikan karakter');
   lagi.close();
+});
+
+test('akun tanpa sisi tampil di dunia yang paling lama dimainkannya; yang belum pernah bermain tidak tampil', async () => {
+  await wait(150);   // sambungan dari uji sebelumnya selesai ditutup dulu, supaya dunia benar-benar kosong
+  config.bots.max = 20;
+  const satu = account('GuruSatu', 'guru', null, 0, { '#dunia:L': 500, '#dunia:P': 60, '#gerak': 300, masjid: 100 });
+  const dua = account('GuruDua', 'guru', null, 0, { '#dunia:P': 500, '#dunia:L': 60, '#gerak': 300, masjid: 100 });
+  const seri = account('GuruSeri', 'guru', null, 0, { '#dunia:L': 100, '#dunia:P': 100, '#gerak': 50 });
+  const sekilas = account('GuruSekilas', 'guru', null, 0, { '#dunia:L': 4 });
+  const lama = account('GuruLama', 'guru', null); db.addHabits(lama.id, dayOf(Date.now()) - 30, POLA('L'));   // polanya sudah di luar rentang
+  const penonton = account('Penonton', 'guru', null);
+  const wl = join(penonton, 'L'); await wl.ready; await wait(80);
+  const diL = wl.find('halo')[0].pemain;
+  const kartu = diL.find(p => p.id === satu.id);
+  assert.ok(kartu && kartu.bot === true && kartu.side === null && kartu.role === 'asatidz', 'guru tanpa sisi tampil di dunia putra, yang paling lama dimainkannya');
+  for (const x of [dua, seri, sekilas, lama]) assert.ok(!diL.some(p => p.id === x.id), 'tidak tampil di dunia putra');
+  assert.ok(!diL.some(p => p.name === 'BelumMain' || p.name === 'Abi' || p.name === 'TanpaSisi'), 'yang belum pernah bermain, atau tidak boleh masuk dunia, tidak tampil');
+  wl.close(); await wait(60);
+  const wp = join(penonton, 'P'); await wp.ready; await wait(80);
+  const diP = wp.find('halo')[0].pemain;
+  assert.ok(diP.some(p => p.id === dua.id && p.bot && p.side === null), 'guru kedua tampil di dunia putri');
+  for (const x of [satu, seri, sekilas, lama]) assert.ok(!diP.some(p => p.id === x.id), 'tidak tampil di dunia putri');
+  wp.close(); await wait(60);
+});
+
+test('pola main dicatat selama bermain sebagai jumlah detik, lalu dipakai karakternya', async () => {
+  const masjid = layout.buildings.find(b => b.id === 'masjid');
+  const p = account('Pencatat', 'santri', 'L', 0, null), saksi = account('Saksi', 'santri', 'L');
+  const ws = join(saksi, 'L'); await ws.ready;
+  const wp = join(p, 'L', `&x=${masjid.x}&z=${masjid.z}`); await wp.ready; await wait(60);
+  rt.habits.sample(30);                                   // 30 detik berdiri di masjid
+  assert.deepEqual(polaOf(p.id), {}, 'belum disimpan sebelum waktunya');
+  // Bolak-balik dan kembali ke titik semula tetap terhitung berjalan: yang dihitung jarak yang ditempuh, bukan selisih posisi.
+  wp.say({ t: 'gerak', x: masjid.x + 3, z: masjid.z, d: 0, m: 1 }); wp.say({ t: 'gerak', x: masjid.x, z: masjid.z, d: 0, m: 1 }); await wait(60);
+  rt.habits.sample(20);                                   // 20 detik sambil berjalan, masih di masjid
+  rt.habits.flush();
+  assert.deepEqual(polaOf(p.id), { '#dunia:L': 50, '#gerak': 20, masjid: 50 });
+  rt.habits.sample(10); rt.habits.flush();                // tidak bergerak lagi: hanya waktu dan tempat yang bertambah
+  assert.deepEqual(polaOf(p.id), { '#dunia:L': 60, '#gerak': 20, masjid: 60 });
+  const data = (await get('/api/saya/data', p)).body;
+  assert.deepEqual(data.polaBermain.detik, { '#dunia:L': 60, '#gerak': 20, masjid: 60 });
+  assert.match(data.catatan, /jejak posisi di peta tidak disimpan/);
+  // Begitu ia keluar, sisa catatan ikut tersimpan dan karakternya muncul dengan pola itu.
+  rt.habits.sample(5); ws.got.length = 0;
+  wp.close(); await wait(350);
+  assert.equal(polaOf(p.id).masjid, 65, 'catatan yang belum tersimpan ikut disimpan saat keluar');
+  assert.ok(ws.find('masuk').some(m => m.p.id === p.id && m.p.bot), 'karakternya muncul setelah ia pernah bermain');
+  ws.close(); await wait(60);
+});
+
+test('mematikan karakter menghapus pola main dan menghentikan pencatatannya', async () => {
+  const p = account('Tertutup', 'santri', 'L');
+  assert.ok(polaOf(p.id).masjid > 0);
+  const wp = join(p, 'L'); await wp.ready; await wait(60);
+  rt.habits.sample(30);                                   // sudah terkumpul, tetapi belum disimpan
+  assert.equal((await post('/api/saya/privasi', p, { sembunyikanKarakter: true })).body.hideAway, true);
+  assert.deepEqual(polaOf(p.id), {}, 'pola yang tersimpan dihapus');
+  rt.habits.sample(30); rt.habits.flush();
+  assert.deepEqual(polaOf(p.id), {}, 'yang terkumpul dibuang, dan tidak dicatat lagi walau masih tersambung');
+  wp.close(); await wait(60);
+  assert.deepEqual(polaOf(p.id), {});
+  const lagi = join(p, 'L'); await lagi.ready; await wait(60);
+  rt.habits.sample(30); rt.habits.flush();
+  assert.deepEqual(polaOf(p.id), {}, 'sambungan baru juga tidak dicatat');
+  assert.equal((await post('/api/saya/privasi', p, { sembunyikanKarakter: false })).body.hideAway, false);
+  rt.habits.sample(15); rt.habits.flush();
+  assert.equal(polaOf(p.id)['#dunia:L'], 15, 'dinyalakan lagi: dicatat dari awal');
+  lagi.close(); await wait(60);
+});
+
+test('pola main yang sudah lama dibuang, ikut terhapus bersama akunnya, dan masukan yang tidak sah ditolak', async () => {
+  const p = account('Usang', 'santri', 'L', 0, null), hari = dayOf(Date.now());
+  db.addHabits(p.id, hari - 30, { masjid: 50, '#gerak': 9 });
+  db.addHabits(p.id, hari - config.bots.days, { gerbang: 7 });
+  db.addHabits(p.id, hari, { masjid: 5 });
+  rt.habits.flush();
+  assert.deepEqual(polaOf(p.id), { gerbang: 7, masjid: 5 }, 'yang lebih lama dari rentang karakter dihapus');
+  assert.equal(db.addHabits(p.id, hari, { '': 5, ['x'.repeat(65)]: 5, a: -1, b: NaN, c: 'sepuluh', d: Infinity }), 0);
+  assert.equal(db.addHabits(p.id, 1.5, { masjid: 5 }), 0);
+  assert.equal(db.addHabits(999999, hari, { masjid: 5 }), 0, 'pemain yang tidak ada tidak dicatat');
+  assert.equal((await post('/api/saya/hapus', p, { konfirmasi: 'HAPUS' })).status, 200);
+  assert.deepEqual(polaOf(p.id), {}, 'pola ikut terhapus bersama akunnya');
+  config.bots.max = 0;
 });
 
 test('pengaturan karakter dibaca dari lingkungan dan diperiksa', () => {
