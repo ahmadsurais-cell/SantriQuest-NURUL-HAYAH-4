@@ -6,7 +6,7 @@ Hanya memakai modul bawaan Node.js 24 (tanpa `npm install`). Data tersimpan di S
 ## Memasang di server (satu pintu)
 
 Server game adalah satu-satunya pintu masuk: yang masuk dengan Carios langsung berada di peta bersama pemain lain.
-Website lama (GitHub Pages) dan aplikasi Android memeriksa apakah server ini hidup, lalu mengantar pemain ke sini.
+Alamat lama di GitHub Pages hanya mengantar pengunjung ke sini, dan aplikasi Android membuka server ini langsung. Keduanya tidak punya cara masuk sendiri.
 
 Di mesin server (Linux dengan systemd, Node.js 24):
 

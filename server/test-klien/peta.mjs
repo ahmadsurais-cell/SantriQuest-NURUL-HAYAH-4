@@ -303,49 +303,54 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   M.$('#b-done').click();
 }
 
-// Gerbang Carios di website: alamat huruf kecil tetap terkunci, keyboard tidak terjebak, dan tombol tidak sampai ke peta.
-{
-  const { readFileSync } = await import('node:fs');
-  const errs = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
-  const dom = new JSDOM(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), { url: 'https://ahmadsurais-cell.github.io/santriquest-nurul-hayah-4/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { stubs(w); if (!w.crypto.subtle) Object.defineProperty(w.crypto, 'subtle', { configurable: true, value: { digest: async () => new ArrayBuffer(32) } }); } });
-  const w = dom.window; await sleep(1200);
-  const go = w.document.querySelector('#carios-gate button.masuk');
-  check(w.document.documentElement.classList.contains('sq-kunci') && !!go, 'gerbang terpasang walau alamat diketik huruf kecil');
-  const tab = new w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
-  w.document.body.dispatchEvent(tab);
-  check(!tab.defaultPrevented, 'Tab tidak dibatalkan, jadi tombol Masuk terjangkau dari keyboard');
-  check(!go.disabled && w.document.activeElement === go, 'fokus ada di tombol Masuk');
-  w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
-  check(w.document.querySelector('#b-view').textContent === 'Peta Atas', 'tombol keyboard tidak sampai ke peta selama terkunci');
-  check(!errs.length, 'tanpa galat skrip (gerbang): ' + errs.slice(0, 3).join(' | '));
-  w.close();
-}
-// Website lama mengantar ke server game bila server itu hidup; bila tidak, gerbang di halaman tetap dipakai.
+// Website resmi (GitHub Pages) hanya pintu: mengantar ke server game, tanpa gerbang masuk dan tanpa menyalakan peta sendiri.
 {
   const { readFileSync } = await import('node:fs');
   const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-  const situs = async (url, jawab) => {
+  const SERVER = 'https://semesta.nurulhayah.com';
+  const situs = async (url, jawab, siap) => {
     const errs = [], diminta = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
     const dom = new JSDOM(html, { url, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
-      beforeParse(w) { stubs(w); w.fetch = u => { diminta.push(String(u)); return jawab(); }; } });
+      beforeParse(w) { stubs(w); if (siap) siap(w); w.fetch = u => { diminta.push(String(u)); return jawab(diminta.length); }; } });
     await sleep(900);
-    return { w: dom.window, errs, diminta };
+    const w = dom.window, d = w.document;
+    return { w, d, errs, diminta, pesan: () => d.querySelector('#sq-pintu p')?.textContent || '', lagi: () => d.querySelector('#sq-pintu button.lagi'), buka: () => d.querySelector('#sq-pintu a.buka') };
   };
+  const ya = () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200, headers: { 'content-type': 'application/json' } }));
   const RESMI = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
-  const hidup = await situs(RESMI, () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200, headers: { 'content-type': 'application/json' } })));
-  check(hidup.diminta[0] === 'https://semesta.nurulhayah.com/api/config' && hidup.w.SantriQuestTujuan === 'https://semesta.nurulhayah.com/', 'server hidup: website mengantar ke server game: ' + hidup.w.SantriQuestTujuan);
-  const mati = await situs(RESMI, () => Promise.resolve(new Response('error code: 502', { status: 502 })));
-  check(mati.w.SantriQuestTujuan === undefined && mati.w.document.documentElement.classList.contains('sq-kunci') && !!mati.w.document.querySelector('#carios-gate'), 'server mati (502): website tetap di tempat dengan gerbangnya sendiri');
+
+  const hidup = await situs(RESMI, ya, w => { w.localStorage.setItem('sq_carios_profile', '{"name":"lama"}'); w.localStorage.setItem('sq_pkce_wait', 'x'); w.sessionStorage.setItem('sq_pkce', 'y'); });
+  check(hidup.diminta[0] === SERVER + '/api/config' && hidup.w.SantriQuestTujuan === SERVER + '/', 'server hidup: website mengantar ke server game: ' + hidup.w.SantriQuestTujuan);
+  check(hidup.w.SQ === undefined, 'peta tidak dinyalakan di website resmi');
+  check(!hidup.d.querySelector('#carios-gate, #carios, #carios-pre') && !/Masuk dengan Carios/.test(hidup.d.body.textContent), 'gerbang masuk lama tidak ada lagi');
+  check(hidup.w.localStorage.getItem('sq_carios_profile') === null && hidup.w.localStorage.getItem('sq_pkce_wait') === null && hidup.w.sessionStorage.getItem('sq_pkce') === null, 'sisa cara masuk lama di perangkat dibuang');
+
+  const kecil = await situs(RESMI.toLowerCase(), () => new Promise(() => {}));
+  check(!!kecil.d.querySelector('#sq-pintu') && kecil.w.SQ === undefined, 'pintu terpasang walau alamat diketik huruf kecil');
+  check(kecil.buka()?.href === SERVER + '/' && kecil.d.activeElement === kecil.buka(), 'tautan Buka SantriQuest menuju server dan mendapat fokus');
+  const tab = new kecil.w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+  kecil.d.body.dispatchEvent(tab);
+  check(!tab.defaultPrevented, 'Tab tidak dibatalkan, jadi tombol terjangkau dari keyboard');
+  check(/Menghubungi server game/.test(kecil.pesan()) && kecil.lagi().hidden, 'selama menunggu jawaban server: pesan menghubungi, tanpa tombol Coba lagi');
+
+  let nyala = false;
+  const mati = await situs(RESMI, () => nyala ? ya() : Promise.resolve(new Response('error code: 502', { status: 502 })));
+  check(mati.w.SantriQuestTujuan === undefined && /tidak bisa dihubungi/.test(mati.pesan()) && !mati.lagi().hidden, 'server mati (502): tetap di tempat dengan pesan dan tombol Coba lagi');
+  nyala = true; mati.lagi().click(); await sleep(200);
+  check(mati.diminta.length === 2 && mati.w.SantriQuestTujuan === SERVER + '/', 'Coba lagi setelah server hidup: diantar ke server');
+
   const putus = await situs(RESMI, () => Promise.reject(new TypeError('gagal tersambung')));
-  check(putus.w.SantriQuestTujuan === undefined && !!putus.w.SQ, 'tanpa sambungan: peta tetap dimuat');
+  check(putus.w.SantriQuestTujuan === undefined && !putus.lagi().hidden && putus.w.SQ === undefined, 'tanpa sambungan: pesan dan tombol Coba lagi, bukan peta sendiri');
   const bukanPintu = await situs(RESMI, () => Promise.resolve(new Response('{"devLogin":false}', { status: 200 })));
-  check(bukanPintu.w.SantriQuestTujuan === undefined, 'jawaban yang bukan dari server satu pintu tidak diikuti');
-  const kembali = await situs(RESMI + '?code=abc&state=x', () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200 })));
-  check(!kembali.diminta.some(u => u.includes('/api/config')), 'sedang menyelesaikan masuk cara lama: tidak dipindahkan di tengah jalan');
-  const lain = await situs('https://contoh.example/peta/', () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200 })));
-  check(lain.diminta.length === 0 && lain.w.SantriQuestTujuan === undefined, 'file peta di alamat lain tidak pernah dipindahkan');
-  for (const x of [hidup, mati, putus, bukanPintu, kembali, lain]) { check(!x.errs.length, 'tanpa galat skrip (website): ' + x.errs.slice(0, 3).join(' | ')); x.w.close(); }
+  check(bukanPintu.w.SantriQuestTujuan === undefined && !bukanPintu.lagi().hidden, 'jawaban yang bukan dari server satu pintu tidak diikuti');
+  const rusak = await situs(RESMI, () => Promise.resolve(new Response('<html>bukan json</html>', { status: 200 })));
+  check(rusak.w.SantriQuestTujuan === undefined && !rusak.lagi().hidden, 'jawaban yang bukan JSON tidak diikuti');
+  const sisa = await situs(RESMI + '?code=abc&state=x', ya);
+  check(sisa.w.SantriQuestTujuan === SERVER + '/', 'alamat dengan sisa kode masuk lama tetap diantar ke server');
+
+  const lain = await situs('https://contoh.example/peta/', ya);
+  check(lain.diminta.length === 0 && lain.w.SantriQuestTujuan === undefined && !lain.d.querySelector('#sq-pintu') && !!lain.w.SQ, 'file peta di alamat lain: tanpa pintu, peta dimuat seperti biasa');
+  for (const x of [hidup, kecil, mati, putus, bukanPintu, rusak, sisa, lain]) { check(!x.errs.length, 'tanpa galat skrip (website): ' + x.errs.slice(0, 3).join(' | ')); x.w.close(); }
 }
 
 // File peta biasa (tanpa server): hasil edit lama tidak menimpa peta yang sudah diperbarui, dan unduhan berjalan di aplikasi Android.

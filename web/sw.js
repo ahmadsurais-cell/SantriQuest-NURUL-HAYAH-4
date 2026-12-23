@@ -1,6 +1,6 @@
-/* Service worker SantriQuest: aplikasi bisa dipasang dan peta tetap terbuka tanpa sinyal (main sendiri).
+/* Service worker SantriQuest: aplikasi bisa dipasang dan peta tetap terbuka tanpa sinyal (tanpa main bareng).
    Data pemain (/api), masuk (/masuk), dan main bareng (/ws) tidak pernah disimpan di perangkat. */
-const VERSI = 'santriquest-4';
+const VERSI = 'santriquest-5';
 const AWAL = ['/lobi', '/peta', '/manifest.webmanifest', '/web/lobi.css', '/web/lobi.js', '/web/kelola.js', '/web/pasang.js', '/web/avatar.js',
   '/web/main-bareng.js', '/web/misi.js', '/web/bangun.js', '/privasi', '/web/ikon/ikon-192.png', '/web/ikon/ikon-512.png'];
 /** Yang boleh disimpan: jawaban berhasil dari alamat itu sendiri. Jawaban hasil pengalihan (misalnya / ke /peta, atau /peta ke

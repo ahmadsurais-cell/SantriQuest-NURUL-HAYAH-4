@@ -8,19 +8,19 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 
 **https://semesta.nurulhayah.com/** adalah server game: yang masuk dengan Carios langsung berada di peta bersama pemain lain (main bareng, misi, peringkat, dan karakter yang tetap tampak saat pemiliknya tidak bermain). Cara memasangnya ada di `server/README.md`.
 
-Website lama **https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (GitHub Pages dari cabang `main`) dan aplikasi Android di folder `android/` memeriksa apakah server itu hidup, lalu mengantar pemain ke sana. Bila server tidak bisa dihubungi, keduanya tetap bisa dipakai sendiri dengan peta yang dibawanya, lewat gerbang **Masuk dengan Carios** di perangkat (OpenID Connect + PKCE, tanpa client secret).
+Alamat lama **https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (GitHub Pages dari cabang `main`) kini hanya pintu yang mengantar pengunjung ke server itu, dan aplikasi Android di folder `android/` membuka server yang sama. Keduanya tidak lagi punya cara masuk atau peta sendiri: bila server tidak bisa dihubungi, yang tampil adalah pesan dan tombol **Coba lagi**.
 
 ## Isi
 | File | Keterangan |
 |---|---|
-| `index.html` | Peta 3D satu file (Three.js r159 sudah di dalamnya). Buka langsung di peramban, tidak perlu internet. |
+| `index.html` | Peta 3D satu file (Three.js r159 sudah di dalamnya). Dipakai server game di `/peta`, dan bisa dibuka langsung dari komputer tanpa internet untuk menyunting peta. Di alamat GitHub Pages file ini hanya mengantar ke server. |
 | `SantriQuest - NURUL HAYAH 4.html` | Salinan yang sama dengan nama lengkap. |
 | `SantriQuest - NURUL HAYAH 4 - Denah 2D.png` | Denah 2D tampak atas, 23 tempat bernomor. |
 | `SantriQuest - NURUL HAYAH 4 - Tata Letak.json` | Data tata letak (gedung, jalan, pagar, pohon) yang dipakai versi 3D dan 2D. |
 | `SantriQuest - NURUL HAYAH 4 - Catatan.md` | Catatan sumber, bagian yang pasti dan yang masih perkiraan, serta riwayat versi. |
 | `server/` | Server game SantriQuest: masuk dengan Carios, peran, putra dan putri. Lihat `server/README.md`. |
 | `asset-kit/` | 65 file `.glb`: peta lengkap, 23 gedung NURUL HAYAH 4, 29 jenis aset, dan 12 avatar peran. Lihat `asset-kit/README.md`. |
-| `android/` | Proyek aplikasi Android (WebView) yang membawa peta 3D di dalam APK, dengan Masuk dengan Carios. Lihat `android/README.md`. |
+| `android/` | Proyek aplikasi Android (WebView) yang membuka server game, dengan Masuk dengan Carios. Lihat `android/README.md`. |
 | `web/` | Lobi game (halaman masuk, panel Mudir) dan `avatar.js`, `main-bareng.js`, `misi.js`, dan `bangun.js` untuk peta, `kelola.js` untuk misi. |
 | `sumber/` | `ekspor-glb/` (membuat asset kit), `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
 

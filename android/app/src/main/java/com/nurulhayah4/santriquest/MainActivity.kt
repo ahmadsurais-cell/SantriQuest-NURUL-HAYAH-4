@@ -13,7 +13,9 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -21,35 +23,30 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlin.concurrent.thread
 
 /**
- * SantriQuest untuk Android.
+ * SantriQuest untuk Android: membuka server game (BuildConfig.SERVER_URL), satu-satunya pintu masuk.
+ * Yang sudah masuk langsung berada di peta bersama pemain lain; sesinya tersimpan sebagai cookie.
  *
- * Satu pintu: bila server game (BuildConfig.SERVER_URL) hidup, aplikasi membuka server itu, sehingga yang masuk langsung
- * berada di peta bersama pemain lain. "Masuk dengan Carios" (OpenID Connect + PKCE, tanpa client secret) tetap dibuka di
- * peramban atau aplikasi Carios, bukan di WebView; kode yang kembali ditukar oleh server, yang memberi sesinya.
+ * "Masuk dengan Carios" (OpenID Connect + PKCE, tanpa client secret) dibuka di peramban atau aplikasi Carios,
+ * bukan di WebView. Kode yang kembali ke aplikasi ditukar oleh server game, yang memberi sesinya.
  *
- * Tanpa sambungan ke server, aplikasi memakai peta yang dibawa di dalam APK (main sendiri), seperti sebelumnya.
+ * Halaman yang pernah dibuka disimpan oleh service worker server, jadi peta tetap bisa dijelajahi tanpa sinyal.
+ * Bila server tidak bisa dihubungi dan belum ada simpanan, aplikasi menampilkan halaman "Coba lagi".
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private val prefs by lazy { getSharedPreferences("santriquest", MODE_PRIVATE) }
     private val random = SecureRandom()
-    private var pageReady = false
-    /** Pesan untuk halaman yang datang sebelum halaman selesai dimuat; dikirim begitu halaman siap. */
-    private val queuedScripts = ArrayList<String>()
     /** Jawaban untuk <input type="file"> di halaman (menu Berkas > Buka File). */
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     /** Isi file yang sedang menunggu pemain memilih tempat menyimpan (menu Berkas > Unduh). */
     private var pendingSave: ByteArray? = null
-    /** Benar bila WebView sedang membuka server game, bukan peta di dalam aplikasi. */
-    private var serverMode = false
-    /** Sedang menukar kode masuk: pemeriksaan server di latar tidak boleh memindahkan halaman di tengah jalan. */
-    private var loggingIn = false
+    /** Benar selama halaman "Coba lagi" yang tampil, bukan halaman server. */
+    private var offline = false
     private val serverHost: String? by lazy { Uri.parse(BuildConfig.SERVER_URL).host }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -69,27 +66,12 @@ class MainActivity : Activity() {
         web.webViewClient = Client()
         web.addJavascriptInterface(Bridge(), "SantriQuestAndroid")
         CookieManager.getInstance().setAcceptCookie(true)
-        loadMap()
+        // Profil dari cara masuk lama (versi yang membawa peta di dalam aplikasi) tidak dipakai lagi.
+        if (prefs.contains("profile")) prefs.edit().remove("profile").apply()
+        openServer("/")
         // Hanya saat aplikasi benar-benar baru dibuka. Bila layar dibuat ulang oleh sistem, intent lama dari Carios
         // sudah pernah diproses dan tidak boleh diproses lagi (hasilnya pesan "Masuk gagal" yang keliru).
         if (savedInstanceState == null) handleCallback(intent)
-        probeServer()
-    }
-
-    /** Memeriksa di latar apakah server game hidup; bila ya, aplikasi pindah ke sana. Bila tidak, peta di dalam aplikasi tetap dipakai. */
-    private fun probeServer() {
-        thread {
-            val alive = try { JSONObject(fetchText("${BuildConfig.SERVER_URL}/api/config")).optBoolean("satuPintu") } catch (_: Exception) { false }
-            if (alive) runOnUiThread { if (!serverMode && !loggingIn && !isFinishing) openServer("/") }
-        }
-    }
-
-    /** Membuka halaman di server game. Sesi tersimpan sebagai cookie, jadi yang sudah masuk langsung diantar server ke peta. */
-    private fun openServer(path: String) {
-        serverMode = true
-        pageReady = false
-        queuedScripts.clear()
-        web.loadUrl(BuildConfig.SERVER_URL + (if (path.startsWith("/")) path else "/"))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -98,18 +80,28 @@ class MainActivity : Activity() {
         handleCallback(intent)
     }
 
-    /** Peta 3D (peta.html, disalin dari index.html saat build) ditambah tombol Carios (carios.js). */
-    private fun loadMap() {
-        val html = assets.open("peta.html").bufferedReader().use { it.readText() }
-        val js = assets.open("carios.js").bufferedReader().use { it.readText() }
-        // Peta disembunyikan sejak awal sampai carios.js memasang gerbang masuk, supaya peta tidak sempat terlihat.
-        val pre = "<style id=\"carios-pre\">body>*{visibility:hidden!important}</style>"
-        val head = html.indexOf("</head>")
-        val withPre = if (head < 0) pre + html else html.substring(0, head) + pre + html.substring(head)
-        val at = withPre.lastIndexOf("</body>")
-        val page = if (at < 0) withPre + "<script>$js</script>" else withPre.substring(0, at) + "<script>$js</script>" + withPre.substring(at)
-        pageReady = false
-        web.loadDataWithBaseURL(BASE_URL, page, "text/html", "utf-8", null)
+    /** Membuka halaman di server game. Yang sudah masuk langsung diantar server ke peta. */
+    private fun openServer(path: String) {
+        offline = false
+        // Hanya jalur di server sendiri: "//contoh.example" atau alamat lengkap tidak pernah diikuti.
+        val safe = if (path.startsWith("/") && !path.startsWith("//")) path else "/"
+        web.loadUrl(BuildConfig.SERVER_URL + safe)
+    }
+
+    /** Halaman pengganti saat server tidak bisa dihubungi dan belum ada simpanan di perangkat. */
+    private fun showOffline() {
+        if (offline) return
+        offline = true
+        val page = """<!doctype html><html lang="id"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>html,body{height:100%;margin:0}body{display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;
+            background:linear-gradient(160deg,#0E7A4F,#06422a);color:#fff;font:15px/1.5 system-ui,sans-serif;text-align:center}
+            div{max-width:340px}h1{font-size:22px;margin:0 0 8px}p{color:#d9efe4;margin:0 0 20px}
+            button{min-height:46px;padding:6px 24px;border:0;border-radius:24px;background:#F5B301;color:#1b1b1b;font:700 15px system-ui,sans-serif}</style></head>
+            <body><div><h1>SantriQuest - NURUL HAYAH 4</h1>
+            <p>Server game sedang tidak bisa dihubungi. Periksa sambungan internetmu, lalu coba lagi.</p>
+            <button type="button" onclick="SantriQuestAndroid.retry()">Coba lagi</button></div></body></html>"""
+        web.loadDataWithBaseURL(null, page, "text/html", "utf-8", null)
     }
 
     private fun b64(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
@@ -133,11 +125,11 @@ class MainActivity : Activity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "Tidak ada peramban untuk membuka Carios.", Toast.LENGTH_LONG).show()
+            tell("Tidak ada peramban untuk membuka Carios.")
         }
     }
 
-    /** Langkah 2: Carios kembali ke com.nurulhayah4.santriquest:/callback?code=…&state=… */
+    /** Langkah 2: Carios kembali ke com.nurulhayah4.santriquest:/callback?code=…&state=…; kodenya ditukar oleh server game. */
     private fun handleCallback(intent: Intent?) {
         val i = intent ?: return
         val data = i.data ?: return
@@ -148,61 +140,37 @@ class MainActivity : Activity() {
         prefs.edit().remove("pkce_state").remove("pkce_verifier").apply()
         val error = data.getQueryParameter("error")
         if (error != null) {
-            showError(if (error == "access_denied") "Masuk dibatalkan." else "Carios menolak: $error")
+            tell(if (error == "access_denied") "Masuk dibatalkan." else "Carios menolak: $error")
             return
         }
         val code = data.getQueryParameter("code")
         if (code.isNullOrBlank() || expected == null || verifier == null || data.getQueryParameter("state") != expected) {
-            showError("Masuk gagal. Coba tekan Masuk dengan Carios sekali lagi.")
+            tell("Masuk gagal. Coba tekan Masuk dengan Carios sekali lagi.")
             return
         }
-        notifyPage("window.onCariosBusy&&onCariosBusy(true)")
-        loggingIn = true
         thread {
             try {
-                // Satu pintu: kode ditukar oleh server game, yang langsung memberi sesi. Hanya bila server tidak bisa
-                // dihubungi sama sekali, kode ditukar di sini dan permainan berjalan sendiri dengan peta di dalam aplikasi.
-                val session = try { exchangeOnServer(code, verifier) } catch (_: IOException) { null }
-                if (session != null) {
-                    runOnUiThread {
-                        loggingIn = false
-                        storeSession(session)
-                        openServer(session.optString("tujuan", "/"))
-                        Toast.makeText(this, "Masuk sebagai ${session.optString("nama", "pengguna Carios")}", Toast.LENGTH_SHORT).show()
-                    }
-                    return@thread
-                }
-                val token = JSONObject(post("${BuildConfig.CARIOS_URL}/oauth/token", mapOf(
-                    "grant_type" to "authorization_code",
-                    "client_id" to BuildConfig.CARIOS_CLIENT_ID,
-                    "code" to code,
-                    "redirect_uri" to BuildConfig.CARIOS_REDIRECT,
-                    "code_verifier" to verifier,
-                )))
-                val info = JSONObject(get("${BuildConfig.CARIOS_URL}/oauth/userinfo", token.getString("access_token")))
-                // Simpan hanya yang dipakai game. Pengenal akun adalah sub, bukan nama.
-                val profile = JSONObject()
-                profile.put("t", System.currentTimeMillis()) // waktu masuk; gerbang meminta masuk lagi setelah 7 hari
-                for (k in listOf("sub", "name", "preferred_username", "picture", "carios_role", "carios_side")) {
-                    if (info.has(k) && !info.isNull(k)) profile.put(k, info.get(k))
-                }
-                if (profile.optString("sub").isBlank()) throw IllegalStateException("akun tanpa ID")
-                prefs.edit().putString("profile", profile.toString()).apply()
+                val session = exchangeOnServer(code, verifier)
                 runOnUiThread {
-                    loggingIn = false
-                    notifyPage("window.onCariosProfile&&onCariosProfile(${profile})")
-                    Toast.makeText(this, "Masuk sebagai ${profile.optString("name", "pengguna Carios")}", Toast.LENGTH_SHORT).show()
+                    storeSession(session)
+                    openServer(session.optString("tujuan", "/"))
+                    Toast.makeText(this, "Masuk sebagai ${session.optString("nama", "pengguna Carios")}", Toast.LENGTH_SHORT).show()
                 }
+            } catch (_: IOException) {
+                runOnUiThread { tell("Server game tidak bisa dihubungi. Periksa sambungan internetmu, lalu coba masuk lagi.") }
             } catch (e: Exception) {
-                runOnUiThread { loggingIn = false; showError("Masuk gagal: ${e.message ?: "tidak ada sambungan"}") }
+                runOnUiThread { tell("Masuk gagal: ${e.message ?: "coba sekali lagi"}") }
             }
         }
     }
 
+    private fun tell(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
     /**
      * Menukar kode Carios di server game. Mengembalikan jawaban server (sesi, cookie, umur, tujuan, nama).
-     * IOException berarti server tidak bisa dihubungi (pemanggil boleh memakai jalan cadangan);
-     * galat lain berarti server menjawab dan menolak, jadi tidak ada jalan cadangan.
+     * IOException berarti server tidak bisa dihubungi; galat lain berarti server menjawab dan menolak.
      */
     private fun exchangeOnServer(code: String, verifier: String): JSONObject {
         val body = JSONObject().put("code", code).put("verifier", verifier).put("redirect", BuildConfig.CARIOS_REDIRECT).toString()
@@ -242,31 +210,15 @@ class MainActivity : Activity() {
         cookies.flush()
     }
 
-    /** Mengambil teks dari sebuah alamat (dipakai untuk memeriksa server). */
-    private fun fetchText(url: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 6000
-        c.readTimeout = 6000
-        c.setRequestProperty("Accept", "application/json")
-        return read(c)
-    }
-
-    private fun showError(message: String) {
-        notifyPage("window.onCariosBusy&&onCariosBusy(false)")
-        notifyPage("window.onCariosError&&onCariosError(${JSONObject.quote(message)})")
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-    }
-
-    /**
-     * Menjalankan skrip di halaman. Bila halaman belum selesai dimuat (aplikasi baru dibuka lagi oleh Carios
-     * setelah dimatikan sistem), skrip disimpan dulu supaya hasil masuk tidak hilang.
-     */
+    /** Menjalankan skrip di halaman (kabar hasil menyimpan file). */
     private fun notifyPage(script: String) {
-        if (pageReady) web.evaluateJavascript(script, null) else queuedScripts.add(script)
+        web.evaluateJavascript(script, null)
     }
 
     /** Hasil dari pemilih file sistem: file yang dibuka, atau tempat menyimpan unduhan. */
+    @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_OPEN) {
             val callback = fileCallback
@@ -281,7 +233,7 @@ class MainActivity : Activity() {
                 // berkas kosong itu dihapus supaya tidak tertinggal.
                 if (resultCode == RESULT_OK && target != null) removeEmpty(target)
                 notifyPage("window.onAndroidSave&&onAndroidSave(false)")
-                if (resultCode == RESULT_OK) Toast.makeText(this, "File tidak jadi disimpan. Coba unduh sekali lagi.", Toast.LENGTH_LONG).show()
+                if (resultCode == RESULT_OK) tell("File tidak jadi disimpan. Coba unduh sekali lagi.")
                 return
             }
             thread {
@@ -303,47 +255,10 @@ class MainActivity : Activity() {
         try { DocumentsContract.deleteDocument(contentResolver, target) } catch (_: Exception) {}
     }
 
-    private fun post(url: String, form: Map<String, String>): String {
-        val body = form.entries.joinToString("&") { "${URLEncoder.encode(it.key, "UTF-8")}=${URLEncoder.encode(it.value, "UTF-8")}" }
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.requestMethod = "POST"
-        c.doOutput = true
-        c.connectTimeout = 15000
-        c.readTimeout = 15000
-        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-        c.setRequestProperty("Accept", "application/json")
-        c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        return read(c)
-    }
-
-    private fun get(url: String, bearer: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 15000
-        c.readTimeout = 15000
-        c.setRequestProperty("Authorization", "Bearer $bearer")
-        c.setRequestProperty("Accept", "application/json")
-        return read(c)
-    }
-
-    private fun read(c: HttpURLConnection): String {
-        val status = c.responseCode
-        val text = (if (status in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        c.disconnect()
-        if (status !in 200..299) {
-            val why = try { JSONObject(text).optString("error", "") } catch (_: Exception) { "" }
-            throw IllegalStateException(if (why.isNotBlank()) why else "HTTP $status")
-        }
-        return text
-    }
-
-    /** Dipanggil dari carios.js di dalam peta. */
+    /** Dipanggil dari halaman di dalam aplikasi. */
     private inner class Bridge {
-        @JavascriptInterface fun login() { runOnUiThread { this@MainActivity.login() } }
-        @JavascriptInterface fun logout() {
-            prefs.edit().remove("profile").apply()
-            runOnUiThread { notifyPage("window.onCariosProfile&&onCariosProfile(null)") }
-        }
-        @JavascriptInterface fun profile(): String = prefs.getString("profile", "") ?: ""
+        /** Tombol "Coba lagi" di halaman pengganti. */
+        @JavascriptInterface fun retry() { runOnUiThread { openServer("/") } }
 
         /**
          * Menyimpan file yang dibuat peta (HTML, PNG, JSON). WebView tidak bisa mengunduh blob, jadi isinya dikirim ke sini
@@ -362,11 +277,12 @@ class MainActivity : Activity() {
                 intent.putExtra(Intent.EXTRA_TITLE, name)
                 try {
                     pendingSave = bytes
+                    @Suppress("DEPRECATION")
                     startActivityForResult(intent, REQUEST_SAVE)
                 } catch (_: ActivityNotFoundException) {
                     pendingSave = null
                     notifyPage("window.onAndroidSave&&onAndroidSave(false)")
-                    Toast.makeText(this@MainActivity, "Tidak ada aplikasi untuk memilih tempat menyimpan.", Toast.LENGTH_LONG).show()
+                    tell("Tidak ada aplikasi untuk memilih tempat menyimpan.")
                 }
             }
         }
@@ -382,11 +298,12 @@ class MainActivity : Activity() {
             intent.addCategory(Intent.CATEGORY_OPENABLE)
             intent.type = "*/*"
             return try {
+                @Suppress("DEPRECATION")
                 startActivityForResult(intent, REQUEST_OPEN)
                 true
             } catch (_: ActivityNotFoundException) {
                 fileCallback = null
-                Toast.makeText(this@MainActivity, "Tidak ada aplikasi untuk memilih file.", Toast.LENGTH_LONG).show()
+                tell("Tidak ada aplikasi untuk memilih file.")
                 false
             }
         }
@@ -409,11 +326,14 @@ class MainActivity : Activity() {
             return true
         }
 
-        override fun onPageFinished(view: WebView, url: String?) {
-            pageReady = true
-            val waiting = ArrayList(queuedScripts)
-            queuedScripts.clear()
-            for (script in waiting) web.evaluateJavascript(script, null)
+        /** Halaman utama gagal dimuat (tidak ada sambungan dan belum ada simpanan): tampilkan halaman "Coba lagi". */
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame) showOffline()
+        }
+
+        /** Perantara menjawab galat untuk halaman utama (misalnya 502 saat program game sedang mati). */
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+            if (request.isForMainFrame && errorResponse.statusCode >= 500) showOffline()
         }
     }
 
@@ -437,14 +357,13 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (serverMode && web.canGoBack()) web.goBack() else super.onBackPressed()
+        if (!offline && web.canGoBack()) web.goBack() else super.onBackPressed()
     }
 
     override fun onPause() { super.onPause(); web.onPause(); CookieManager.getInstance().flush() }
     override fun onResume() { super.onResume(); web.onResume() }
 
     companion object {
-        private const val BASE_URL = "https://appassets.androidplatform.net/"
         private const val CALLBACK_SCHEME = "com.nurulhayah4.santriquest"
         private const val REQUEST_OPEN = 1
         private const val REQUEST_SAVE = 2
