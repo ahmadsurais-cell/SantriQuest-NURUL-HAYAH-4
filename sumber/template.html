@@ -23,6 +23,7 @@
   #hud svg{width:38px;height:38px}
   #hud b{display:block;font-size:15px;color:var(--hijau);letter-spacing:.3px}
   #hud span{display:block;font-size:11.5px;color:#333}
+  #hud i+i{margin-left:4px;background:#e8f3ec;color:#0b5c3b;border-color:#b9dcc8}#hud i:empty{display:none}
   #hud i{display:inline-block;font-style:normal;font-size:10px;background:#fff4d0;color:#7a5a00;border:1px solid #f0d27a;border-radius:6px;padding:1px 5px;margin-top:2px}
   #mini{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:150px;height:120px;border-radius:12px;
         border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.25);background:#d9e8c4}
@@ -116,7 +117,7 @@
 <div id="labels"></div>
 <div id="hud">
   <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="29" cy="29" r="19" fill="#fff" stroke="#0E7A4F" stroke-width="9"/><circle cx="29" cy="25" r="5" fill="#F5B301"/><path d="M26 27h6l2 10h-10z" fill="#F5B301"/><path d="M41 41l15 15M51 51l4-4M46 46l4-4" stroke="#F5B301" stroke-width="6" stroke-linecap="round"/></svg>
-  <div><b>SantriQuest</b><span>Peta NURUL HAYAH 4</span><i>Disusun dari video</i></div>
+  <div><b>SantriQuest</b><span>Peta NURUL HAYAH 4</span><i>Disusun dari video</i><i id="waktu" title="Cahaya peta mengikuti jam pondok (WIB)"></i></div>
 </div>
 <canvas id="mini" title="Ketuk untuk peta atas"></canvas>
 <div id="info" class="hide"><b id="info-name"></b><span id="info-desc"></span><small id="info-note"></small></div>
@@ -344,7 +345,8 @@ scene.background = new THREE.Color('#bfe3f2');
 scene.fog = new THREE.Fog('#cfe6ea', 170, 430);
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 1200);
 
-scene.add(new THREE.HemisphereLight('#fff7e6', '#6c8a4c', 1.15));
+const hemi = new THREE.HemisphereLight('#fff7e6', '#6c8a4c', 1.15);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight('#ffeccc', 2.4);
 sun.castShadow = true;
 const SM = isTouch ? 1024 : 2048;
@@ -358,6 +360,74 @@ function setShadowBox(r) {
   c.updateProjectionMatrix();
 }
 setShadowBox(48);
+
+// ---------- pagi, siang, sore, malam ----------
+// Cahaya peta mengikuti jam pondok (WIB), jam yang sama dengan yang dipakai karakter pemain yang sedang tidak bermain:
+// pagi yang lembut dengan matahari dari timur, siang yang terang, sore keemasan dengan matahari dari barat, dan malam
+// yang biru gelap dengan lampu taman menyala. Malam tetap cukup terang untuk bermain. Mode Edit selalu memakai cahaya siang.
+const PONDOK = { lat: -6.99, lon: 108.63, tz: 7 };
+/** Jam terbit dan terbenam matahari di pondok hari itu, dan jam saat ini, dalam jam WIB (misalnya 17.9 = 17:54). */
+function sunHours(ms) {
+  const DEG = Math.PI / 180, tz = PONDOK.tz, t = new Date(ms + tz * 3600e3), y = t.getUTCFullYear(), m = t.getUTCMonth() + 1, day = t.getUTCDate();
+  const jd = 367 * y - Math.floor(7 * (y + Math.floor((m + 9) / 12)) / 4) + Math.floor(275 * m / 9) + day + 1721013.5 + (12 - tz) / 24;
+  const D = jd - 2451545.0, sin = a => Math.sin(a * DEG), cos = a => Math.cos(a * DEG);
+  const g = (357.529 + 0.98560028 * D) % 360, q = (280.459 + 0.98564736 * D) % 360;
+  const lon = q + 1.915 * sin(g) + 0.020 * sin(2 * g), e = 23.439 - 0.00000036 * D;
+  const ra = Math.atan2(cos(e) * sin(lon), cos(lon)) / DEG / 15, decl = Math.asin(sin(e) * sin(lon)) / DEG;
+  let eqt = q / 15 - ((ra % 24) + 24) % 24; eqt -= Math.round(eqt / 24) * 24;
+  const noon = 12 + tz - PONDOK.lon / 15 - eqt;
+  const half = Math.acos(Math.max(-1, Math.min(1, (-sin(0.833) - sin(PONDOK.lat) * sin(decl)) / (cos(PONDOK.lat) * cos(decl))))) / DEG / 15;
+  return { terbit: noon - half, terbenam: noon + half, jam: t.getUTCHours() + t.getUTCMinutes() / 60 + t.getUTCSeconds() / 3600 };
+}
+// Tiap suasana: warna langit dan kabut, jarak kabut, cahaya langit (atas, bawah, kuatnya), cahaya matahari atau bulan
+// (warna, kuatnya, arah datangnya: x positif = timur, y = tinggi, z positif = selatan), dan seberapa menyala lampu taman.
+const SUASANA = {
+  malam: { langit: '#0f1a35', kabut: '#121c36', dekat: 120, jauh: 360, atas: '#8ea6dc', bawah: '#1b2638', hemi: 0.62, surya: '#a9bcff', kuat: 0.55, arah: [-30, 85, 40], lampu: 1 },
+  fajar: { langit: '#eab9a8', kabut: '#dfbcae', dekat: 100, jauh: 320, atas: '#ffd6c2', bawah: '#5d6a52', hemi: 0.85, surya: '#ffb38a', kuat: 1.1, arah: [85, 38, 25], lampu: 0.5 },
+  pagi:  { langit: '#d3ecf6', kabut: '#e6f1f0', dekat: 110, jauh: 340, atas: '#fff3dc', bawah: '#6c8a4c', hemi: 1.05, surya: '#fff0c8', kuat: 2.0, arah: [75, 52, 25], lampu: 0 },
+  siang: { langit: '#bfe3f2', kabut: '#cfe6ea', dekat: 170, jauh: 430, atas: '#fff7e6', bawah: '#6c8a4c', hemi: 1.15, surya: '#ffeccc', kuat: 2.4, arah: [45, 80, 30], lampu: 0 },
+  sore:  { langit: '#f3d9a8', kabut: '#ecd6b0', dekat: 150, jauh: 400, atas: '#ffe2b0', bawah: '#6f7f48', hemi: 1.0, surya: '#ffc070', kuat: 2.0, arah: [-75, 52, 25], lampu: 0 },
+  senja: { langit: '#f0a070', kabut: '#dfa585', dekat: 120, jauh: 360, atas: '#ffc59a', bawah: '#5a5a48', hemi: 0.8, surya: '#ff8448', kuat: 1.2, arah: [-85, 38, 25], lampu: 0.6 }
+};
+for (const v of Object.values(SUASANA)) for (const k of ['langit', 'kabut', 'atas', 'bawah', 'surya']) v[k] = new THREE.Color(v[k]);
+/** Suasana pada waktu itu: campuran halus di antara dua suasana terdekat, beserta nama bagian harinya. */
+function suasanaAt(ms) {
+  const { terbit, terbenam, jam } = sunHours(ms), S = SUASANA;
+  const titik = [[terbit - 1.0, S.malam], [terbit - 0.25, S.fajar], [terbit + 1.2, S.pagi], [10.5, S.siang], [14.5, S.siang], [terbenam - 1.6, S.sore], [terbenam - 0.15, S.senja], [terbenam + 0.7, S.malam]];
+  const nama = jam < terbit - 1 || jam >= terbenam + 0.5 ? 'Malam' : jam < 10.5 ? 'Pagi' : jam < 15 ? 'Siang' : 'Sore';
+  let a = S.malam, b = S.malam, k = 0;
+  for (let i = 0; i < titik.length - 1; i++) if (jam >= titik[i][0] && jam < titik[i + 1][0]) {
+    a = titik[i][1]; b = titik[i + 1][1]; k = (jam - titik[i][0]) / (titik[i + 1][0] - titik[i][0]); k = k * k * (3 - 2 * k); break;
+  }
+  const mix = (x, y) => x + (y - x) * k, warna = key => a[key].clone().lerp(b[key], k);
+  return { nama, jam, langit: warna('langit'), kabut: warna('kabut'), atas: warna('atas'), bawah: warna('bawah'), surya: warna('surya'),
+    dekat: mix(a.dekat, b.dekat), jauh: mix(a.jauh, b.jauh), hemi: mix(a.hemi, b.hemi), kuat: mix(a.kuat, b.kuat), lampu: mix(a.lampu, b.lampu),
+    arah: [0, 1, 2].map(i => mix(a.arah[i], b.arah[i])) };
+}
+// Lampu taman: bola lampunya selalu terang; saat gelap ditambah pendar di sekelilingnya dan cahaya di tanah.
+// Keduanya hanya gambar tembus pandang, bukan sumber cahaya sungguhan, supaya tetap ringan di tablet.
+const LAMP_HALO = new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0, depthWrite: false });
+const LAMP_POOL = new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0, depthWrite: false });
+const sunDir = [45, 80, 30];
+let clockAt = null, waktuNow = null;
+/** Menyamakan cahaya peta dengan jam pondok. Dipanggil saat mulai, berkala, dan saat Mode Edit dibuka atau ditutup. */
+function applyLight() {
+  const now = clockAt ?? Date.now(), w = suasanaAt(now), v = editingNow() ? { ...suasanaAt(now), ...suasanaSiang() } : w;
+  scene.background.copy(v.langit); scene.fog.color.copy(v.kabut); scene.fog.near = v.dekat; scene.fog.far = v.jauh;
+  hemi.color.copy(v.atas); hemi.groundColor.copy(v.bawah); hemi.intensity = v.hemi;
+  sun.color.copy(v.surya); sun.intensity = v.kuat;
+  sunDir[0] = v.arah[0]; sunDir[1] = v.arah[1]; sunDir[2] = v.arah[2];
+  LAMP_HALO.opacity = 0.42 * v.lampu; LAMP_POOL.opacity = 0.3 * v.lampu;
+  LAMP_HALO.visible = LAMP_POOL.visible = v.lampu > 0.02;
+  // Jam dan menit dibaca dari tanggalnya langsung; menghitungnya dari jam pecahan bisa meleset satu menit.
+  const wib = new Date(now + PONDOK.tz * 3600e3), el = document.getElementById('waktu');
+  if (el) el.textContent = `${w.nama} ${String(wib.getUTCHours()).padStart(2, '0')}.${String(wib.getUTCMinutes()).padStart(2, '0')}`;
+  waktuNow = { nama: w.nama, jam: w.jam, lampu: v.lampu, kuat: v.kuat, langit: '#' + v.langit.getHexString() };
+}
+function suasanaSiang() {
+  const S = SUASANA.siang;
+  return { langit: S.langit, kabut: S.kabut, atas: S.atas, bawah: S.bawah, surya: S.surya, dekat: S.dekat, jauh: S.jauh, hemi: S.hemi, kuat: S.kuat, lampu: 0, arah: S.arah };
+}
 
 // ---------- helpers ----------
 const MC = {};
@@ -851,6 +921,12 @@ const BUILD = {
     const h = b.h || 4;
     cyl(0.08, 0.1, h, 6, mat('#3c3c3c'), 0, 0, 0, g);
     mesh(new THREE.SphereGeometry(0.32, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff3c4' }), 0, h + 0.2, 0, g, false, false);
+    // Pendar dan cahaya di tanah, hanya tampak saat gelap (lihat applyLight). Tidak ikut dipilih saat mengetuk di Mode Edit.
+    const halo = mesh(new THREE.SphereGeometry(0.85, 10, 8), LAMP_HALO, 0, h + 0.2, 0, g, false, false);
+    const pool = mesh(new THREE.CircleGeometry(5, 24), LAMP_POOL, 0, 0.07, 0, g, false, false);
+    pool.rotation.x = -Math.PI / 2;
+    halo.raycast = pool.raycast = () => {};
+    halo.renderOrder = pool.renderOrder = 2;
     g.userData.top = h + 1;
   },
   bangku(b, g) {
@@ -1427,6 +1503,7 @@ function rotateView(da) { if (mode === 'follow') camYaw += da; else ovYaw += da;
 
 // ---------- editor ----------
 let editing = false, sel = null, selPt = -1, tool = 'pilih', snapStep = 0.5, draft = null;
+function editingNow() { return editing; }
 const drawOpt = { roadKind: 'tanah', roadW: 4, fenceKind: 'tembok', fenceH: 2.2, treeKind: 0, treeSize: 1.1, treeMode: 'tambah', treeGap: 5 };
 let hist = [], hi = -1, commitT = 0;
 const dirty = { lines: false, trees: false, coll: false, mini: false, sel: false };
@@ -1511,7 +1588,7 @@ function drawSel() {
   });
 }
 function startEdit() {
-  editing = true; document.body.classList.add('editing');
+  editing = true; document.body.classList.add('editing'); applyLight();
   $('editbar').hidden = false; $('panel').hidden = false; $('btns').style.display = 'none';
   setTool('pilih'); histInit(); refreshPanel();
   toast('Ketuk aset, jalan, pagar, atau pohon untuk mengubahnya. Tersimpan otomatis di perangkat ini.');
@@ -1519,7 +1596,7 @@ function startEdit() {
 function endEdit() {
   if (!editing) return;
   finishDraft(); commit();
-  editing = false; sel = null; drag = null; brush = null; document.body.classList.remove('editing');
+  editing = false; sel = null; drag = null; brush = null; document.body.classList.remove('editing'); applyLight();
   $('editbar').hidden = true; $('panel').hidden = true; $('btns').style.display = '';
   markDirty('sel');
 }
@@ -2217,7 +2294,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 const clock = new THREE.Clock();
-let t = 0, miniT = 0;
+let t = 0, miniT = 0, lightT = 0;
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05); t += dt;
   // putar kamera dengan tombol / Q E
@@ -2277,7 +2354,8 @@ function tick() {
   const k = 1 - Math.exp(-dt * (mode === 'follow' ? (pov === 'mata' ? 20 : 7) : 6));
   camPos.lerp(tmpP, k); camLook.lerp(tmpL, k);
   camera.position.copy(camPos); camera.lookAt(camLook);
-  sun.target.position.copy(camLook); sun.position.set(camLook.x + 45, 80, camLook.z + 30);
+  if ((lightT += dt) > 15) { lightT = 0; applyLight(); }
+  sun.target.position.copy(camLook); sun.position.set(camLook.x + sunDir[0], sunDir[1], camLook.z + sunDir[2]);
   renderer.render(scene, camera);
   updateLabels();
   if (mode === 'follow') showInfo(nearest()); else showInfo(null);
@@ -2306,8 +2384,11 @@ window.SQ = Object.freeze({
   makeChar, setChar, mat, mesh, box, cyl, nearest, openModal, closeModal, el, toast,
   applySnapshot, rebuildEverything, fullLayout, endEdit, histInit, setMode, focusOn,
   // Untuk bangun.js: isi peta di layar sebagai teks, menyimpannya di perangkat, dan apakah peta ini dimuat dari simpanan.
-  snapshot, save, get hasSaved() { return hasSaved; }
+  snapshot, save, get hasSaved() { return hasSaved; },
+  // Bagian hari di peta: { nama, jam, lampu, kuat, langit }. `aturWaktu(ms)` memaksa jam tertentu (untuk uji); `aturWaktu(null)` kembali ke jam sekarang.
+  get waktu() { return waktuNow; }, aturWaktu(ms) { clockAt = Number.isFinite(ms) ? ms : null; applyLight(); return waktuNow; }
 });
+applyLight();
 if (staleEdit) setTimeout(() => toast('Peta pondok sudah diperbarui. Hasil edit lamamu masih tersimpan: Mode Edit, Berkas, Pulihkan Hasil Edit Lama.'), 1500);
 requestAnimationFrame(tick);
 })();
