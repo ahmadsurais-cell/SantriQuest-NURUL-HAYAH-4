@@ -174,15 +174,16 @@
 
 <script data-sq="1">
 /* Masuk dengan Carios di versi website (GitHub Pages): OpenID Connect + PKCE, tanpa client secret.
-   Gerbang: peta hanya bisa dimainkan setelah masuk dengan akun Carios (sesi 7 hari, lalu masuk lagi).
+   Gerbang: di alamat website resmi, peta hanya bisa dimainkan setelah masuk dengan akun Carios
+   (sesi 7 hari, lalu masuk lagi). File peta yang dibuka dari komputer tidak memakai gerbang.
    Pemeriksaan ini hanya di peramban; pemeriksaan yang benar-benar aman butuh server (Tahap 2).
    Di APK Android dan di server game, gerbangnya dibuat di sana, jadi bagian ini tidak berjalan. */
 (function () {
   if (window.SantriQuestAndroid || window.SantriQuestServer) return;
   var CARIOS = 'https://cariosin.com', CLIENT = '1hgqb7pytswx8sggnw2ykxnh', SCOPE = 'openid profile username picture';
   var REDIRECT = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
-  var HOME = location.origin + location.pathname.replace(/[^/]*$/, '') === REDIRECT;
-  var CAN = HOME && !!(window.crypto && crypto.subtle);
+  if (location.origin + location.pathname.replace(/[^/]*$/, '') !== REDIRECT) return;
+  var CAN = !!(window.crypto && crypto.subtle);
   var KEY = 'sq_carios_profile', MAX_AGE = 7 * 24 * 3600 * 1000;
   var ROLE = { guru: 'Asatidz', santri: 'Santri', pegawai: 'Pegawai', ospen: 'OSPEN' }, SIDE = { L: 'Putra', P: 'Putri' };
   var root = document.documentElement;
@@ -226,14 +227,8 @@
   var card = el('div', 'kartu');
   var h = el('h1', '', 'SantriQuest - NURUL HAYAH 4'); h.id = 'carios-gate-judul';
   card.appendChild(h);
-  var go;
-  if (HOME) {
-    card.appendChild(el('p', '', 'Masuk dengan akun Carios untuk mulai bermain.'));
-    go = el('button', 'masuk'); go.type = 'button';
-  } else {
-    card.appendChild(el('p', '', 'SantriQuest hanya bisa dimainkan di alamat resminya setelah masuk dengan akun Carios.'));
-    go = el('a', 'masuk'); go.href = REDIRECT;
-  }
+  card.appendChild(el('p', '', 'Masuk dengan akun Carios untuk mulai bermain.'));
+  var go = el('button', 'masuk'); go.type = 'button';
   card.appendChild(go);
   var msg = el('p', 'pesan'); msg.setAttribute('aria-live', 'polite');
   card.appendChild(msg);
@@ -245,8 +240,8 @@
     go.appendChild(ic);
     go.appendChild(el('span', '', text));
   }
-  goLabel(HOME ? 'Masuk dengan Carios' : 'Buka SantriQuest');
-  if (HOME && !CAN) { go.disabled = true; msg.textContent = 'Peramban ini terlalu lama untuk masuk dengan Carios. Coba Chrome versi terbaru.'; }
+  goLabel('Masuk dengan Carios');
+  if (!CAN) { go.disabled = true; msg.textContent = 'Peramban ini terlalu lama untuk masuk dengan Carios. Coba Chrome versi terbaru.'; }
 
   /* Tombol kecil di atas peta: nama dan foto akun, tekan untuk keluar. */
   var b = el('button');
@@ -262,7 +257,7 @@
     root.classList.toggle('sq-kunci', !me);
     b.textContent = '';
     b.style.display = me ? '' : 'none';
-    if (!me) { if (HOME && CAN) { go.disabled = false; goLabel('Masuk dengan Carios'); } return; }
+    if (!me) { if (CAN) { go.disabled = false; goLabel('Masuk dengan Carios'); } return; }
     var name = me.name || me.preferred_username || 'Pengguna Carios';
     if (me.picture) {
       var img = el('img'); img.src = me.picture; img.alt = '';
@@ -311,7 +306,7 @@
     }
   }
 
-  if (HOME && CAN) go.onclick = function () { go.disabled = true; goLabel('Membuka Carios…'); msg.textContent = ''; login(); };
+  if (CAN) go.onclick = function () { go.disabled = true; goLabel('Membuka Carios…'); msg.textContent = ''; login(); };
   b.onclick = function () {
     if (confirm('Keluar dari akun Carios di SantriQuest?')) { localStorage.removeItem(KEY); render(null); say('Sudah keluar dari akun Carios.'); }
   };
@@ -320,10 +315,10 @@
 
   var p0 = null;
   try { p0 = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { p0 = null; }
-  if (p0 && !valid(p0)) { localStorage.removeItem(KEY); p0 = null; if (HOME) msg.textContent = 'Sesi masuk sudah berakhir. Silakan masuk lagi dengan akun Carios.'; }
+  if (p0 && !valid(p0)) { localStorage.removeItem(KEY); p0 = null; msg.textContent = 'Sesi masuk sudah berakhir. Silakan masuk lagi dengan akun Carios.'; }
   render(p0);
   var params = new URLSearchParams(location.search);
-  if (HOME && CAN && (params.get('code') || params.get('error'))) finish(params);
+  if (CAN && (params.get('code') || params.get('error'))) finish(params);
 })();
 </script>
 <script data-sq="1">/*__THREE__*/</script>
