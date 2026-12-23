@@ -4,11 +4,11 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 
 ![Denah NURUL HAYAH 4](SantriQuest%20-%20NURUL%20HAYAH%204%20-%20Denah%202D.png)
 
-## Main di website
+## Satu pintu masuk
 
-**https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (GitHub Pages dari cabang `main`, folder akar).
+**https://semesta.nurulhayah.com/** adalah server game: yang masuk dengan Carios langsung berada di peta bersama pemain lain (main bareng, misi, peringkat, dan karakter yang tetap tampak saat pemiliknya tidak bermain). Cara memasangnya ada di `server/README.md`.
 
-Tombol **Masuk dengan Carios** di kiri atas memakai akun Carios (OpenID Connect + PKCE, tanpa client secret). Selama aplikasi SantriQuest di Carios masih berstatus Uji coba, hanya akun pendaftarnya yang bisa masuk. Aplikasi Android ada di folder `android/`.
+Website lama **https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (GitHub Pages dari cabang `main`) dan aplikasi Android di folder `android/` memeriksa apakah server itu hidup, lalu mengantar pemain ke sana. Bila server tidak bisa dihubungi, keduanya tetap bisa dipakai sendiri dengan peta yang dibawanya, lewat gerbang **Masuk dengan Carios** di perangkat (OpenID Connect + PKCE, tanpa client secret).
 
 ## Isi
 | File | Keterangan |

@@ -11,15 +11,17 @@ android {
         applicationId = "com.nurulhayah4.santriquest"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         // Masuk dengan Carios (aplikasi "SantriQuest" di cariosin.com/developers/apps, jenis terpasang, PKCE).
         // Client ID boleh terlihat: aplikasi ini tidak memakai client secret.
         buildConfigField("String", "CARIOS_URL", "\"https://cariosin.com\"")
         buildConfigField("String", "CARIOS_CLIENT_ID", "\"7xkjs6yu88xsxyffvbcjteo7\"")
         buildConfigField("String", "CARIOS_REDIRECT", "\"com.nurulhayah4.santriquest:/callback\"")
-        // Tambahkan " school" setelah admin Carios mengizinkan data peran dan putra/putri.
-        buildConfigField("String", "CARIOS_SCOPE", "\"openid profile username picture\"")
+        // "school" membawa peran dan putra/putri. Bila Carios belum mengizinkannya untuk aplikasi ini, bagian itu diabaikan Carios.
+        buildConfigField("String", "CARIOS_SCOPE", "\"openid profile username picture school\"")
+        // Server game: satu pintu masuk. Bila hidup, aplikasi membukanya; bila tidak, peta di dalam APK yang dipakai.
+        buildConfigField("String", "SERVER_URL", "\"https://semesta.nurulhayah.com\"")
     }
     buildFeatures { buildConfig = true }
     buildTypes {

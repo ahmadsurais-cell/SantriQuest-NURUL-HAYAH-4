@@ -321,6 +321,33 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   check(!errs.length, 'tanpa galat skrip (gerbang): ' + errs.slice(0, 3).join(' | '));
   w.close();
 }
+// Website lama mengantar ke server game bila server itu hidup; bila tidak, gerbang di halaman tetap dipakai.
+{
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  const situs = async (url, jawab) => {
+    const errs = [], diminta = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
+    const dom = new JSDOM(html, { url, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+      beforeParse(w) { stubs(w); w.fetch = u => { diminta.push(String(u)); return jawab(); }; } });
+    await sleep(900);
+    return { w: dom.window, errs, diminta };
+  };
+  const RESMI = 'https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/';
+  const hidup = await situs(RESMI, () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200, headers: { 'content-type': 'application/json' } })));
+  check(hidup.diminta[0] === 'https://semesta.nurulhayah.com/api/config' && hidup.w.SantriQuestTujuan === 'https://semesta.nurulhayah.com/', 'server hidup: website mengantar ke server game: ' + hidup.w.SantriQuestTujuan);
+  const mati = await situs(RESMI, () => Promise.resolve(new Response('error code: 502', { status: 502 })));
+  check(mati.w.SantriQuestTujuan === undefined && mati.w.document.documentElement.classList.contains('sq-kunci') && !!mati.w.document.querySelector('#carios-gate'), 'server mati (502): website tetap di tempat dengan gerbangnya sendiri');
+  const putus = await situs(RESMI, () => Promise.reject(new TypeError('gagal tersambung')));
+  check(putus.w.SantriQuestTujuan === undefined && !!putus.w.SQ, 'tanpa sambungan: peta tetap dimuat');
+  const bukanPintu = await situs(RESMI, () => Promise.resolve(new Response('{"devLogin":false}', { status: 200 })));
+  check(bukanPintu.w.SantriQuestTujuan === undefined, 'jawaban yang bukan dari server satu pintu tidak diikuti');
+  const kembali = await situs(RESMI + '?code=abc&state=x', () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200 })));
+  check(!kembali.diminta.some(u => u.includes('/api/config')), 'sedang menyelesaikan masuk cara lama: tidak dipindahkan di tengah jalan');
+  const lain = await situs('https://contoh.example/peta/', () => Promise.resolve(new Response('{"satuPintu":true}', { status: 200 })));
+  check(lain.diminta.length === 0 && lain.w.SantriQuestTujuan === undefined, 'file peta di alamat lain tidak pernah dipindahkan');
+  for (const x of [hidup, mati, putus, bukanPintu, kembali, lain]) { check(!x.errs.length, 'tanpa galat skrip (website): ' + x.errs.slice(0, 3).join(' | ')); x.w.close(); }
+}
+
 // File peta biasa (tanpa server): hasil edit lama tidak menimpa peta yang sudah diperbarui, dan unduhan berjalan di aplikasi Android.
 {
   const { readFileSync } = await import('node:fs');

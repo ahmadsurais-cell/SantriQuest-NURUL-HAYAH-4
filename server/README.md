@@ -3,12 +3,33 @@
 Server untuk SantriQuest - NURUL HAYAH 4: pemain masuk dengan akun Carios, mendapat peran, dan dipisah putra dan putri.
 Hanya memakai modul bawaan Node.js 24 (tanpa `npm install`). Data tersimpan di SQLite (`server/data/santriquest.db`).
 
-## Menjalankan
+## Memasang di server (satu pintu)
+
+Server game adalah satu-satunya pintu masuk: yang masuk dengan Carios langsung berada di peta bersama pemain lain.
+Website lama (GitHub Pages) dan aplikasi Android memeriksa apakah server ini hidup, lalu mengantar pemain ke sini.
+
+Di mesin server (Linux dengan systemd, Node.js 24):
+
+```
+git clone https://github.com/ahmadsurais-cell/SantriQuest-NURUL-HAYAH-4.git
+cd SantriQuest-NURUL-HAYAH-4
+MUDIR=username_carios_mudir bash server/pasang.sh          # alamat bawaan https://semesta.nurulhayah.com
+```
+
+Skrip itu membuat `server/.env`, memeriksa bahwa server bisa menyala, memasang layanan `santriquest` yang menyala sendiri saat mesin dinyalakan, lalu menuliskan yang masih perlu dilakukan di luar mesin:
+
+1. Arahkan alamatnya ke mesin itu (Cloudflare Tunnel ke `http://localhost:8080`, atau perantara lain yang juga meneruskan WebSocket di `/ws`).
+2. Di Carios (halaman pengembang, aplikasi SantriQuest): tambahkan alamat kembali `https://ALAMAT/masuk`, dan izinkan data sekolah (scope `school`).
+3. Periksa dari luar: `curl https://ALAMAT/api/config` harus berisi `"satuPintu":true`.
+
+Memperbarui: `git pull && sudo systemctl restart santriquest`. Data pemain ada di `server/data/santriquest.db`; cadangkan berkas itu secara berkala.
+
+## Menjalankan sendiri
 
 ```
 cd server
-cp .env.example .env      # isi nilainya, lalu muat ke lingkungan (atau atur di panel hosting)
-npm start
+cp .env.example .env      # isi nilainya
+npm start                 # memuat .env bila ada
 ```
 
 Coba di komputer sendiri tanpa Carios:
@@ -28,32 +49,22 @@ Permintaan yang rusak (alamat tak sah, isi POST yang bukan objek JSON) dijawab 4
 
 ## Menyambungkan ke Carios
 
-Setelah fitur "Masuk dengan Carios" (PR #1 di CariosIn) digabung, isi `.env` server Carios:
+Server memakai OpenID Connect Carios (kode otorisasi + PKCE), dengan aplikasi "SantriQuest" yang sama dengan website dan APK (`CARIOS_CLIENT_ID`, bawaan sudah terisi). Tidak ada client secret. Yang perlu diatur di Carios, pada aplikasi itu:
 
-```
-LOGIN_APPS=santriquest|SantriQuest|https://ALAMAT-GAME/masuk
-LOGIN_APP_SANTRIQUEST_SECRET=rahasia-acak-minimal-32-karakter
-```
+- **Alamat kembali** `PUBLIC_URL/masuk` (misalnya `https://semesta.nurulhayah.com/masuk`). Tanpa ini Carios menolak permintaan masuk dari server.
+- **Data sekolah** (scope `school`). Tanpa ini Carios tidak mengirim peran dan putra/putri, sehingga semua yang masuk menjadi Tamu tanpa dunia sampai Mudir menetapkannya di panel.
 
-Lalu isi `.env` server game ini dengan rahasia yang sama:
-
-```
-PUBLIC_URL=https://ALAMAT-GAME
-CARIOS_URL=https://cariosin.com
-CARIOS_APP_ID=santriquest
-CARIOS_APP_SECRET=rahasia-acak-minimal-32-karakter
-MUDIR_USERNAMES=username-carios-mudir
-```
-
-Rahasia acak bisa dibuat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+Cara memeriksa tanpa masuk (ganti `ALAMAT`): buka `https://cariosin.com/api/oauth/request?response_type=code&client_id=7xkjs6yu88xsxyffvbcjteo7&redirect_uri=https%3A%2F%2FALAMAT%2Fmasuk&scope=openid%20school&state=x&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256` dengan header `x-carios: 1`. Jawaban `not_found` berarti alamat kembali belum terdaftar; daftar `scopes` yang tidak memuat `school` berarti data sekolah belum diizinkan.
 
 ## Alur masuk
 
-1. Pemain menekan "Masuk dengan Carios". Server mengirimnya ke `CARIOS_URL/connect` dengan `state` acak (disimpan di cookie 10 menit).
-2. Pemain menyetujui di Carios. Carios mengembalikannya ke `/masuk?code=…&state=…`.
-3. Server mencocokkan `state`, lalu menukar `code` langsung ke Carios (`/api/connect/redeem`) dengan rahasia aplikasi.
-4. Carios memberi id samaran, nama, username, peran, dan putra/putri. Kata sandi tidak pernah keluar dari Carios.
-5. Server membuat sesi 30 hari (cookie HttpOnly).
+1. Pemain membuka alamat server. Yang belum masuk melihat tombol "Masuk dengan Carios"; yang sudah masuk langsung diantar ke `/peta`.
+2. Tombol itu menuju `CARIOS_URL/oauth/authorize` dengan `state` acak dan tantangan PKCE (kata kuncinya disimpan di cookie HttpOnly selama 10 menit).
+3. Pemain menyetujui di Carios. Carios mengembalikannya ke `/masuk?code=…&state=…&iss=…`.
+4. Server mencocokkan `state` dan `iss`, menukar `code` beserta kata kunci PKCE di `/oauth/token`, lalu menanyakan data orangnya di `/oauth/userinfo`: pengenal, nama, username, dan (bila diizinkan) peran serta putra/putri. Kata sandi tidak pernah keluar dari Carios.
+5. Server membuat sesi 30 hari (cookie HttpOnly) dan mengantar pemain **langsung ke `/peta`**. Akun yang belum punya dunia diantar ke `/lobi`, yang menjelaskan sebabnya.
+
+Aplikasi Android meminta izin Carios dengan alamat kembalinya sendiri (`com.nurulhayah4.santriquest:/callback`), lalu menukar kodenya lewat `POST /api/masuk/kode {code, verifier, redirect}` dan menerima sesinya. Kode hanya berlaku untuk aplikasi SantriQuest dan kata kunci PKCE yang memintanya.
 
 ## Peran
 
@@ -167,10 +178,13 @@ Kebijakan lengkap ada di halaman `/privasi` (file `web/privasi.html`). Ringkasny
 
 | Alamat | Isi |
 |---|---|
-| `GET /` | lobi: masuk, peran, panel Mudir |
-| `GET /peta` | peta 3D SantriQuest - NURUL HAYAH 4, dengan main bareng |
+| `GET /` | pintu masuk: yang sudah masuk diantar ke `/peta`, yang belum melihat halaman masuk |
+| `GET /lobi` | lobi: profil, privasi, kelola misi, panel Mudir |
+| `GET /peta` | peta 3D SantriQuest - NURUL HAYAH 4, dengan main bareng (hanya untuk yang sudah masuk) |
 | `GET /ws?dunia=L` | saluran main bareng (WebSocket) |
 | `GET /masuk/carios`, `GET /masuk` | alur masuk Carios |
+| `POST /api/masuk/kode` | aplikasi Android menukar kode Carios menjadi sesi |
+| `GET /api/config` | keterangan umum server; bisa dibaca dari alamat lain, berisi `satuPintu: true` |
 | `GET /api/saya` | data pemain yang sedang masuk |
 | `POST /api/keluar` | keluar |
 | `GET /api/misi?gedung=…`, `POST /api/misi/:id/jawab`, `POST /api/misi/:id/kunjungi` | misi untuk pemain |
