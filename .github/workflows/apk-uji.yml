@@ -1,4 +1,4 @@
-# Membuat APK uji SantriQuest (Semesta NURUL HAYAH 4) setiap kali folder android/ berubah.
+# Membuat APK uji SantriQuest (SantriQuest - NURUL HAYAH 4) setiap kali folder android/ berubah.
 # Unduh hasilnya di tab Actions > "APK uji" > run terbaru > bagian Artifacts.
 name: APK uji
 
@@ -25,9 +25,9 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
       - name: Beri nama file
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk "Semesta NURUL HAYAH 4 - SantriQuest uji.apk"
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "SantriQuest - NURUL HAYAH 4 - SantriQuest uji.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Semesta NURUL HAYAH 4 - APK uji
-          path: Semesta NURUL HAYAH 4 - SantriQuest uji.apk
+          name: SantriQuest - NURUL HAYAH 4 - APK uji
+          path: SantriQuest - NURUL HAYAH 4 - SantriQuest uji.apk
           retention-days: 30

@@ -1,4 +1,4 @@
-/* Peta resmi Semesta NURUL HAYAH 4 di server, dan usulan bangunan di Ruang Kosong.
+/* Peta resmi SantriQuest - NURUL HAYAH 4 di server, dan usulan bangunan di Ruang Kosong.
    Mudir 'Aam menerbitkan peta (seluruh hasil Mode Edit) dan menyetujui atau menolak usulan.
    Santri, OSPEN, dan Asatidz hanya mengusulkan bangunan baru yang seluruhnya berada di dalam Ruang Kosong. */
 import { readFileSync } from 'node:fs';
@@ -94,7 +94,7 @@ export function createWorld(db, root) {
     pendingBy: sql.prepare("SELECT COUNT(*) AS n FROM proposals WHERE by_player = ? AND status = 'menunggu'"),
     decide: sql.prepare('UPDATE proposals SET status = ?, decided_by = ?, decided_at = ?, reason = ?, applied_rev = ? WHERE id = ?')
   };
-  if (!q.latest.get()) q.insert.get(readFileSync(join(root, 'Semesta NURUL HAYAH 4 - Tata Letak.json'), 'utf8'), null, 'Peta awal dari repo', Date.now());
+  if (!q.latest.get()) q.insert.get(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8'), null, 'Peta awal dari repo', Date.now());
 
   const current = () => { const r = q.latest.get(); return { rev: r.rev, layout: JSON.parse(r.layout), at: r.at }; };
   const conflict = () => { throw Object.assign(new Error('versi'), { status: 409, code: 'versi' }); };

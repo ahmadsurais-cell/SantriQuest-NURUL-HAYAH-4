@@ -23,7 +23,7 @@ import java.security.SecureRandom
 import kotlin.concurrent.thread
 
 /**
- * SantriQuest untuk Android: membuka peta Semesta NURUL HAYAH 4 yang ada di dalam aplikasi,
+ * SantriQuest untuk Android: membuka peta SantriQuest - NURUL HAYAH 4 yang ada di dalam aplikasi,
  * dengan tombol "Masuk dengan Carios" (OpenID Connect + PKCE, tanpa client secret).
  * Halaman Carios dibuka di peramban atau aplikasi Carios, bukan di WebView.
  */

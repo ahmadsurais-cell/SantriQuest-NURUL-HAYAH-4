@@ -1,6 +1,6 @@
 # Server game SantriQuest
 
-Server untuk Semesta NURUL HAYAH 4: pemain masuk dengan akun Carios, mendapat peran, dan dipisah putra dan putri.
+Server untuk SantriQuest - NURUL HAYAH 4: pemain masuk dengan akun Carios, mendapat peran, dan dipisah putra dan putri.
 Hanya memakai modul bawaan Node.js 24 (tanpa `npm install`). Data tersimpan di SQLite (`server/data/santriquest.db`).
 
 ## Menjalankan
@@ -110,7 +110,7 @@ Pemain memilih satu dari tiga warna kulit di lobi (`POST /api/saya/avatar {"kuli
 
 ## Peta resmi dan mode bangun
 
-- Server menyimpan **peta resmi**. Saat pertama dijalankan, isinya `Semesta NURUL HAYAH 4 - Tata Letak.json` (versi 1). Semua pemain di `/peta` melihat peta resmi ini, dan peta berganti di layar semua orang begitu ada versi baru.
+- Server menyimpan **peta resmi**. Saat pertama dijalankan, isinya `SantriQuest - NURUL HAYAH 4 - Tata Letak.json` (versi 1). Semua pemain di `/peta` melihat peta resmi ini, dan peta berganti di layar semua orang begitu ada versi baru.
 - **Mudir 'Aam** mengedit dengan Mode Edit seperti biasa, lalu menekan **Terbitkan**. Setiap terbitan menjadi versi baru dengan catatan; versi lama bisa dikembalikan dari **Riwayat versi**.
 - **Santri, OSPEN, dan Asatidz** hanya bisa mengusulkan **bangunan baru yang seluruhnya berada di dalam Ruang Kosong**. Caranya: Mode Edit, + Aset, letakkan di Ruang Kosong, lalu **Kirim usulan**. Memindah atau menghapus bangunan yang sudah ada, jalan, pagar, dan pohon tidak ikut diusulkan.
 - Jenis yang bisa diusulkan: gedung, rumah, mushola, pos, gudang, gazebo, tandon, papan, taman, area, parkir, kolam, proyek, tiang bendera, lampu, bangku, koperasi, ruang makan.
@@ -140,7 +140,7 @@ Kebijakan lengkap ada di halaman `/privasi` (file `web/privasi.html`). Ringkasny
 | Alamat | Isi |
 |---|---|
 | `GET /` | lobi: masuk, peran, panel Mudir |
-| `GET /peta` | peta 3D Semesta NURUL HAYAH 4, dengan main bareng |
+| `GET /peta` | peta 3D SantriQuest - NURUL HAYAH 4, dengan main bareng |
 | `GET /ws?dunia=L` | saluran main bareng (WebSocket) |
 | `GET /masuk/carios`, `GET /masuk` | alur masuk Carios |
 | `GET /api/saya` | data pemain yang sedang masuk |

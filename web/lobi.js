@@ -76,7 +76,7 @@ async function mulai() {
   try { me = await api('GET', '/saya'); } catch (e) { if (e.status !== 401) { lobi.innerHTML = OFFLINE; return; } }
   if (!me) {
     lobi.innerHTML = `<h1>Selamat datang di SantriQuest</h1>
-      <p>Jelajahi Semesta NURUL HAYAH 4 bersama asatidz, OSPEN, dan teman santri.</p>
+      <p>Jelajahi SantriQuest - NURUL HAYAH 4 bersama asatidz, OSPEN, dan teman santri.</p>
       ${gagal ? `<p class="salah">${esc(GAGAL[gagal] || 'Gagal masuk. Silakan coba lagi.')}</p>` : ''}
       ${dihapus ? '<p class="muted">Datamu di SantriQuest sudah dihapus.</p>' : ''}
       <a class="btn" href="/masuk/carios">Masuk dengan Carios</a>
@@ -87,7 +87,7 @@ async function mulai() {
   lobi.innerHTML = `<h1>Assalamu'alaikum, ${esc(me.name)}</h1>
     <p><span class="badge emas">${esc(me.roleLabel)}</span>${me.sideLabel ? `<span class="badge">${esc(me.sideLabel)}</span>` : ''}${me.username ? `<span class="muted">@${esc(me.username)}</span>` : ''}</p>
     <ul class="izin">${me.can.map(c => `<li>${esc(IZIN[c] || c)}</li>`).join('')}</ul>
-    ${bisaMain ? `<a class="btn" href="/peta">Masuk ke Semesta NURUL HAYAH 4</a>` : `<p class="muted">Akunmu belum tercatat sebagai putra atau putri. Mudir 'Aam bisa menetapkannya.</p>`}
+    ${bisaMain ? `<a class="btn" href="/peta">Masuk ke SantriQuest - NURUL HAYAH 4</a>` : `<p class="muted">Akunmu belum tercatat sebagai putra atau putri. Mudir 'Aam bisa menetapkannya.</p>`}
     ${me.role === 'tamu' ? `<p class="muted">Akunmu belum tersambung ke data pondok di Carios, jadi kamu masuk sebagai tamu.</p>` : ''}
     <div class="kulit"><span class="muted">Warna kulit avatar:</span>${KULIT.map((c, i) => `<button type="button" data-kulit="${i}" aria-label="Warna kulit ${i + 1}" aria-pressed="${me.avatar?.kulit === i}" style="background:${c}"></button>`).join('')}</div>
     <p class="muted">Pakaianmu di peta mengikuti peran: ${esc(PAKAIAN[me.role] || '')}.</p>

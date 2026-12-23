@@ -1,4 +1,4 @@
-/* Misi, kuis, poin, lencana, dan peringkat di peta 3D Semesta NURUL HAYAH 4.
+/* Misi, kuis, poin, lencana, dan peringkat di peta 3D SantriQuest - NURUL HAYAH 4.
    Dimuat server game setelah main-bareng.js; memakai isi peta lewat window.SQ (nearest, openModal, closeModal, el, toast). */
 (() => {
   const S = window.SQ;

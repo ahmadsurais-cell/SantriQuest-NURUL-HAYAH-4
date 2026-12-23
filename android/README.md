@@ -1,6 +1,6 @@
 # SantriQuest untuk Android
 
-Aplikasi Android yang membuka peta 3D Semesta NURUL HAYAH 4 (dibawa di dalam APK, `index.html` disalin saat build) dengan tombol **Masuk dengan Carios**, tanpa pustaka tambahan.
+Aplikasi Android yang membuka peta 3D SantriQuest - NURUL HAYAH 4 (dibawa di dalam APK, `index.html` disalin saat build) dengan tombol **Masuk dengan Carios**, tanpa pustaka tambahan.
 
 - Masuk memakai OpenID Connect Carios dengan PKCE (aplikasi "SantriQuest" di cariosin.com/developers/apps, jenis terpasang, tanpa client secret). Client ID dan alamat kembali `com.nurulhayah4.santriquest:/callback` ada di `app/build.gradle.kts`.
 - Halaman izin Carios dibuka di peramban HP atau aplikasi Carios, bukan di dalam aplikasi.
@@ -15,7 +15,7 @@ Setiap kali folder `android/` berubah, GitHub Actions membuat APK uji (debug) se
 
 1. Buka repo di GitHub, lalu tab **Actions**.
 2. Pilih **APK uji**, lalu run terbaru yang bertanda centang hijau.
-3. Di bagian **Artifacts**, unduh **Semesta NURUL HAYAH 4 - APK uji** (file .zip berisi APK). Disimpan 30 hari.
+3. Di bagian **Artifacts**, unduh **SantriQuest - NURUL HAYAH 4 - APK uji** (file .zip berisi APK). Disimpan 30 hari.
 4. Untuk membuat ulang tanpa mengubah kode: **Actions > APK uji > Run workflow**.
 
 APK uji memakai kunci debug sementara. Hapus dulu dari HP sebelum memasang APK resmi (release).

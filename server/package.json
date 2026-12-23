@@ -2,7 +2,7 @@
   "name": "santriquest-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Server game SantriQuest (Semesta NURUL HAYAH 4): masuk dengan Carios, peran, main bareng, misi, peta resmi, dan privasi.",
+  "description": "Server game SantriQuest (SantriQuest - NURUL HAYAH 4): masuk dengan Carios, peran, main bareng, misi, peta resmi, dan privasi.",
   "type": "module",
   "engines": {
     "node": ">=24"

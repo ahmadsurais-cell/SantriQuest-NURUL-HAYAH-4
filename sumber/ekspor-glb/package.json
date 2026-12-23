@@ -2,7 +2,7 @@
   "name": "ekspor-glb-semesta-nurul-hayah-4",
   "private": true,
   "type": "module",
-  "description": "Membuat asset kit .glb dari peta 3D Semesta NURUL HAYAH 4.",
+  "description": "Membuat asset kit .glb dari peta 3D SantriQuest - NURUL HAYAH 4.",
   "scripts": { "ekspor": "node ekspor.mjs" },
   "devDependencies": { "@napi-rs/canvas": "^0.1.65", "jsdom": "^26.0.0", "three": "0.159.0" }
 }

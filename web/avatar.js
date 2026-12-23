@@ -1,4 +1,4 @@
-/* Avatar sesuai peran untuk Semesta NURUL HAYAH 4.
+/* Avatar sesuai peran untuk SantriQuest - NURUL HAYAH 4.
    Dimuat server game sebelum main-bareng.js; memakai pembuat bentuk dari peta lewat window.SQ (THREE, mat, mesh, cyl, box).
    Bentuk dasarnya sama dengan tokoh asli peta (makeChar), jadi gerak tangan dan lompat kecil tetap jalan. */
 (() => {

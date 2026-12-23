@@ -14,7 +14,7 @@ export const BADGES = [
 
 /** Gedung dari layout peta yang sama dengan index.html. Hanya tempat bernomor yang bisa diberi misi. */
 export function loadPlaces(root) {
-  const L = JSON.parse(readFileSync(join(root, 'Semesta NURUL HAYAH 4 - Tata Letak.json'), 'utf8'));
+  const L = JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8'));
   const map = new Map();
   for (const b of L.buildings) if (b.no && b.name) map.set(b.id, { id: b.id, no: b.no, name: b.name, x: b.x, z: b.z, w: b.w || 4, d: b.d || 4, rot: b.rot || 0, group: b.group || null, parts: b.parts || null });
   return map;

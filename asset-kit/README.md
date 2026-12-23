@@ -1,4 +1,4 @@
-# Asset kit Semesta NURUL HAYAH 4
+# Asset kit SantriQuest - NURUL HAYAH 4
 
 File `.glb` (glTF 2.0 biner) dari peta 3D yang sama dengan `index.html`, siap dipakai di Blender, Unity, Godot, three.js, atau Roblox Studio (lewat Blender).
 
@@ -13,7 +13,7 @@ File `.glb` (glTF 2.0 biner) dari peta 3D yang sama dengan `index.html`, siap di
 
 | File | Ukuran |
 |---|---|
-| `Semesta NURUL HAYAH 4.glb` | 1186 KB |
+| `SantriQuest - NURUL HAYAH 4.glb` | 1186 KB |
 
 ## Gedung dan tempat NURUL HAYAH 4 (`gedung/`)
 

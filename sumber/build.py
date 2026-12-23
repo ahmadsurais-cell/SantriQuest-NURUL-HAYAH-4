@@ -160,7 +160,7 @@ for s in L.pop("streets", []):
     L["roads"].insert(0, {"name": s["name"], "kind": "aspal", "w": s["w"], "pts": s["pts"]})
 L.pop("forest", None)
 
-with open(os.path.join(OUT, "Semesta NURUL HAYAH 4 - Tata Letak.json"), "w") as f:
+with open(os.path.join(OUT, "SantriQuest - NURUL HAYAH 4 - Tata Letak.json"), "w") as f:
     json.dump(L, f, ensure_ascii=False, indent=1)
 
 
@@ -376,13 +376,13 @@ def render_png(path):
     return img.size
 
 
-size = render_png(os.path.join(OUT, "Semesta NURUL HAYAH 4 - Denah 2D.png"))
+size = render_png(os.path.join(OUT, "SantriQuest - NURUL HAYAH 4 - Denah 2D.png"))
 print("PNG", size)
 
 # ---------- HTML satu file ----------
 tpl = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
 three = open(THREE, encoding="utf-8").read()
 html = tpl.replace("/*__THREE__*/", three).replace("/*__LAYOUT__*/", json.dumps(L, ensure_ascii=False).replace("<", "\\u003c"))
-outhtml = os.path.join(OUT, "Semesta NURUL HAYAH 4.html")
+outhtml = os.path.join(OUT, "SantriQuest - NURUL HAYAH 4.html")
 open(outhtml, "w", encoding="utf-8").write(html)
 print("HTML", os.path.getsize(outhtml))

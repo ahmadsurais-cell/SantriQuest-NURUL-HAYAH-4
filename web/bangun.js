@@ -1,4 +1,4 @@
-/* Peta resmi dan mode bangun di Semesta NURUL HAYAH 4.
+/* Peta resmi dan mode bangun di SantriQuest - NURUL HAYAH 4.
    Dimuat server game setelah misi.js. Semua pemain melihat peta resmi dari server.
    Mudir 'Aam menerbitkan hasil Mode Edit dan memutuskan usulan; Santri, OSPEN, dan Asatidz mengusulkan bangunan baru di Ruang Kosong.
    Memakai isi peta lewat window.SQ: L, applySnapshot, rebuildEverything, fullLayout, editing, endEdit, histInit, setMode, focusOn, openModal, closeModal, el, toast, TYPES. */

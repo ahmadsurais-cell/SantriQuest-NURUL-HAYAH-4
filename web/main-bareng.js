@@ -1,4 +1,4 @@
-/* Main bareng di peta 3D Semesta NURUL HAYAH 4.
+/* Main bareng di peta 3D SantriQuest - NURUL HAYAH 4.
    Dimuat oleh server game di akhir halaman /peta; memakai isi peta lewat window.SQ (THREE, scene, player, camera, makeChar, setChar, labelBox).
    Tanpa server (file peta dibuka langsung), skrip ini tidak dimuat dan peta tetap bisa dipakai sendirian. */
 (() => {

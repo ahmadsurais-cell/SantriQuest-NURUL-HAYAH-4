@@ -131,11 +131,11 @@ for (const [role, label] of Object.entries(ROLE)) for (const [female, side] of [
 
 // 4. Seluruh peta: tanah, jalan, pagar, pohon, dan semua gedung, tanpa lampu, kamera, dan tokoh pemain.
 const parts = scene.children.filter(o => !o.isLight && !o.isCamera && o !== w.SQ.charObj && !(o.isMesh && o.material && o.material.opacity === 0) && !(o.isGroup && o.children.length === 0));
-const root = new THREE.Group(); root.name = 'Semesta NURUL HAYAH 4';
+const root = new THREE.Group(); root.name = 'SantriQuest - NURUL HAYAH 4';
 for (const o of parts) root.add(o.clone(true));
 const data = await glb(root);
-writeFileSync(join(OUT, 'Semesta NURUL HAYAH 4.glb'), data);
-list.peta = { file: 'Semesta NURUL HAYAH 4.glb', kb: kb(data), parts: parts.length };
+writeFileSync(join(OUT, 'SantriQuest - NURUL HAYAH 4.glb'), data);
+list.peta = { file: 'SantriQuest - NURUL HAYAH 4.glb', kb: kb(data), parts: parts.length };
 
 writeFileSync(join(OUT, 'daftar.json'), JSON.stringify(list, null, 1));
 console.log(JSON.stringify({ gedung: list.gedung.length, jenis: list.jenis.length, avatar: list.avatar.length, peta: list.peta, errors }, null, 1));
