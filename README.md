@@ -20,7 +20,7 @@ Tombol **Masuk dengan Carios** di kiri atas memakai akun Carios (OpenID Connect 
 | `SantriQuest - NURUL HAYAH 4 - Catatan.md` | Catatan sumber, bagian yang pasti dan yang masih perkiraan, serta riwayat versi. |
 | `server/` | Server game SantriQuest: masuk dengan Carios, peran, putra dan putri. Lihat `server/README.md`. |
 | `asset-kit/` | 65 file `.glb`: peta lengkap, 23 gedung NURUL HAYAH 4, 29 jenis aset, dan 12 avatar peran. Lihat `asset-kit/README.md`. |
-| `android/` | Proyek aplikasi Android (WebView) yang membuka server game. Lihat `android/README.md`. |
+| `android/` | Proyek aplikasi Android (WebView) yang membawa peta 3D di dalam APK, dengan Masuk dengan Carios. Lihat `android/README.md`. |
 | `web/` | Lobi game (halaman masuk, panel Mudir) dan `avatar.js`, `main-bareng.js`, `misi.js`, dan `bangun.js` untuk peta, `kelola.js` untuk misi. |
 | `sumber/` | `ekspor-glb/` (membuat asset kit), `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
 
@@ -44,8 +44,10 @@ Butuh Node.js 24. Pemain masuk dengan akun Carios dan mendapat peran Mudir 'Aam,
 ```bash
 npm pack three@0.159.0 && tar xzf three-0.159.0.tgz
 python3 sumber/build.py keluaran package/build/three.min.js
+cp keluaran/index.html "keluaran/SantriQuest - NURUL HAYAH 4.html" .
 ```
-Butuh Python 3 dan Pillow.
+Butuh Python 3 dan Pillow. Denah PNG memakai huruf Inter bila terpasang (kalau tidak, DejaVu atau huruf bawaan Pillow).
+`index.html` dan `SantriQuest - NURUL HAYAH 4.html` selalu sama persis; keduanya dibuat dari `sumber/template.html`, jadi perubahan peta 3D dikerjakan di template lalu dibangun ulang.
 
 ## Catatan
 Nama gedung dari foto, bentuk dari foto, letak dari tiga video keliling pondok. Jarak, arah hadap, dan arah utara masih perkiraan.
