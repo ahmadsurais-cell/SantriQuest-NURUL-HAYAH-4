@@ -350,6 +350,26 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
 
   const lain = await situs('https://contoh.example/peta/', ya);
   check(lain.diminta.length === 0 && lain.w.SantriQuestTujuan === undefined && !lain.d.querySelector('#sq-pintu') && !!lain.w.SQ, 'file peta di alamat lain: tanpa pintu, peta dimuat seperti biasa');
+  // Pagi, siang, sore, malam: cahaya peta mengikuti jam pondok (WIB), dan Mode Edit selalu siang.
+  {
+    const Q = lain.w.SQ, jam = t => Date.parse('2026-12-24T' + t + ':00+07:00'), ket = () => lain.d.getElementById('waktu').textContent;
+    const nama = ['05:30', '07:00', '12:00', '16:45', '21:46', '02:00'].map(t => Q.aturWaktu(jam(t)).nama);
+    check(JSON.stringify(nama) === JSON.stringify(['Pagi', 'Pagi', 'Siang', 'Sore', 'Malam', 'Malam']), 'bagian hari mengikuti jam pondok: ' + nama.join(', '));
+    const malam = Q.aturWaktu(jam('21:46')), ketMalam = ket(), sore = Q.aturWaktu(jam('16:45')), pagi = Q.aturWaktu(jam('07:00')), siang = Q.aturWaktu(jam('12:00'));
+    check(malam.lampu === 1 && siang.lampu === 0 && pagi.lampu === 0 && malam.kuat < siang.kuat / 3, 'malam gelap dengan lampu taman menyala, siang terang tanpa lampu');
+    check(new Set([malam.langit, sore.langit, pagi.langit, siang.langit]).size === 4 && siang.langit === '#bfe3f2', 'langit keempat waktu berbeda, dan siang sama seperti sebelumnya');
+    check(ketMalam === 'Malam 21.46' && ket() === 'Siang 12.00', 'keterangan waktu tampil di pojok: ' + ketMalam + ', ' + ket());
+    const dunia = Q.scene.children.find(o => o.isDirectionalLight);
+    Q.aturWaktu(jam('07:00')); const timur = dunia.color.getHexString(); Q.aturWaktu(jam('21:46'));
+    check(dunia.intensity === 0.55 && dunia.color.getHexString() !== timur && Q.scene.fog.near === 120, 'cahaya, warna, dan kabut di peta ikut berubah');
+    const tombol = [...lain.d.querySelectorAll('button')].find(b => /Mode Edit/.test(b.textContent));
+    Q.setMode('overview'); tombol.click();
+    check(Q.editing && Q.waktu.kuat === 2.4 && Q.waktu.lampu === 0 && Q.waktu.nama === 'Malam', 'Mode Edit pada malam hari memakai cahaya siang');
+    Q.endEdit();
+    check(!Q.editing && Q.waktu.kuat === 0.55 && Q.waktu.lampu === 1, 'setelah Mode Edit ditutup, kembali malam');
+    const kini = Q.aturWaktu(null);
+    check(['Pagi', 'Siang', 'Sore', 'Malam'].includes(kini.nama) && /^(Pagi|Siang|Sore|Malam) \d\d\.\d\d$/.test(ket()), 'tanpa paksaan, memakai jam sekarang: ' + ket());
+  }
   for (const x of [hidup, kecil, mati, putus, bukanPintu, rusak, sisa, lain]) { check(!x.errs.length, 'tanpa galat skrip (website): ' + x.errs.slice(0, 3).join(' | ')); x.w.close(); }
 }
 

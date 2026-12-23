@@ -28,6 +28,7 @@ Alamat lama **https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (G
 - Jelajah dengan joystick, WASD, atau ketuk tanah. Shift untuk lari.
 - POV 360 derajat: geser layar kanan atau seret mouse, tombol putar, Q dan E. Tombol **POV Mata** untuk pandangan orang pertama.
 - Peta Atas yang bisa diputar, Daftar Tempat, dan peta mini.
+- **Pagi, siang, sore, dan malam**: cahaya peta mengikuti jam pondok (WIB). Pagi matahari dari timur, sore keemasan dari barat, malam biru gelap dengan lampu taman menyala. Bagian hari dan jamnya tampil di pojok kiri atas. Mode Edit selalu memakai cahaya siang.
 - **Mode Edit**: ubah, tambah (29 jenis aset, termasuk Ruang Kosong), salin, dan hapus aset; gambar jalan dan pagar; tanam pohon; batalkan dan ulangi.
 - **Setiap pohon bisa disunting**: ketuk pohon dengan alat Pilih untuk menggeser, mengubah jenis dan ukuran, menyalin, atau menghapusnya. Barisan cemara dan mangga di lapangan kini pohon biasa yang juga bisa disunting.
 - Menu **Berkas**: unduh file HTML peta hasil edit, denah 2D (PNG), simpan atau buka JSON.
