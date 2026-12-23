@@ -18,8 +18,14 @@ export function loadConfig(env = process.env) {
     publicUrl,
     secure: publicUrl.startsWith('https://'),
     cariosUrl: (env.CARIOS_URL || 'https://cariosin.com').replace(/\/+$/, ''),
-    appId: env.CARIOS_APP_ID || 'santriquest',
-    appSecret: env.CARIOS_APP_SECRET || '',
+    // Aplikasi "SantriQuest" di Carios (cariosin.com/developers/apps), sama dengan yang dipakai website dan APK.
+    // Client ID boleh terlihat: masuk memakai PKCE, tanpa client secret. Secret hanya diisi bila aplikasinya dibuat rahasia di Carios.
+    clientId: env.CARIOS_CLIENT_ID || '7xkjs6yu88xsxyffvbcjteo7',
+    clientSecret: env.CARIOS_CLIENT_SECRET || '',
+    // "school" membawa peran dan putra/putri. Bila Carios belum mengizinkannya untuk aplikasi ini, semua yang masuk menjadi Tamu.
+    scope: (env.CARIOS_SCOPE || 'openid profile username school').trim().split(/\s+/).join(' '),
+    // Alamat kembali milik aplikasi terpasang (APK) yang boleh menukar kodenya lewat server ini.
+    appRedirects: (env.CARIOS_APP_REDIRECTS || 'com.nurulhayah4.santriquest:/callback').split(/[\s,]+/).filter(Boolean),
     mudirUsernames: new Set((env.MUDIR_USERNAMES || '').split(/[\s,]+/).filter(Boolean).map(u => u.toLowerCase().replace(/^@/, ''))),
     dbPath: env.DB_PATH || fileURLToPath(new URL('../data/santriquest.db', import.meta.url)),
     devLogin: !production && env.DEV_LOGIN === '1',
@@ -39,9 +45,8 @@ export function loadConfig(env = process.env) {
   config.redirect = `${publicUrl}/masuk`;
   try { if (!/^https?:$/.test(new URL(publicUrl).protocol)) throw new Error(); } catch { throw new Error(`PUBLIC_URL tidak sah: "${publicUrl}". Contoh: https://santriquest.nurulhayah.com`); }
   try { new URL(config.cariosUrl); } catch { throw new Error(`CARIOS_URL tidak sah: "${config.cariosUrl}".`); }
-  if (production && !config.appSecret) throw new Error('CARIOS_APP_SECRET wajib diisi di production.');
-  if (config.appSecret && config.appSecret.length < 32) throw new Error('CARIOS_APP_SECRET minimal 32 karakter, sama dengan LOGIN_APP_SANTRIQUEST_SECRET di server Carios.');
-  if (!/^[a-z0-9-]{2,32}$/.test(config.appId)) throw new Error('CARIOS_APP_ID hanya huruf kecil, angka, dan tanda hubung.');
+  if (!/^[A-Za-z0-9._-]{3,100}$/.test(config.clientId)) throw new Error(`CARIOS_CLIENT_ID tidak sah: "${config.clientId}".`);
+  if (!/^openid( [a-z_]{2,30}){0,10}$/.test(config.scope)) throw new Error(`CARIOS_SCOPE tidak sah: "${config.scope}". Contoh: openid profile username school`);
   if (production && !config.secure) throw new Error('PUBLIC_URL harus https di production.');
   return config;
 }

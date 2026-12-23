@@ -1,7 +1,7 @@
 // Uji terpadu (npm install, lalu npm run test:klien): peta 3D asli dari /peta (dengan semua skrip server) dijalankan di jsdom, WebGL diganti tiruan.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-const { JSDOM, VirtualConsole } = createRequire(import.meta.url)('jsdom');
+const { JSDOM, VirtualConsole, CookieJar } = createRequire(import.meta.url)('jsdom');
 const S = new URL('../src/', import.meta.url).href;
 const { createApp } = await import(S + 'app.js'), { loadConfig } = await import(S + 'config.js'), { openDb } = await import(S + 'db.js');
 const { createRealtime } = await import(S + 'realtime.js'), { hash, token } = await import(S + 'session.js');
@@ -47,8 +47,11 @@ async function open(who, opt = {}) {
   vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errors.push(e.message + (e.detail ? ' ' + e.detail : '')); });
   vc.on('error', e => errors.push(String(e)));
   const NodeWS = WebSocket;
+  // Sesi dibawa sebagai cookie peramban, juga saat halaman /peta itu sendiri diminta (peta hanya untuk yang sudah masuk).
+  const cookieJar = new CookieJar();
+  if (who) cookieJar.setCookieSync(who.cookie, `http://${base}/`);
   const dom = await JSDOM.fromURL(`http://${base}/peta`, {
-    runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc,
+    runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc, cookieJar,
     beforeParse(w) {
       stubs(w);
       for (const [k, v] of Object.entries(opt.storage || {})) w.localStorage.setItem(k, v);
@@ -116,10 +119,11 @@ const O = await open(ospen);
 await sleep(1500);
 check(/Dunia Putri · 1 orang/.test(O.$('#mb-stat').textContent) && O.w.SQ.charObj.userData.role === 'ospen', 'OSPEN putri di dunianya sendiri');
 check(O.w.SQ.L.buildings.some(b => b.id === 'kosong_tes'), 'OSPEN memuat peta resmi terbaru');
-// Tanpa masuk: peta tetap jalan sendiri
+// Tanpa masuk: peta mengarahkan ke halaman masuk (satu pintu)
 const G = await open(null);
-await sleep(1200);
-check(/Masuk/.test(G.$('#mb-stat').textContent) && G.w.SQ.scene, 'tanpa masuk: peta jalan, ada ajakan masuk');
+await sleep(600);
+check(G.w.location.pathname === '/' && !!G.$('#lobi') && !G.w.SQ, 'tanpa masuk: diarahkan ke halaman masuk, bukan ke peta: ' + G.w.location.pathname);
+check(A.$('#mb-lobi')?.getAttribute('href') === '/lobi', 'di peta ada jalan ke lobi');
 // ===== Uji perbaikan: obrolan, kuis, draf, usulan, penerbitan bentrok, peran berubah, sambung ulang, gambar garis, gerbang =====
 const umi = acc('Umi', 'guru', 'L'), nadin = acc('Nadin', 'santri', 'P');
 const punya = (X, id) => X.w.SQ.L.buildings.some(b => b.id === id);
@@ -267,9 +271,10 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const R2 = await open(rafi, { storage: s2 }); await sleep(1900);
   check(punya(R2, draf) && R2.toasts.some(t => /belum dikirim/.test(t)), 'draf pemiliknya dipasang lagi saat ia masuk kembali: ' + R2.toasts.at(-1));
   const s3 = R2.storage(); R2.tutup(); await sleep(200);
-  const X = await open(null, { storage: s3 }); await sleep(1700);
-  check(punya(X, draf), 'sesi yang habis tidak menghapus draf');
-  const R3 = await open(rafi, { storage: X.storage() }); await sleep(1700);
+  // Sesi habis: peta mengarahkan ke halaman masuk tanpa menyentuh simpanan di perangkat; setelah masuk lagi drafnya masih ada.
+  const X = await open(null, { storage: s3 }); await sleep(600);
+  check(X.w.location.pathname === '/' && X.storage()[Object.keys(s3).find(k => k.startsWith('sq_bangun'))] === s3[Object.keys(s3).find(k => k.startsWith('sq_bangun'))], 'sesi yang habis tidak menghapus draf');
+  const R3 = await open(rafi, { storage: s3 }); await sleep(1700);
   check(punya(R3, draf), 'draf masih ada setelah masuk lagi');
   for (const x of [Z, R2, X, R3]) check(!x.errors.length, 'tanpa galat skrip (draf per akun): ' + x.errors.slice(0, 3).join(' | '));
   X.tutup(); R3.tutup();

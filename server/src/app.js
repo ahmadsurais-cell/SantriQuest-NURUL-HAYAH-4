@@ -2,13 +2,15 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import { CariosError, connectUrl, redeem } from './carios.js';
+import { CariosError, authorizeUrl, redeem } from './carios.js';
 import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, sessionHash, token } from './session.js';
 import { PROPOSAL_MAX_PENDING, PROPOSAL_MAX_POINTS, createMissions, distToPlace, placesOf, validMission } from './missions.js';
 import { createWorld } from './world.js';
 
-const STATE = 'sq_state', STATE_SECONDS = 600;
+const STATE = 'sq_state', PKCE = 'sq_pkce', STATE_SECONDS = 600;
+// Bentuk kode dari Carios dan kata kunci PKCE (RFC 7636): hanya huruf, angka, dan beberapa tanda.
+const CODE_RE = /^[A-Za-z0-9._~+/=-]{8,512}$/, VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 
@@ -54,11 +56,20 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     if (what && !can(effectiveRole(p, config.mudirUsernames), what)) throw new HttpError(403, 'tidak_boleh');
     return p;
   }
-  function startSession(res, playerId) {
-    const t = token();
-    db.newSession(hash(t), playerId, Date.now() + config.sessionDays * 86400e3);
-    return cookie(SESSION, t, config.sessionDays * 86400);
+  function newSession(playerId) {
+    const t = token(), seconds = Math.round(config.sessionDays * 86400);
+    db.newSession(hash(t), playerId, Date.now() + seconds * 1000);
+    return { token: t, seconds, cookie: cookie(SESSION, t, seconds) };
   }
+  const startSession = (res, playerId) => newSession(playerId).cookie;
+  /** Ke mana setelah masuk: langsung ke peta bersama pemain lain; ke lobi hanya bila akunnya belum punya dunia untuk dimasuki. */
+  const home = player => (view(player, config.mudirUsernames).worlds.length ? '/peta' : '/lobi');
+  /** Menukar kode Carios menjadi pemain yang tersimpan. Galat Carios diterjemahkan menjadi kode yang dipahami lobi. */
+  async function signIn(exchange) {
+    try { return db.savePerson(await redeem(config, exchange, fetchImpl)); }
+    catch (err) { throw new HttpError(err instanceof CariosError ? err.status : 502, err instanceof CariosError ? err.code : 'carios'); }
+  }
+  const lobby = (req, res) => file(res, join(config.root, 'web', 'index.html'), page);
 
   async function body(req, max = 10_000) {
     if (req.headers['x-santriquest'] !== '1') throw new HttpError(403, 'csrf');
@@ -81,8 +92,12 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
   const page = { 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
 
   const routes = {
-    'GET /': (req, res) => file(res, join(config.root, 'web', 'index.html'), page),
+    // Satu pintu: yang sudah masuk langsung berada di peta bersama pemain lain. Lobi (profil, privasi, kelola misi) ada di /lobi.
+    'GET /': (req, res) => { const p = who(req); return p && home(p) === '/peta' ? redirect(res, '/peta') : lobby(req, res); },
+    'GET /lobi': lobby,
     'GET /peta': async (req, res) => {
+      // Peta hanya untuk yang sudah masuk; yang belum diarahkan ke halaman masuk.
+      if (!who(req)) return redirect(res, '/');
       // Peta 3D yang sama dengan file index.html, ditambah skrip main bareng.
       let html;
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
@@ -94,25 +109,38 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     },
     'GET /sw.js': (req, res) => file(res, join(config.root, 'web', 'sw.js'), { 'service-worker-allowed': '/' }),
     'GET /manifest.webmanifest': (req, res) => file(res, join(config.root, 'web', 'manifest.webmanifest')),
-    'GET /api/config': (req, res) => send(res, 200, { devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES }),
+    // Boleh dibaca dari alamat lain (website lama dan APK memakainya untuk tahu bahwa server ini hidup dan menjadi pintu masuk).
+    'GET /api/config': (req, res) => send(res, 200, { satuPintu: true, devLogin: config.devLogin, carios: config.cariosUrl, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { label: v.label, can: v.can }])), sides: SIDES },
+      { 'access-control-allow-origin': '*', 'cache-control': 'no-store' }),
 
     'GET /masuk/carios': (req, res) => {
-      const state = token();
-      redirect(res, connectUrl(config, state), { 'set-cookie': cookie(STATE, state, STATE_SECONDS, '/masuk') });
+      // state mencegah orang lain menyisipkan jawaban; kata kunci PKCE membuat kode hanya bisa ditukar oleh peramban yang memintanya.
+      const state = token(), verifier = token();
+      redirect(res, authorizeUrl(config, state, verifier), { 'set-cookie': [cookie(STATE, state, STATE_SECONDS, '/masuk'), cookie(PKCE, verifier, STATE_SECONDS, '/masuk')] });
     },
     'GET /masuk': async (req, res, url) => {
-      const expected = cookies(req)[STATE], got = url.searchParams.get('state') || '';
-      const clear = cookie(STATE, '', 0, '/masuk');
+      const jar = cookies(req), expected = jar[STATE], verifier = jar[PKCE] || '', got = url.searchParams.get('state') || '';
+      const clear = [cookie(STATE, '', 0, '/masuk'), cookie(PKCE, '', 0, '/masuk')];
       if (!expected || !sameText(expected, got)) return redirect(res, '/?gagal=state', { 'set-cookie': clear });
-      if (url.searchParams.get('error')) return redirect(res, '/?gagal=batal', { 'set-cookie': clear });
+      // Jawaban harus datang dari Carios yang kita tuju (RFC 9207), bukan dari layanan lain yang meniru alurnya.
+      const iss = url.searchParams.get('iss');
+      if (iss && iss.replace(/\/+$/, '') !== config.cariosUrl) return redirect(res, '/?gagal=carios', { 'set-cookie': clear });
+      if (url.searchParams.get('error')) return redirect(res, `/?gagal=${url.searchParams.get('error') === 'access_denied' ? 'batal' : 'carios'}`, { 'set-cookie': clear });
       const code = url.searchParams.get('code') || '';
-      if (!/^[A-Za-z0-9_-]{43}$/.test(code)) return redirect(res, '/?gagal=code', { 'set-cookie': clear });
-      let person;
-      try { person = await redeem(config, code, fetchImpl); } catch (err) {
-        return redirect(res, `/?gagal=${err instanceof CariosError ? err.code : 'carios'}`, { 'set-cookie': clear });
-      }
-      const player = db.savePerson(person);
-      redirect(res, '/', { 'set-cookie': [clear, startSession(res, player.id)] });
+      if (!CODE_RE.test(code) || !VERIFIER_RE.test(verifier)) return redirect(res, '/?gagal=code', { 'set-cookie': clear });
+      let player;
+      try { player = await signIn({ code, verifier }); } catch (err) { return redirect(res, `/?gagal=${err.code}`, { 'set-cookie': clear }); }
+      redirect(res, home(player), { 'set-cookie': [...clear, startSession(res, player.id)] });
+    },
+    // Aplikasi Android meminta izin Carios dengan alamat kembalinya sendiri, lalu menukar kodenya di sini.
+    // Kode hanya berlaku untuk aplikasi SantriQuest dan kata kunci PKCE yang memintanya, jadi alamat ini tidak bisa dipakai dengan kode milik aplikasi lain.
+    'POST /api/masuk/kode': async (req, res) => {
+      const input = await body(req);
+      if (typeof input.redirect !== 'string' || !config.appRedirects.includes(input.redirect)) throw new HttpError(400, 'alamat_kembali');
+      if (typeof input.code !== 'string' || !CODE_RE.test(input.code) || typeof input.verifier !== 'string' || !VERIFIER_RE.test(input.verifier)) throw new HttpError(400, 'code');
+      const player = await signIn({ code: input.code, verifier: input.verifier, redirect: input.redirect });
+      const s = newSession(player.id);
+      send(res, 200, { ok: true, sesi: s.token, cookie: SESSION, umur: s.seconds, tujuan: home(player), nama: player.name }, { 'set-cookie': s.cookie, 'cache-control': 'no-store' });
     },
     'GET /masuk/coba': (req, res, url) => {
       if (!config.devLogin) return send(res, 404, { error: 'tidak_ada' });
@@ -121,7 +149,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const carios = { asatidz: 'guru', santri: 'santri', ospen: 'ospen', pegawai: 'pegawai' }[role] ?? null;
       const player = db.savePerson({ id: `coba-${role}-${side || 'x'}-${name}`, name, username: role === 'mudir' ? null : `coba_${role}`, role: carios, side: side === 'L' || side === 'P' ? side : null });
       if (role === 'mudir') db.setOverride(player.id, 'mudir', player.side_override);
-      redirect(res, '/', { 'set-cookie': startSession(res, player.id) });
+      redirect(res, home(db.player(player.id)), { 'set-cookie': startSession(res, player.id) });
     },
     'POST /api/keluar': async (req, res) => {
       await body(req);

@@ -62,7 +62,7 @@
       else if (can && !m.best) it.appendChild(btn('Tandai kunjungan', () => visit(m, place), 'pri'));
       box.appendChild(it);
     }
-    if (me.can.includes('buat_misi')) { const a = el('a', { href: '/#kelola', text: 'Kelola misi dan kuis di lobi', target: '_blank' }); a.style.cssText = 'display:inline-block;margin-top:6px;color:#0E7A4F;font-size:13px'; box.appendChild(a); }
+    if (me.can.includes('buat_misi')) { const a = el('a', { href: '/lobi#kelola', text: 'Kelola misi dan kuis di lobi', target: '_blank' }); a.style.cssText = 'display:inline-block;margin-top:6px;color:#0E7A4F;font-size:13px'; box.appendChild(a); }
     openModal(`Misi di ${place.name}`, box);
   }
 

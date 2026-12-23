@@ -71,7 +71,7 @@ async function tampilPanel(config, me) {
 async function mulai() {
   const config = await api('GET', '/config');
   const q = new URLSearchParams(location.search), gagal = q.get('gagal'), dihapus = q.has('dihapus');
-  if (gagal || dihapus) history.replaceState(null, '', '/');
+  if (gagal || dihapus) history.replaceState(null, '', location.pathname);
   let me = null;
   try { me = await api('GET', '/saya'); } catch (e) { if (e.status !== 401) { lobi.innerHTML = OFFLINE; return; } }
   if (!me) {

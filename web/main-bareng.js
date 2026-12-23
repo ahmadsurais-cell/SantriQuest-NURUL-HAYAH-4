@@ -12,6 +12,7 @@
   #mb .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   #mb .pill{background:rgba(255,255,255,.92);border-radius:999px;padding:5px 10px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:600;color:#123326}
   #mb .pill a{color:#0E7A4F}
+  #mb a.pill{text-decoration:none;color:#0E7A4F}
   #mb .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#aaa;margin-right:6px;vertical-align:middle}
   #mb .dot.on{background:#1fa463}
   #mb button{padding:6px 10px;font-size:12px;border-radius:10px}
@@ -34,6 +35,7 @@
   const box = document.createElement('div');
   box.id = 'mb';
   box.innerHTML = `<div class="bar"><span class="pill"><span class="dot"></span><span id="mb-stat">Menyambung…</span></span>
+    <a id="mb-lobi" class="pill" href="/lobi" title="Profil, privasi, dan kelola misi">Lobi</a>
     <button id="mb-world" hidden></button><button id="mb-open" hidden>Obrolan<span class="badge" hidden>0</span></button></div>
     <div id="mb-chat" hidden><div id="mb-log" aria-live="polite"></div>
     <form id="mb-form"><input maxlength="200" placeholder="Tulis pesan, Enter untuk kirim" aria-label="Pesan obrolan" enterkeyhint="send"><button>Kirim</button></form></div>`;
