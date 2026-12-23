@@ -98,7 +98,7 @@ async function mulai() {
       <button class="btn soft kecil" type="button" data-hapus-data>Hapus dataku dari SantriQuest</button>
       <p class="salah" data-hapus-ket hidden></p>
     </details>
-    <button class="btn soft" type="button" data-keluar>Keluar</button>${navigator.userAgent.includes('SantriQuestAndroid') ? '<a class="btn soft" href="santriquest://atur-ulang">Ganti server</a>' : ''}`;
+    <button class="btn soft" type="button" data-keluar>Keluar</button>`;
   lobi.querySelector('[data-keluar]').onclick = keluar;
   const sembunyi = lobi.querySelector('[data-sembunyi]');
   if (sembunyi) sembunyi.onchange = async () => {
