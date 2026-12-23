@@ -92,8 +92,9 @@ async function mulai() {
     <div class="kulit"><span class="muted">Warna kulit avatar:</span>${KULIT.map((c, i) => `<button type="button" data-kulit="${i}" aria-label="Warna kulit ${i + 1}" aria-pressed="${me.avatar?.kulit === i}" style="background:${c}"></button>`).join('')}</div>
     <p class="muted">Pakaianmu di peta mengikuti peran: ${esc(PAKAIAN[me.role] || '')}.</p>
     <details class="privasi"><summary>Privasi dan dataku</summary>
-      <p class="muted">Obrolan dan posisimu di peta tidak disimpan. Yang disimpan: nama, peran, nilai misi, usulan bangunan, dan pilihan avatar. <a href="/privasi">Baca kebijakan privasi</a>.</p>
+      <p class="muted">Obrolan dan posisimu di peta tidak disimpan. Yang disimpan: nama, peran, nilai misi, usulan misi dan bangunan, dan pilihan avatar. <a href="/privasi">Baca kebijakan privasi</a>.</p>
       ${me.role === 'santri' || me.role === 'ospen' ? `<label class="cek"><input type="checkbox" data-sembunyi${me.hideRank ? ' checked' : ''}> Sembunyikan namaku dari papan peringkat</label>` : ''}
+      <label class="cek"><input type="checkbox" data-tampil${me.hideAway ? '' : ' checked'}> Tampilkan karakterku di peta saat aku tidak bermain (berjalan sendiri, ditandai tidak aktif)</label>
       <a class="btn soft kecil" href="/api/saya/data" download="data-santriquest.json">Unduh dataku</a>
       <button class="btn soft kecil" type="button" data-hapus-data>Hapus dataku dari SantriQuest</button>
       <p class="salah" data-hapus-ket hidden></p>
@@ -103,6 +104,10 @@ async function mulai() {
   const sembunyi = lobi.querySelector('[data-sembunyi]');
   if (sembunyi) sembunyi.onchange = async () => {
     try { await api('POST', '/saya/privasi', { sembunyikanPeringkat: sembunyi.checked }); } catch { sembunyi.checked = !sembunyi.checked; }
+  };
+  const tampil = lobi.querySelector('[data-tampil]');
+  if (tampil) tampil.onchange = async () => {
+    try { await api('POST', '/saya/privasi', { sembunyikanKarakter: !tampil.checked }); } catch { tampil.checked = !tampil.checked; }
   };
   const hapus = lobi.querySelector('[data-hapus-data]'), ket = lobi.querySelector('[data-hapus-ket]');
   hapus.onclick = async () => {

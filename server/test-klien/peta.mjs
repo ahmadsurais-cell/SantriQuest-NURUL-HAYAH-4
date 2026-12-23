@@ -65,8 +65,15 @@ async function open(who, opt = {}) {
 }
 
 const santri = acc('Fahri', 'santri', 'L'), ospen = acc('Hani', 'ospen', 'P'), mudir = acc('Abi', 'guru', 'L');
+const bima = acc('Bima', 'santri', 'L');   // pernah masuk, tetapi sedang tidak bermain: tampil sebagai karakter yang berjalan sendiri
 const A = await open(santri);
 await sleep(1500);
+{
+  const tanda = A.$$('#labels .mb-tag').filter(t => /Bima/.test(t.textContent));
+  check(tanda.length === 1 && tanda[0].textContent === '◦ Bima' && tanda[0].classList.contains('mb-bot') && /sedang tidak bermain/.test(tanda[0].title), 'karakter pemain yang tidak bermain tampil dengan tanda sederhana: ' + tanda.map(t => t.textContent).join());
+  check(A.w.SQ.scene.children.some(o => o.userData && o.userData.role === 'santri' && o !== A.w.SQ.charObj), 'avatarnya ada di peta sesuai perannya');
+  check(/bertanda ◦ adalah karakter pemain yang sedang tidak bermain/.test(A.$('#mb-log').textContent), 'pemain diberi tahu arti tandanya');
+}
 check(A.w.SQ && A.w.SQ.scene && typeof A.w.SQ.nearest === 'function', 'peta asli memasang window.SQ');
 check(typeof A.w.makeAvatar === 'function', 'avatar.js termuat');
 check(A.$('#mb') && /Dunia Putra · 1 orang/.test(A.$('#mb-stat').textContent), 'main bareng tersambung: ' + A.$('#mb-stat')?.textContent);

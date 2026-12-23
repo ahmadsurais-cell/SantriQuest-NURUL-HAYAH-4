@@ -86,7 +86,18 @@ Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket
 - Klien menyambung ulang sendiri dengan jeda yang makin panjang (paling lama 15 detik), juga bila server sempat menjawab galat (misalnya 502 dari proxy saat server dimulai ulang).
 - File peta yang dibuka langsung tanpa server tetap bisa dipakai sendirian.
 
+### Karakter saat tidak bermain
+
+Supaya pondok tidak sepi, pemain yang masuk dalam 7 hari terakhir tetap tampak di dunianya sendiri dan **berjalan sendiri sesuai perannya** (`server/src/bots.js`):
+
+- Menjelang waktu shalat (10 menit sebelum sampai 20 menit sesudah) hampir semua menuju masjid. Waktu shalat dihitung dari posisi matahari di `PONDOK_LAT`/`PONDOK_LON` (bawaan Luragung); ini hanya untuk gerak karakter, bukan jadwal shalat.
+- Di luar itu: santri ke kelas saat jam pelajaran, ke lapangan, gazebo, dan kedai saat sore, dan ke asrama saat malam; Asatidz di sekitar kelas dan ruang tamu; OSPEN berkeliling; Mudir di sekitar ruang tamu dan masjid; Pegawai di kedai, pos, dan gudang. Asrama putra dan putri hanya didatangi sisinya sendiri.
+- Ditandai di layar dengan nama redup dan lingkaran kecil (◦), tidak dihitung dalam jumlah orang, tidak mengobrol, tidak mengerjakan misi, dan posisinya tidak berlaku untuk misi kunjungan.
+- Hanya dijalankan selama ada pemain sungguhan di dunia itu. Begitu pemiliknya masuk, karakternya diganti dirinya sendiri; saat ia keluar, karakternya meneruskan dari tempat terakhir setelah 15 detik.
+- Paling banyak `BOT_MAX_PER_WORLD` (bawaan 20) per dunia; `0` mematikannya. Pemain bisa mematikan karakternya sendiri di lobi (Privasi dan dataku), dan akun yang dihapus langsung hilang.
+
 Pesan di `/ws` berupa JSON. Dari pemain: `gerak {x,z,d,m}`, `obrol {teks}`, `bisukan {id,menit}`, `hapus {id,at}`, `lapor {id,at}`.
+Kartu pemain di `halo.pemain` dan `masuk` membawa `bot: true` untuk karakter yang berjalan sendiri.
 Dari server: `halo` (termasuk `tingkat`, yaitu tingkat tiap peran), `masuk`, `ubah` (pemain yang sama masuk lagi dengan kartu baru), `keluar`, `posisi` (dikirim 10 kali sedetik), `obrol`, `hapus`, `laporan`, `info`, `tolak`.
 Posisi dibatasi sama dengan batas gerak di peta: x dari -170 sampai 170, z dari -150 sampai 150.
 
@@ -149,7 +160,7 @@ Kebijakan lengkap ada di halaman `/privasi` (file `web/privasi.html`). Ringkasny
 - Obrolan dan posisi di peta tidak disimpan ke disk. Riwayat 40 pesan terakhir hanya ada di memori server.
 - Saringan obrolan (`server/src/privacy.js`): kata kasar disamarkan; email, tautan, dan nomor telepon disembunyikan (Mudir dan Asatidz boleh tautan). Nomor telepon mencakup HP dan telepon rumah dengan atau tanpa pemisah (08…, 021…, 62…, +kode negara, 8xx… tanpa nol), angka yang dieja satu per satu, dan deretan 11 angka atau lebih (misalnya NIK). Tanggal, jam, jumlah uang, daftar angka pendek, dan nomor induk tidak ikut tersembunyi, dan kata yang kebetulan mirip akhiran situs ("selesai.mereka") tidak dianggap tautan.
 - Kata "anjing" dan "babi" dibiarkan hanya bila pesannya memuat kata pelajaran (najis, haram, hewan, dan sejenisnya) **dan** tidak ada kata sapaan di dalamnya ("kamu", "lu", "dasar", "si"). Saat ragu, saringan memilih menyamarkan. Ini aturan sederhana yang bisa diakali (misalnya dengan menyebut nama orang), jadi bukan pengganti moderator dan tombol lapor. Pemain bisa **lapor** pesan; laporan dikirim ke moderator di dunia yang sama, atau disimpan di memori sampai ada moderator yang masuk.
-- Di lobi, bagian **Privasi dan dataku**: unduh data sendiri (`GET /api/saya/data`), sembunyikan nama dari peringkat (`POST /api/saya/privasi`), dan hapus data (`POST /api/saya/hapus {"konfirmasi":"HAPUS"}`).
+- Di lobi, bagian **Privasi dan dataku**: unduh data sendiri (`GET /api/saya/data`), sembunyikan nama dari peringkat atau karakter saat tidak bermain (`POST /api/saya/privasi {"sembunyikanPeringkat": true}` atau `{"sembunyikanKarakter": true}`), dan hapus data (`POST /api/saya/hapus {"konfirmasi":"HAPUS"}`).
 - `DATA_RETENTION_DAYS` di `.env` menghapus otomatis data pemain yang lama tidak masuk (0 = tidak pernah).
 
 ## Alamat

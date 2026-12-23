@@ -54,7 +54,8 @@ export function view(player, mudirUsernames) {
     can: ROLES[role].can, worlds: worldsFor(role, side),
     lockedMudir: lockedMudir(player, mudirUsernames),
     avatar: readAvatar(player.avatar),
-    hideRank: !!player.hide_rank
+    hideRank: !!player.hide_rank,
+    hideAway: !!player.hide_away
   };
 }
 

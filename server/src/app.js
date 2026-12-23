@@ -31,6 +31,8 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     return placeCache.map;
   };
   const missions = createMissions(db, places, config.mudirUsernames);
+  // Karakter pemain yang sedang tidak bermain berjalan di atas peta resmi yang sama.
+  realtime?.useLayout?.({ rev: () => world.rev(), current: () => world.current() });
   const VISIT_RANGE = 4;
   const cookie = (name, value, seconds, path = '/') =>
     `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${seconds}; HttpOnly; SameSite=Lax${config.secure ? '; Secure' : ''}`;
@@ -131,6 +133,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const p = needs(req), input = await body(req);
       if (!Number.isInteger(input.kulit) || input.kulit < 0 || input.kulit >= SKIN_TONES) throw new HttpError(400, 'avatar');
       db.setAvatar(p.id, { kulit: input.kulit });
+      realtime?.bots?.refresh();
       send(res, 200, view(db.player(p.id), config.mudirUsernames));
     },
     'GET /api/saya/data': (req, res) => {
@@ -138,18 +141,21 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const data = {
         diunduh: new Date().toISOString(),
         profil: { nama: p.name, username: p.username, peranCarios: p.carios_role, sisiCarios: p.side, peranDariMudir: p.role_override, sisiDariMudir: p.side_override,
-          avatar: view(p, config.mudirUsernames).avatar, sembunyikanDariPeringkat: !!p.hide_rank, dibuat: new Date(p.created_at).toISOString(), terakhirMasuk: new Date(p.last_seen).toISOString() },
+          avatar: view(p, config.mudirUsernames).avatar, sembunyikanDariPeringkat: !!p.hide_rank, sembunyikanKarakterSaatTidakBermain: !!p.hide_away, dibuat: new Date(p.created_at).toISOString(), terakhirMasuk: new Date(p.last_seen).toISOString() },
         prestasi: missions.achievements(p),
         jawabanMisi: missions.attemptsOf(p.id).map(a => ({ ...a, at: new Date(a.at).toISOString() })),
         usulanBangunan: world.mine(p.id),
-        catatan: 'Obrolan dan posisi di peta tidak disimpan di server. Kata sandi tetap di Carios.'
+        catatan: 'Obrolan dan posisi di peta tidak disimpan di server. Kata sandi tetap di Carios. Saat kamu tidak bermain, karaktermu tetap tampak di peta dan berjalan sendiri (ditandai sebagai tidak aktif), kecuali kamu mematikannya.'
       };
       send(res, 200, data, { 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="data-santriquest.json"' });
     },
     'POST /api/saya/privasi': async (req, res) => {
       const p = needs(req), input = await body(req);
-      if (typeof input.sembunyikanPeringkat !== 'boolean') throw new HttpError(400, 'privasi');
-      db.setHideRank(p.id, input.sembunyikanPeringkat);
+      // Dua pilihan, masing-masing boleh dikirim sendiri: sembunyikan dari peringkat, dan sembunyikan karakter saat tidak bermain.
+      const keys = ['sembunyikanPeringkat', 'sembunyikanKarakter'].filter(k => k in input);
+      if (!keys.length || keys.some(k => typeof input[k] !== 'boolean')) throw new HttpError(400, 'privasi');
+      if ('sembunyikanPeringkat' in input) db.setHideRank(p.id, input.sembunyikanPeringkat);
+      if ('sembunyikanKarakter' in input) { db.setHideAway(p.id, input.sembunyikanKarakter); realtime?.awayChanged?.(p.id, input.sembunyikanKarakter); }
       send(res, 200, view(db.player(p.id), config.mudirUsernames));
     },
     'POST /api/saya/hapus': async (req, res) => {
