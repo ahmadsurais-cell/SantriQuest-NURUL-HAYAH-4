@@ -1,0 +1,88 @@
+# Memantau server game dari luar, empat kali sejam.
+# Bila server tidak menjawab (tiga kali dicoba, berjarak satu menit), sebuah Issue dibuka dan pemilik repo disebut,
+# sehingga GitHub mengirim pemberitahuan. Begitu server menjawab lagi, Issue itu ditutup sendiri.
+# Penjaga di mesin server hanya bisa menolong bila mesinnya hidup; pemantau ini melihat dari luar, jadi ia juga tahu
+# bila mesin mati, listrik padam, atau sambungan internet pondok putus.
+# Catatan: GitHub menghentikan jadwal ini bila repo tidak berubah selama 60 hari; nyalakan lagi di tab Actions.
+name: Pantau server
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      alamat:
+        description: 'Alamat yang diperiksa (kosongkan untuk server game). Hanya untuk mencoba pemantau ini.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: pantau-server
+  cancel-in-progress: false
+
+jobs:
+  periksa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ALAMAT: ${{ inputs.alamat }}
+      GH_TOKEN: ${{ github.token }}
+      PEMILIK: ${{ github.repository_owner }}
+      LABEL: server-mati
+    steps:
+      - name: Periksa server
+        id: cek
+        run: |
+          URL="${ALAMAT:-https://semesta.nurulhayah.com}"
+          URL="${URL%/}"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          for i in 1 2 3; do
+            if curl -fsS -m 20 "$URL/api/config" 2>/dev/null | grep -q '"satuPintu":true'; then
+              echo "Server menjawab (percobaan $i)."
+              echo "hidup=ya" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Percobaan $i: tidak menjawab."
+            [ "$i" -lt 3 ] && sleep 60
+          done
+          echo "hidup=tidak" >> "$GITHUB_OUTPUT"
+      - name: Catat di Issues
+        env:
+          HIDUP: ${{ steps.cek.outputs.hidup }}
+          URL: ${{ steps.cek.outputs.url }}
+        run: |
+          WAKTU="$(TZ=Asia/Jakarta date '+%d-%m-%Y %H.%M') WIB"
+          gh label create "$LABEL" --repo "$GITHUB_REPOSITORY" --color B60205 --description "Server game tidak menjawab" 2>/dev/null || true
+          NOMOR="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "$LABEL" --json number --jq '.[0].number // empty')"
+          if [ "$HIDUP" = "ya" ]; then
+            if [ -n "$NOMOR" ]; then
+              gh issue close "$NOMOR" --repo "$GITHUB_REPOSITORY" --comment "Server menjawab lagi pada $WAKTU."
+              echo "Issue #$NOMOR ditutup."
+            fi
+            exit 0
+          fi
+          if [ -n "$NOMOR" ]; then
+            echo "Masih tidak menjawab; Issue #$NOMOR sudah terbuka, tidak dibuat lagi."
+            exit 0
+          fi
+          {
+            echo "@$PEMILIK server game tidak menjawab."
+            echo
+            echo "- Alamat: $URL"
+            echo "- Diperiksa: $WAKTU, tiga kali berjarak satu menit"
+            echo
+            echo "Yang bisa diperiksa di mesin server:"
+            echo
+            echo '```'
+            echo "sudo systemctl status santriquest"
+            echo "sudo journalctl -u santriquest -n 50 --no-pager"
+            echo '```'
+            echo
+            echo "Bila mesin dan layanannya hidup, periksa sambungan internet dan Cloudflare."
+            echo "Issue ini ditutup sendiri begitu server menjawab lagi."
+          } > isi.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Server game tidak menjawab" --label "$LABEL" --body-file isi.md

@@ -22,7 +22,31 @@ Skrip itu membuat `server/.env`, memeriksa bahwa server bisa menyala, memasang l
 2. Di Carios (halaman pengembang, aplikasi SantriQuest): tambahkan alamat kembali `https://ALAMAT/masuk`, dan izinkan data sekolah (scope `school`).
 3. Periksa dari luar: `curl https://ALAMAT/api/config` harus berisi `"satuPintu":true`.
 
-Memperbarui: `git pull && sudo systemctl restart santriquest`. Data pemain ada di `server/data/santriquest.db`; cadangkan berkas itu secara berkala.
+Memperbarui: `git pull && sudo systemctl restart santriquest`. Setelah pembaruan yang mengubah `pasang.sh`, jalankan `bash server/pasang.sh` sekali lagi; pengaturan di `.env` tidak ditimpa.
+
+## Cadangan, pemulihan, dan penjagaan
+
+Semua data permainan (pemain, nilai misi, peta resmi, usulan, pola main) ada di satu berkas: `server/data/santriquest.db`.
+
+**Cadangan harian.** `pasang.sh` memasang pewaktu `santriquest-cadangan` yang berjalan tiap hari pukul 02.30 (atau begitu mesin menyala bila saat itu mati). Salinannya dibuat selagi server berjalan, diperiksa keutuhannya, lalu dimampatkan ke `server/cadangan/santriquest-TANGGAL-JAM.db.gz`. Yang disimpan 14 cadangan terakhir.
+
+```
+cd server
+npm run cadangan                 # membuat cadangan sekarang
+npm run cadangan -- --daftar     # melihat cadangan yang ada
+```
+
+Cadangan bawaan berada di disk yang sama dengan datanya, jadi tidak menolong bila disk itu rusak. Salin folder `server/cadangan` ke tempat lain secara berkala, atau arahkan ke disk lain dengan `BACKUP_DIR` di `.env`.
+
+**Pemulihan.** Server dimatikan, cadangan diperiksa lalu dipasang, dan server dinyalakan lagi. Basis data yang sedang dipakai tidak dihapus, tetapi disimpan di sebelahnya dengan nama `santriquest.db.sebelum-pulih-WAKTU`.
+
+```
+bash server/pulihkan.sh server/cadangan/santriquest-20261224-023000.db.gz
+```
+
+**Penjaga di mesin.** Layanan `santriquest` dinyalakan ulang sendiri bila programnya berhenti. Pewaktu `santriquest-penjaga` memeriksa tiap 5 menit apakah server benar-benar menjawab, dan menyalakannya ulang bila ia berjalan tetapi dua kali tidak menjawab. Server yang sengaja dimatikan (`sudo systemctl stop santriquest`) dibiarkan mati.
+
+**Pemantau dari luar.** Workflow GitHub `Pantau server` (`.github/workflows/pantau-server.yml`) memeriksa alamat server empat kali sejam. Bila tiga kali berturut-turut tidak menjawab, sebuah Issue berlabel `server-mati` dibuka dan pemilik repo disebut, sehingga GitHub mengirim pemberitahuan; Issue itu ditutup sendiri begitu server menjawab lagi. Pemantau ini juga tahu bila mesinnya mati atau internet pondok putus, hal yang tidak bisa diketahui penjaga di mesin. GitHub menghentikan jadwalnya bila repo tidak berubah selama 60 hari; nyalakan lagi di tab Actions.
 
 ## Menjalankan sendiri
 

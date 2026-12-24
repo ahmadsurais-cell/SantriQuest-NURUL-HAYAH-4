@@ -10,6 +10,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "DEV_LOGIN=1 node --watch src/server.js",
+    "cadangan": "node --env-file-if-exists=.env alat/cadangan.mjs",
+    "pulihkan": "node --env-file-if-exists=.env alat/cadangan.mjs --pulihkan",
     "test": "node --test",
     "test:klien": "node test-klien/peta.mjs"
   },
