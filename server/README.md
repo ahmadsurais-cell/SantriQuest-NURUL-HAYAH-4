@@ -28,7 +28,7 @@ Memperbarui: `git pull && sudo systemctl restart santriquest`. Setelah pembaruan
 
 Semua data permainan (pemain, nilai misi, peta resmi, usulan, pola main) ada di satu berkas: `server/data/santriquest.db`.
 
-**Cadangan harian.** `pasang.sh` memasang pewaktu `santriquest-cadangan` yang berjalan tiap hari pukul 02.30 (atau begitu mesin menyala bila saat itu mati). Salinannya dibuat selagi server berjalan, diperiksa keutuhannya, lalu dimampatkan ke `server/cadangan/santriquest-TANGGAL-JAM.db.gz`. Yang disimpan 14 cadangan terakhir.
+**Cadangan harian.** `pasang.sh` memasang pewaktu `santriquest-cadangan` yang berjalan tiap hari pukul 02.30 WIB, apa pun zona waktu mesinnya (atau begitu mesin menyala bila saat itu mati). Salinannya dibuat selagi server berjalan, diperiksa keutuhannya, lalu dimampatkan ke `server/cadangan/santriquest-TANGGAL-JAM.db.gz`. Yang disimpan 14 cadangan terakhir.
 
 ```
 cd server
