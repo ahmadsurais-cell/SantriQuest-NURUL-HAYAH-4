@@ -79,21 +79,53 @@ Ukuran dan letak gedung masih perkiraan dari video dan foto, sama seperti peta 3
 | `lampu-taman.glb` | Lampu Taman | tiang lampu | 0.6 × 0.6 |
 | `bangku.glb` | Bangku | kayu | 2.2 × 0.7 |
 
-## Avatar per peran (`avatar/`)
+## Karakter (`avatar/` dan `karakter/`)
 
-Tinggi sekitar 2,3 m (skala game), wajah menghadap sumbu +Z. Lengan kiri dan kanan adalah simpul terpisah sehingga bisa digerakkan.
+Tinggi 2,2 sampai 2,3 m (skala game), wajah menghadap sumbu +Z, rangka 20 tulang. Setiap file berisi 6 gerakan (`diam`, `jalan`, `melambai`, `berdoa`, `hormat`, `membaca`) dan 9 ekspresi sebagai varian bahan `KHR_materials_variants` (`senyum`, `ceria`, `tertawa`, `semangat`, `berpikir`, `sedih`, `mengantuk`, `khusyuk`, `kedip`). Dibuat dengan `sumber/ekspor-karakter`.
 
-| File | Peran |
+`avatar/` berisi busana bawaan setiap peran:
+
+| File | Karakter |
 |---|---|
-| `mudir-putra.glb` | Mudir 'Aam (putra) |
-| `mudir-putri.glb` | Mudir 'Aam (putri) |
-| `asatidz-putra.glb` | Asatidz (putra) |
-| `asatidz-putri.glb` | Asatidz (putri) |
-| `ospen-putra.glb` | OSPEN (putra) |
-| `ospen-putri.glb` | OSPEN (putri) |
-| `santri-putra.glb` | Santri (putra) |
-| `santri-putri.glb` | Santri (putri) |
-| `pegawai-putra.glb` | Pegawai (putra) |
-| `pegawai-putri.glb` | Pegawai (putri) |
-| `tamu-putra.glb` | Tamu (putra) |
-| `tamu-putri.glb` | Tamu (putri) |
+| `mudir-putra.glb` | Mudir 'Aam (putra): Jubah dan sorban |
+| `mudir-putri.glb` | Mudir 'Aam (putri): Gamis marun |
+| `asatidz-putra.glb` | Asatidz (putra): Gamis dan selendang hijau |
+| `asatidz-putri.glb` | Asatidz (putri): Gamis hijau |
+| `ospen-putra.glb` | OSPEN (putra): Rompi OSPEN |
+| `ospen-putri.glb` | OSPEN (putri): Rompi OSPEN |
+| `santri-putra.glb` | Santri (putra): Seragam |
+| `santri-putri.glb` | Santri (putri): Seragam |
+| `pegawai-putra.glb` | Pegawai (putra): Seragam krem |
+| `pegawai-putri.glb` | Pegawai (putri): Tunik krem |
+| `tamu-putra.glb` | Tamu (putra): Kemeja abu-abu |
+| `tamu-putri.glb` | Tamu (putri): Gamis abu-abu |
+
+`karakter/` berisi busana pilihan lainnya:
+
+| File | Karakter |
+|---|---|
+| `mudir-putri-gamis-marun-bercadar.glb` | Mudir 'Aam (putri): Gamis marun bercadar |
+| `asatidz-putri-gamis-hijau-bercadar.glb` | Asatidz (putri): Gamis hijau bercadar |
+| `ospen-putri-rompi-ospen-bercadar.glb` | OSPEN (putri): Rompi OSPEN bercadar |
+| `santri-putra-kemeja-putih-dan-sarung.glb` | Santri (putra): Kemeja putih dan sarung |
+| `santri-putra-koko-dan-sarung.glb` | Santri (putra): Koko dan sarung |
+| `santri-putra-gamis.glb` | Santri (putra): Gamis |
+| `santri-putra-seragam-biru-dan-ransel.glb` | Santri (putra): Seragam biru dan ransel |
+| `santri-putri-tunik-hijau.glb` | Santri (putri): Tunik hijau |
+| `santri-putri-gamis-hitam.glb` | Santri (putri): Gamis hitam |
+| `santri-putri-gamis-hitam-bercadar.glb` | Santri (putri): Gamis hitam bercadar |
+| `santri-putri-tunik-putih-dan-ransel.glb` | Santri (putri): Tunik putih dan ransel |
+| `pegawai-putri-tunik-krem-bercadar.glb` | Pegawai (putri): Tunik krem bercadar |
+| `tamu-putri-gamis-abu-abu-bercadar.glb` | Tamu (putri): Gamis abu-abu bercadar |
+
+## Benda (`benda/`)
+
+| File | Benda |
+|---|---|
+| `batu.glb` | Batu |
+| `cemara.glb` | Cemara |
+| `kitab.glb` | Kitab |
+| `meja-ngaji.glb` | Meja Ngaji |
+| `pohon-bulat.glb` | Pohon Bulat |
+| `pohon-rindang.glb` | Pohon Rindang |
+| `rumput.glb` | Rumput |

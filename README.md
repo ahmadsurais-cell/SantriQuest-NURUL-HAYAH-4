@@ -19,10 +19,10 @@ Alamat lama **https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (G
 | `SantriQuest - NURUL HAYAH 4 - Tata Letak.json` | Data tata letak (gedung, jalan, pagar, pohon) yang dipakai versi 3D dan 2D. |
 | `SantriQuest - NURUL HAYAH 4 - Catatan.md` | Catatan sumber, bagian yang pasti dan yang masih perkiraan, serta riwayat versi. |
 | `server/` | Server game SantriQuest: masuk dengan Carios, peran, putra dan putri. Lihat `server/README.md`. |
-| `asset-kit/` | 65 file `.glb`: peta lengkap, 23 gedung NURUL HAYAH 4, 29 jenis aset, dan 12 avatar peran. Lihat `asset-kit/README.md`. |
+| `asset-kit/` | 85 file `.glb`: peta lengkap, 23 gedung NURUL HAYAH 4, 29 jenis aset, 25 karakter bergerak, dan 7 benda. Lihat `asset-kit/README.md`. |
 | `android/` | Proyek aplikasi Android (WebView) yang membuka server game, dengan Masuk dengan Carios. Lihat `android/README.md`. |
 | `web/` | Lobi game (halaman masuk, panel Mudir) dan `avatar.js`, `main-bareng.js`, `misi.js`, dan `bangun.js` untuk peta, `kelola.js` untuk misi. |
-| `sumber/` | `ekspor-glb/` (membuat asset kit), `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
+| `sumber/` | `karakter.js` dan `tokoh.js` (karakter 3D di peta), `ekspor-karakter/` (membuat karakter `.glb`), `ekspor-glb/` (membuat gedung dan aset `.glb`), `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
 
 ## Fitur peta 3D (versi 4)
 - Jelajah dengan joystick, WASD, atau ketuk tanah. Shift untuk lari.

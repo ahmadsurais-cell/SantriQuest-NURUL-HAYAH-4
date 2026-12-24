@@ -22,7 +22,7 @@ const api = async (method, path, who, body) => {
 /** Tiruan kanvas dan WebGL yang sama untuk semua halaman uji. */
 function stubs(w) {
   w.matchMedia = () => ({ matches: false, addEventListener() {} });
-  const ctx = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 50 }) : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  const ctx = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 50 }) : /^create.*Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
   w.HTMLCanvasElement.prototype.getContext = function (k) { return k === '2d' ? ctx : null; };
   w.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(new w.Blob(['x'])); };
   class Stub { constructor() { this.shadowMap = {}; this.domElement = w.document.createElement('canvas'); this.info = {}; } setPixelRatio() {} setSize() {} render(s) { s.updateMatrixWorld(); } setClearColor() {} }
@@ -81,6 +81,7 @@ check(A.w.SQ && A.w.SQ.scene && typeof A.w.SQ.nearest === 'function', 'peta asli
 check(typeof A.w.makeAvatar === 'function', 'avatar.js termuat');
 check(A.$('#mb') && /Dunia Putra · 1 orang/.test(A.$('#mb-stat').textContent), 'main bareng tersambung: ' + A.$('#mb-stat')?.textContent);
 check(A.w.SQ.charObj.userData.role === 'santri', 'avatar sendiri sesuai peran');
+check(A.w.SQ.charObj.userData.siap && A.w.SQ.charObj.getObjectByName('wajah'), 'tokoh 3D selesai dirakit');
 check(A.$$('#mb .bar button').some(b => b.textContent.startsWith('Prestasi')), 'tombol Prestasi dari misi.js');
 check(A.$$('#editbar button').some(b => b.textContent === 'Kirim usulan') && A.$$('#editbar button').some(b => b.textContent === 'Peta resmi'), 'tombol bangun.js di editbar');
 check(!A.w.document.body.classList.contains('sq-tunggu'), 'Mode Edit dibuka setelah peta resmi termuat');

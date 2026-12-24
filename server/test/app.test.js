@@ -152,6 +152,11 @@ test('pemain memilih warna kulit avatar', async () => {
   assert.equal((await post('/api/saya/avatar', c, { kulit: 5 })).status, 400);
   assert.deepEqual((await (await post('/api/saya/avatar', c, { kulit: 2 })).json()).avatar, { kulit: 2 });
   assert.deepEqual((await (await get('/api/saya', c)).json()).avatar, { kulit: 2 });
+  // Busana: disimpan bila sah, tidak hilang saat hanya kulit yang diganti, dan nomor 0 kembali ke bawaan.
+  assert.deepEqual((await (await post('/api/saya/avatar', c, { kulit: 2, busana: 3 })).json()).avatar, { kulit: 2, busana: 3 });
+  assert.deepEqual((await (await post('/api/saya/avatar', c, { kulit: 1 })).json()).avatar, { kulit: 1, busana: 3 });
+  for (const busana of [-1, 12, 1.5, '2', null]) assert.equal((await post('/api/saya/avatar', c, { kulit: 1, busana })).status, 400);
+  assert.deepEqual((await (await post('/api/saya/avatar', c, { kulit: 1, busana: 0 })).json()).avatar, { kulit: 1 });
 });
 
 test('keluar mengakhiri sesi', async () => {

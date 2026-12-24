@@ -11,10 +11,15 @@ const IZIN = { jelajah: 'Jelajah peta', main: 'Bermain', obrolan: 'Obrolan', mis
   usul_bangunan: 'Usul bangunan', atur_peran: 'Atur peran', semua_sisi: 'Masuk putra & putri' };
 
 const OFFLINE = '<p class="salah">Server tidak bisa dihubungi.</p><p class="muted">Tanpa sinyal, peta tetap bisa dijelajahi sendiri.</p><a class="btn" href="/peta">Buka peta</a>';
+/** Pilihan busana di peta, sesuai peran dan putra atau putri (daftarnya di avatar.js). */
+function busana(me) {
+  const list = (window.BUSANA?.[me.role] || {})[me.side] || [];
+  if (list.length < 2) return list.length ? `<p class="muted">Pakaianmu di peta: ${esc(list[0].nama)}, sesuai peranmu.</p>` : '';
+  const kini = list[me.avatar?.busana] ? me.avatar.busana : 0;
+  return `<label class="kulit"><span class="muted">Busana di peta:</span><select data-busana>${list.map((b, i) => `<option value="${i}"${i === kini ? ' selected' : ''}>${esc(b.nama)}</option>`).join('')}</select></label>
+    <p class="muted">Busana dan warna kulit baru terlihat saat kamu masuk peta berikutnya.</p>`;
+}
 const KULIT = ['#f1c7a0', '#d9a77c', '#a8714c'];
-const PAKAIAN = { mudir: "jas gelap, sarung batik, dan peci tinggi (putri: gamis marun dan kerudung hitam)", asatidz: 'jubah putih, sorban hijau, dan kopiah putih (putri: gamis hijau dan kerudung lebar)',
-  ospen: 'baju koko dengan rompi biru dan ban lengan emas (putri: gamis biru, kerudung putih, dan ban lengan emas)', santri: 'baju koko putih, sarung hijau, dan peci hitam (putri: gamis ungu dan kerudung merah muda)',
-  pegawai: 'seragam krem dan celana gelap (putri: gamis krem dan kerudung abu-abu)', tamu: 'pakaian abu-abu (putri: gamis abu-abu dan kerudung krem)' };
 async function api(method, path, body) {
   const res = await fetch(`/api${path}`, { method, headers: { 'x-santriquest': '1', ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
@@ -90,7 +95,7 @@ async function mulai() {
     ${bisaMain ? `<a class="btn" href="/peta">Masuk ke SantriQuest - NURUL HAYAH 4</a>` : `<p class="muted">Akunmu belum tercatat sebagai putra atau putri. Mudir 'Aam bisa menetapkannya.</p>`}
     ${me.role === 'tamu' ? `<p class="muted">Akunmu belum tersambung ke data pondok di Carios, jadi kamu masuk sebagai tamu.</p>` : ''}
     <div class="kulit"><span class="muted">Warna kulit avatar:</span>${KULIT.map((c, i) => `<button type="button" data-kulit="${i}" aria-label="Warna kulit ${i + 1}" aria-pressed="${me.avatar?.kulit === i}" style="background:${c}"></button>`).join('')}</div>
-    <p class="muted">Pakaianmu di peta mengikuti peran: ${esc(PAKAIAN[me.role] || '')}.</p>
+    ${busana(me)}
     <details class="privasi"><summary>Privasi dan dataku</summary>
       <p class="muted">Obrolan dan jejak posisimu di peta tidak disimpan. Yang disimpan: nama, peran, nilai misi, usulan misi dan bangunan, pilihan avatar, dan ringkasan pola bermainmu selama 7 hari. <a href="/privasi">Baca kebijakan privasi</a>.</p>
       ${me.role === 'santri' || me.role === 'ospen' ? `<label class="cek"><input type="checkbox" data-sembunyi${me.hideRank ? ' checked' : ''}> Sembunyikan namaku dari papan peringkat</label>` : ''}
@@ -124,9 +129,15 @@ async function mulai() {
   lobi.querySelectorAll('[data-kulit]').forEach(b => b.onclick = async () => {
     try {
       const r = await api('POST', '/saya/avatar', { kulit: Number(b.dataset.kulit) });
+      me.avatar = r.avatar;
       lobi.querySelectorAll('[data-kulit]').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.kulit) === r.avatar.kulit)));
     } catch {}
   });
+  const pilihan = lobi.querySelector('[data-busana]');
+  if (pilihan) pilihan.onchange = async () => {
+    const lama = me.avatar.busana || 0;
+    try { me.avatar = (await api('POST', '/saya/avatar', { kulit: me.avatar.kulit, busana: Number(pilihan.value) })).avatar; } catch { pilihan.value = String(lama); }
+  };
   if (me.can.includes('atur_peran')) tampilPanel(config, me);
 }
 

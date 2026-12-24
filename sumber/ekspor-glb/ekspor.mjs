@@ -52,7 +52,6 @@ src = src.replace(/^import \{([\s\S]*?)\} from 'three';/m, (_, names) => `const 
   .replace(/^import \{ decompress \} from .*$/m, 'const decompress = t => t;')
   .replace(/^export \{[^}]*\};?\s*$/m, 'window.GLTFExporter = GLTFExporter;');
 w.eval(src);
-w.eval(readFileSync(join(REPO, 'web/avatar.js'), 'utf8'));
 const { THREE, scene, L } = w.SQ;
 const exporter = new w.GLTFExporter();
 // Ekspor sebagai glTF JSON (gambar dan data tertanam), lalu dikemas menjadi satu file .glb di sini.
@@ -87,9 +86,9 @@ function centered(g, name) {
   c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.name = name;
   return c;
 }
-rmSync(OUT, { recursive: true, force: true });
-for (const d of ['gedung', 'jenis', 'avatar']) mkdirSync(join(OUT, d), { recursive: true });
-const list = { gedung: [], jenis: [], avatar: [], peta: null };
+// Karakter (avatar, karakter) dan benda dibuat terpisah oleh sumber/ekspor-karakter, jadi folder dan daftarnya dibiarkan.
+const list = { ...JSON.parse(readFileSync(join(OUT, 'daftar.json'), 'utf8')), gedung: [], jenis: [], peta: null };
+for (const d of ['gedung', 'jenis']) { rmSync(join(OUT, d), { recursive: true, force: true }); mkdirSync(join(OUT, d), { recursive: true }); }
 const kb = b => Math.round(b.length / 1024);
 
 // 1. Gedung dan tempat NURUL HAYAH 4 (bernomor), titik nol di tengah tapak, belum diputar.
@@ -117,19 +116,7 @@ for (const [i, p] of PALETTE.entries()) {
 L.buildings.splice(L.buildings.length - PALETTE.length);
 w.SQ.rebuildEverything();
 
-// 3. Avatar 6 peran, putra dan putri.
-const ROLE = { mudir: "Mudir 'Aam", asatidz: 'Asatidz', ospen: 'OSPEN', santri: 'Santri', pegawai: 'Pegawai', tamu: 'Tamu' };
-for (const [role, label] of Object.entries(ROLE)) for (const [female, side] of [[false, 'putra'], [true, 'putri']]) {
-  const g = w.makeAvatar(role, female, { kulit: 0 });
-  g.traverse(o => { if (o.geometry && o.geometry.type === 'RingGeometry') o.visible = false; });
-  g.name = `${label} ${side}`;
-  const file = `${role}-${side}.glb`;
-  const data = await glb(g);
-  writeFileSync(join(OUT, 'avatar', file), data);
-  list.avatar.push({ file, name: `${label} (${side})`, kb: kb(data) });
-}
-
-// 4. Seluruh peta: tanah, jalan, pagar, pohon, dan semua gedung, tanpa lampu, kamera, dan tokoh pemain.
+// 3. Seluruh peta: tanah, jalan, pagar, pohon, dan semua gedung, tanpa lampu, kamera, dan tokoh pemain.
 const parts = scene.children.filter(o => !o.isLight && !o.isCamera && o !== w.SQ.charObj && !(o.isMesh && o.material && o.material.opacity === 0) && !(o.isGroup && o.children.length === 0));
 const root = new THREE.Group(); root.name = 'SantriQuest - NURUL HAYAH 4';
 for (const o of parts) root.add(o.clone(true));
@@ -138,5 +125,5 @@ writeFileSync(join(OUT, 'SantriQuest - NURUL HAYAH 4.glb'), data);
 list.peta = { file: 'SantriQuest - NURUL HAYAH 4.glb', kb: kb(data), parts: parts.length };
 
 writeFileSync(join(OUT, 'daftar.json'), JSON.stringify(list, null, 1));
-console.log(JSON.stringify({ gedung: list.gedung.length, jenis: list.jenis.length, avatar: list.avatar.length, peta: list.peta, errors }, null, 1));
+console.log(JSON.stringify({ gedung: list.gedung.length, jenis: list.jenis.length, peta: list.peta, errors }, null, 1));
 w.close();

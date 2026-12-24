@@ -60,10 +60,12 @@ export function view(player, mudirUsernames) {
 }
 
 export const SKIN_TONES = 3;
-/** Pilihan avatar pemain. Saat ini hanya warna kulit (0, 1, 2); pakaian mengikuti peran. */
+/** Paling banyak busana untuk satu peran. Daftarnya ada di web/avatar.js; nomor yang tidak ada di sana memakai busana bawaan. */
+export const OUTFITS = 12;
+/** Pilihan avatar pemain: warna kulit (0, 1, 2), dan nomor busana bila bukan bawaan perannya. */
 export function readAvatar(text) {
   let a = {};
   try { a = text ? JSON.parse(text) : {}; } catch {}
   const kulit = Number.isInteger(a.kulit) && a.kulit >= 0 && a.kulit < SKIN_TONES ? a.kulit : 0;
-  return { kulit };
+  return Number.isInteger(a.busana) && a.busana > 0 && a.busana < OUTFITS ? { kulit, busana: a.busana } : { kulit };
 }

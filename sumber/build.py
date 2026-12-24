@@ -394,7 +394,8 @@ print("PNG", size)
 # ---------- HTML satu file ----------
 tpl = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
 three = open(THREE, encoding="utf-8").read()
-html = tpl.replace("/*__THREE__*/", three).replace("/*__LAYOUT__*/", json.dumps(L, ensure_ascii=False).replace("<", "\\u003c"))
+karakter = "".join(open(os.path.join(HERE, n), encoding="utf-8").read() for n in ("karakter.js", "tokoh.js"))
+html = tpl.replace("/*__THREE__*/", three).replace("/*__KARAKTER__*/", karakter).replace("/*__LAYOUT__*/", json.dumps(L, ensure_ascii=False).replace("<", "\\u003c"))
 outhtml = os.path.join(OUT, "SantriQuest - NURUL HAYAH 4.html")
 # index.html (dipakai website, server game, dan APK) selalu sama persis dengan file bernama lengkap.
 for path in (outhtml, os.path.join(OUT, "index.html")):

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { dayOf } from './bots.js';
 import { CariosError, authorizeUrl, redeem } from './carios.js';
-import { ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
+import { OUTFITS, ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, sessionHash, token } from './session.js';
 import { PROPOSAL_MAX_PENDING, PROPOSAL_MAX_POINTS, createMissions, distToPlace, placesOf, validMission } from './missions.js';
 import { createWorld } from './world.js';
@@ -161,7 +161,9 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     'POST /api/saya/avatar': async (req, res) => {
       const p = needs(req), input = await body(req);
       if (!Number.isInteger(input.kulit) || input.kulit < 0 || input.kulit >= SKIN_TONES) throw new HttpError(400, 'avatar');
-      db.setAvatar(p.id, { kulit: input.kulit });
+      if (input.busana !== undefined && (!Number.isInteger(input.busana) || input.busana < 0 || input.busana >= OUTFITS)) throw new HttpError(400, 'avatar');
+      // Tanpa busana (hanya mengganti warna kulit), busana yang sudah dipilih tetap.
+      db.setAvatar(p.id, { ...view(p, config.mudirUsernames).avatar, kulit: input.kulit, ...(input.busana !== undefined && { busana: input.busana }) });
       realtime?.bots?.refresh();
       send(res, 200, view(db.player(p.id), config.mudirUsernames));
     },

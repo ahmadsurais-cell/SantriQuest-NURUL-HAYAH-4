@@ -451,68 +451,172 @@
  "avatar": [
   {
    "file": "mudir-putra.glb",
-   "name": "Mudir 'Aam (putra)",
-   "kb": 42
+   "name": "Mudir 'Aam (putra): Jubah dan sorban",
+   "kb": 1328
   },
   {
    "file": "mudir-putri.glb",
-   "name": "Mudir 'Aam (putri)",
-   "kb": 43
+   "name": "Mudir 'Aam (putri): Gamis marun",
+   "kb": 1116
   },
   {
    "file": "asatidz-putra.glb",
-   "name": "Asatidz (putra)",
-   "kb": 39
+   "name": "Asatidz (putra): Gamis dan selendang hijau",
+   "kb": 1299
   },
   {
    "file": "asatidz-putri.glb",
-   "name": "Asatidz (putri)",
-   "kb": 40
+   "name": "Asatidz (putri): Gamis hijau",
+   "kb": 1135
   },
   {
    "file": "ospen-putra.glb",
-   "name": "OSPEN (putra)",
-   "kb": 48
+   "name": "OSPEN (putra): Rompi OSPEN",
+   "kb": 1122
   },
   {
    "file": "ospen-putri.glb",
-   "name": "OSPEN (putri)",
-   "kb": 43
+   "name": "OSPEN (putri): Rompi OSPEN",
+   "kb": 1193
   },
   {
    "file": "santri-putra.glb",
-   "name": "Santri (putra)",
-   "kb": 39
+   "name": "Santri (putra): Seragam",
+   "kb": 1067
   },
   {
    "file": "santri-putri.glb",
-   "name": "Santri (putri)",
-   "kb": 40
+   "name": "Santri (putri): Seragam",
+   "kb": 1147
   },
   {
    "file": "pegawai-putra.glb",
-   "name": "Pegawai (putra)",
-   "kb": 41
+   "name": "Pegawai (putra): Seragam krem",
+   "kb": 1016
   },
   {
    "file": "pegawai-putri.glb",
-   "name": "Pegawai (putri)",
-   "kb": 40
+   "name": "Pegawai (putri): Tunik krem",
+   "kb": 1167
   },
   {
    "file": "tamu-putra.glb",
-   "name": "Tamu (putra)",
-   "kb": 41
+   "name": "Tamu (putra): Kemeja abu-abu",
+   "kb": 1025
   },
   {
    "file": "tamu-putri.glb",
-   "name": "Tamu (putri)",
-   "kb": 40
+   "name": "Tamu (putri): Gamis abu-abu",
+   "kb": 1131
   }
  ],
  "peta": {
   "file": "SantriQuest - NURUL HAYAH 4.glb",
   "kb": 1078,
   "parts": 78
- }
+ },
+ "karakter": [
+  {
+   "file": "mudir-putri-gamis-marun-bercadar.glb",
+   "name": "Mudir 'Aam (putri): Gamis marun bercadar",
+   "kb": 1177
+  },
+  {
+   "file": "asatidz-putri-gamis-hijau-bercadar.glb",
+   "name": "Asatidz (putri): Gamis hijau bercadar",
+   "kb": 1207
+  },
+  {
+   "file": "ospen-putri-rompi-ospen-bercadar.glb",
+   "name": "OSPEN (putri): Rompi OSPEN bercadar",
+   "kb": 1254
+  },
+  {
+   "file": "santri-putra-kemeja-putih-dan-sarung.glb",
+   "name": "Santri (putra): Kemeja putih dan sarung",
+   "kb": 1159
+  },
+  {
+   "file": "santri-putra-koko-dan-sarung.glb",
+   "name": "Santri (putra): Koko dan sarung",
+   "kb": 1186
+  },
+  {
+   "file": "santri-putra-gamis.glb",
+   "name": "Santri (putra): Gamis",
+   "kb": 1142
+  },
+  {
+   "file": "santri-putra-seragam-biru-dan-ransel.glb",
+   "name": "Santri (putra): Seragam biru dan ransel",
+   "kb": 1104
+  },
+  {
+   "file": "santri-putri-tunik-hijau.glb",
+   "name": "Santri (putri): Tunik hijau",
+   "kb": 1179
+  },
+  {
+   "file": "santri-putri-gamis-hitam.glb",
+   "name": "Santri (putri): Gamis hitam",
+   "kb": 1076
+  },
+  {
+   "file": "santri-putri-gamis-hitam-bercadar.glb",
+   "name": "Santri (putri): Gamis hitam bercadar",
+   "kb": 1154
+  },
+  {
+   "file": "santri-putri-tunik-putih-dan-ransel.glb",
+   "name": "Santri (putri): Tunik putih dan ransel",
+   "kb": 1224
+  },
+  {
+   "file": "pegawai-putri-tunik-krem-bercadar.glb",
+   "name": "Pegawai (putri): Tunik krem bercadar",
+   "kb": 1235
+  },
+  {
+   "file": "tamu-putri-gamis-abu-abu-bercadar.glb",
+   "name": "Tamu (putri): Gamis abu-abu bercadar",
+   "kb": 1203
+  }
+ ],
+ "benda": [
+  {
+   "file": "batu.glb",
+   "name": "Batu",
+   "kb": 18
+  },
+  {
+   "file": "cemara.glb",
+   "name": "Cemara",
+   "kb": 56
+  },
+  {
+   "file": "kitab.glb",
+   "name": "Kitab",
+   "kb": 22
+  },
+  {
+   "file": "meja-ngaji.glb",
+   "name": "Meja Ngaji",
+   "kb": 35
+  },
+  {
+   "file": "pohon-bulat.glb",
+   "name": "Pohon Bulat",
+   "kb": 57
+  },
+  {
+   "file": "pohon-rindang.glb",
+   "name": "Pohon Rindang",
+   "kb": 62
+  },
+  {
+   "file": "rumput.glb",
+   "name": "Rumput",
+   "kb": 4
+  }
+ ]
 }

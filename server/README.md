@@ -155,18 +155,18 @@ Posisi dibatasi sama dengan batas gerak di peta: x dari -170 sampai 170, z dari 
 
 ## Avatar sesuai peran
 
-Di peta, pakaian setiap pemain mengikuti perannya (file `web/avatar.js`):
+Di peta, tokoh 3D setiap pemain mengikuti perannya. Bentuk, tekstur, rangka, dan gerakannya dibuat oleh `sumber/karakter.js` dan `sumber/tokoh.js` (tertanam di `index.html`); daftar busananya ada di `web/avatar.js`:
 
 | Peran | Putra | Putri |
 |---|---|---|
-| Mudir 'Aam | jas gelap, sarung batik, peci tinggi, pin emas | gamis marun, kerudung hitam, pin emas |
-| Asatidz | jubah putih, sorban hijau, kopiah putih | gamis hijau, kerudung lebar krem |
-| OSPEN | baju koko, rompi biru, ban lengan emas, peci | gamis biru, kerudung putih, ban lengan emas |
-| Santri | baju koko putih, sarung hijau, peci hitam | gamis ungu, kerudung merah muda |
-| Pegawai | seragam krem, celana gelap | gamis krem, kerudung abu-abu |
-| Tamu | pakaian abu-abu | gamis abu-abu, kerudung krem |
+| Mudir 'Aam | jubah hijau tua, sorban putih, kacamata, selendang bergaris | gamis marun; atau bercadar |
+| Asatidz | gamis krem, kopiah putih, selendang hijau | gamis hijau, kerudung lebar krem; atau bercadar |
+| OSPEN | kemeja putih, dasi, rompi biru, peci | seragam dengan rompi biru; atau bercadar |
+| Santri | seragam; kemeja putih dan sarung; koko dan sarung; gamis; ransel | seragam; tunik hijau; gamis hitam; gamis hitam bercadar; ransel |
+| Pegawai | kemeja krem, celana gelap | tunik krem; atau bercadar |
+| Tamu | kemeja abu-abu | gamis abu-abu; atau bercadar |
 
-Pemain memilih satu dari tiga warna kulit di lobi (`POST /api/saya/avatar {"kulit": 0|1|2}`). Perubahan terlihat saat masuk peta berikutnya.
+Pemain memilih satu dari tiga warna kulit, dan busana bila perannya punya lebih dari satu, di lobi (`POST /api/saya/avatar {"kulit": 0|1|2, "busana": 0..11}`; `busana` boleh tidak dikirim). Yang disimpan adalah nomor urut di daftar, jadi busana baru ditambahkan di akhir daftar. Perubahan terlihat saat masuk peta berikutnya.
 
 ## Peta resmi dan mode bangun
 

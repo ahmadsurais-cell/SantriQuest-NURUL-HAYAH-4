@@ -1,0 +1,8 @@
+{
+  "name": "ekspor-karakter-santriquest-nurul-hayah-4",
+  "private": true,
+  "type": "module",
+  "description": "Membuat karakter .glb (rangka, 6 gerakan, 9 ekspresi) dari sumber/karakter.js.",
+  "scripts": { "ekspor": "node ekspor.mjs" },
+  "devDependencies": { "@napi-rs/canvas": "^0.1.65", "three": "0.159.0" }
+}

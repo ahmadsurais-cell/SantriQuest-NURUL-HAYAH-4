@@ -88,6 +88,8 @@
   }
   const sys = t => line('sys', [t]);
 
+  // Bentuk tokoh dipakai bersama banyak pemain, jadi yang dibuang hanya rangkanya; benda lama dibuang seluruhnya.
+  const buang = obj => { if (obj.userData.buang) obj.userData.buang(); else obj.traverse(x => x.geometry && x.geometry.dispose()); };
   // Avatar sesuai peran dari avatar.js; tanpa itu memakai tokoh asli peta.
   const build = (role, female, avatar) => typeof window.makeAvatar === 'function' ? window.makeAvatar(role, female, avatar) : makeChar(female);
   function makeOther(p) {
@@ -106,13 +108,14 @@
   }
   function dropOther(id) {
     const o = others.get(id); if (!o) return;
-    scene.remove(o.obj); o.obj.traverse(x => x.geometry && x.geometry.dispose());
+    scene.remove(o.obj); buang(o.obj);
     o.tag.remove(); if (o.bubble) o.bubble.remove();
     others.delete(id);
   }
   function say(o, teks) {
     if (!o.bubble) { o.bubble = document.createElement('div'); o.bubble.className = 'mb-say'; labelBox.appendChild(o.bubble); }
     o.bubble.textContent = teks; o.bubbleT = 6;
+    if (o.obj.userData.sapa) o.obj.userData.sapa();
   }
   function clearOthers() { [...others.keys()].forEach(dropOther); }
   function updateStat() {
@@ -156,7 +159,7 @@
       if (m.t === 'halo') {
         me = m.saya; RANK = m.tingkat || {}; clearOthers(); log.textContent = '';
         if (!S.charObj || S.charObj.userData.role !== me.role) {
-          if (S.charObj) scene.remove(S.charObj);
+          if (S.charObj) { scene.remove(S.charObj); buang(S.charObj); }
           const own = build(me.role, me.side === 'P', me.avatar); own.userData.role = me.role; scene.add(own);
           own.visible = !(S.mode === 'follow' && S.pov === 'mata');
           S.charObj = own;
@@ -290,8 +293,9 @@
       const moving = o.m || Math.hypot(o.tx - o.x, o.tz - o.z) > 0.08;
       if (moving) o.walk += dt * 10;
       const sp = moving ? 1 : 0;
-      o.obj.position.set(o.x, Math.abs(Math.sin(o.walk)) * 0.12 * sp, o.z); o.obj.rotation.y = o.d;
-      const sw = Math.sin(o.walk) * 0.7 * sp; o.obj.userData.arms[0].rotation.x = sw; o.obj.userData.arms[1].rotation.x = -sw;
+      o.laju = (o.laju || 0) + (sp - (o.laju || 0)) * k;
+      o.obj.position.set(o.x, 0, o.z); o.obj.rotation.y = o.d;
+      o.obj.userData.gerak(o.walk, o.laju, dt, Math.hypot(o.x - camera.position.x, o.z - camera.position.z));
       place(o.tag, o.x, 2.9, o.z, w, h);
       if (o.bubble) {
         o.bubbleT -= dt;

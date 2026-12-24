@@ -2,6 +2,11 @@
 
 Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru adalah editor, POV 360, dan perbaikan.
 
+## Baru 24 Desember 2026: karakter 3D
+- Semua peran memakai karakter 3D bergaya anime RPG yang bisa berjalan, berlari, melambai saat mengobrol, dan berkedip.
+- Santri memilih satu dari lima busana di lobi, termasuk gamis; santriwati juga bisa memilih gamis hitam dan cadar.
+- Tokoh Mudir 'Aam adalah versi kartun, bukan wajah realistis.
+
 ## Baru 22 Desember 2026: semua pohon bisa disunting
 - Alat Pilih: ketuk satu pohon untuk memilihnya (cincin emas). Seret untuk menggeser, tombol panah untuk menggeser sedikit, Delete untuk menghapus, Ctrl+D untuk menyalin.
 - Panel pohon: Jenis (bulat, cemara, rindang, pisang), Ukuran 0,3 sampai 3, posisi X dan Z, Salin, Ke Tengah Layar, Hapus Pohon.
