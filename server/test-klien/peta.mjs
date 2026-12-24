@@ -439,7 +439,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   /** Bagian "Kelola misi" di lobi, dijalankan dengan skrip aslinya. */
   const lobi = async who => {
     const errs = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errs.push(e.message); });
-    const dom = new JSDOM('<!doctype html><section id="kelola" hidden></section>', { url: `http://${base}/`, runScripts: 'outside-only', virtualConsole: vc });
+    const dom = new JSDOM('<!doctype html><section id="kelola" hidden></section>', { url: `http://${base}/lobi`, runScripts: 'outside-only', virtualConsole: vc });
     const w = dom.window;
     w.fetch = (u, o = {}) => fetch(new URL(u, `http://${base}`), { ...o, headers: { ...(o.headers || {}), cookie: who.cookie } });
     w.Element.prototype.scrollIntoView = () => {};
