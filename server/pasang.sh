@@ -7,6 +7,7 @@
 #   MUDIR=username_carios bash server/pasang.sh            # sekaligus menetapkan Mudir 'Aam
 #   bash server/pasang.sh --tanpa-layanan                  # hanya menyiapkan dan memeriksa, tanpa systemd
 #
+# Yang dipasang: layanan server, cadangan basis data tiap hari, dan penjaga yang menyalakan ulang server bila ia macet.
 # Aman dijalankan berulang kali: pengaturan yang sudah ada di .env tidak ditimpa.
 set -euo pipefail
 
@@ -52,6 +53,10 @@ MUDIR_USERNAMES=${MUDIR:-}
 EOF
   echo ".env dibuat untuk $ALAMAT (port $PORT)."
 fi
+# Port yang berlaku adalah yang tertulis di .env, bukan yang diketik saat skrip ini dijalankan ulang.
+DARI_ENV="$(grep -E '^PORT=' .env | tail -1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+PORT="${DARI_ENV:-8080}"
+case "$PORT" in ''|*[!0-9]*) gagal "PORT di .env bukan angka: $PORT" ;; esac
 node --env-file=.env --input-type=module -e "import('./src/config.js').then(m => { const c = m.loadConfig(); console.log('Pengaturan sah. Alamat kembali untuk Carios: ' + c.redirect); if (!c.mudirUsernames.size) console.log('PERHATIAN: MUDIR_USERNAMES masih kosong. Isi di .env, lalu jalankan skrip ini lagi.'); })" \
   || gagal "Pengaturan di .env tidak sah. Perbaiki sesuai pesan di atas."
 
@@ -110,7 +115,63 @@ done
 [ "$OK" -eq 1 ] || { sudo journalctl -u "$NAMA" -n 30 --no-pager >&2 || true; gagal "Layanan terpasang tetapi belum menjawab di port $PORT. Catatannya ada di atas."; }
 echo "Layanan $NAMA menyala di port $PORT dan akan menyala sendiri setiap mesin dinyalakan."
 
-langkah "5. Yang masih perlu dilakukan di luar mesin ini"
+langkah "5. Memasang cadangan harian dan penjaga"
+# Cadangan: tiap hari pukul 02.30 (atau begitu mesin menyala bila saat itu mati), disimpan di $FOLDER/cadangan.
+sudo tee "/etc/systemd/system/$NAMA-cadangan.service" >/dev/null <<EOF
+[Unit]
+Description=Cadangan basis data SantriQuest
+
+[Service]
+Type=oneshot
+User=$PEMILIK
+WorkingDirectory=$FOLDER
+ExecStart=$NODE --env-file-if-exists=.env alat/cadangan.mjs
+EOF
+sudo tee "/etc/systemd/system/$NAMA-cadangan.timer" >/dev/null <<EOF
+[Unit]
+Description=Cadangan harian basis data SantriQuest
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
+EOF
+# Penjaga: tiap 5 menit. Hanya bertindak bila layanan sedang berjalan tetapi dua kali tidak menjawab (macet).
+# Server yang sengaja dimatikan (systemctl stop) dibiarkan mati.
+sudo tee "/etc/systemd/system/$NAMA-penjaga.service" >/dev/null <<EOF
+[Unit]
+Description=Penjaga server SantriQuest (menyalakan ulang bila macet)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'systemctl is-active --quiet $NAMA || exit 0; ok() { curl -fsS -m 8 http://127.0.0.1:$PORT/api/config 2>/dev/null | grep -q satuPintu; }; ok && exit 0; sleep 20; ok && exit 0; echo "SantriQuest tidak menjawab dua kali di port $PORT: dinyalakan ulang"; systemctl restart $NAMA'
+EOF
+sudo tee "/etc/systemd/system/$NAMA-penjaga.timer" >/dev/null <<EOF
+[Unit]
+Description=Penjaga server SantriQuest tiap 5 menit
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now "$NAMA-cadangan.timer" "$NAMA-penjaga.timer" >/dev/null
+# Cadangan pertama dibuat sekarang, sekaligus membuktikan bahwa layanannya bekerja.
+if sudo systemctl start "$NAMA-cadangan.service"; then
+  node --env-file-if-exists=.env alat/cadangan.mjs --daftar | tail -3
+  echo "Cadangan harian terpasang (pukul 02.30), dan penjaga memeriksa server tiap 5 menit."
+else
+  sudo journalctl -u "$NAMA-cadangan" -n 20 --no-pager >&2 || true
+  gagal "Cadangan pertama gagal dibuat. Catatannya ada di atas."
+fi
+
+langkah "6. Yang masih perlu dilakukan di luar mesin ini"
 cat <<EOF
 a. Arahkan $ALAMAT ke mesin ini:
    - Cloudflare Tunnel: layanan tujuannya http://localhost:$PORT
@@ -124,5 +185,9 @@ Perintah sehari-hari:
    sudo systemctl status $NAMA        # keadaan server
    sudo journalctl -u $NAMA -f        # catatan yang berjalan
    git pull && sudo systemctl restart $NAMA   # memperbarui
-Data pemain ada di $FOLDER/data/santriquest.db. Cadangkan berkas itu secara berkala.
+   (cd $FOLDER && npm run cadangan -- --daftar)       # cadangan yang ada
+   bash $FOLDER/pulihkan.sh <berkas cadangan>          # memasang kembali sebuah cadangan
+Data pemain ada di $FOLDER/data/santriquest.db, dan cadangannya di $FOLDER/cadangan (14 hari terakhir).
+Cadangan itu berada di disk yang sama. Supaya selamat bila disk rusak, salin folder cadangan ke tempat lain secara berkala,
+atau arahkan ke disk lain dengan menambah BACKUP_DIR=/jalur/lain di .env lalu menjalankan skrip ini lagi.
 EOF
