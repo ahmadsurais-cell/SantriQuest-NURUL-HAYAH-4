@@ -59,7 +59,7 @@ a{color:var(--hijau)}
 /* Layar Masuk dengan Carios (alamat utama): hijau penuh, seperti gerbang yang pertama. */
 body.pintu{background:linear-gradient(160deg,#0E7A4F,#06422a) fixed;color:#fff}
 body.pintu main{min-height:100vh;min-height:100dvh;max-width:400px;display:flex;flex-direction:column;justify-content:center;text-align:center}
-body.pintu .top{justify-content:center;flex-wrap:wrap;gap:12px}
+body.pintu .top{flex-direction:column;justify-content:center;gap:12px}
 body.pintu .brand{flex-direction:column}
 body.pintu .brand div{display:none}
 body.pintu .q{width:84px;height:84px;border-radius:22px}
