@@ -31,7 +31,7 @@ jobs:
         env:
           GAMBAR: ${{ runner.temp }}/gambar
       - run: |
-          for i in "$GAMBAR"/*.png; do convert "$i" -resize 390x -quality 60 /tmp/x.jpg; echo "GBR $(basename $i) $(base64 -w0 /tmp/x.jpg)"; done
+          for i in "$GAMBAR"/*.png; do n=$(basename "$i"); base64 -w900 "$i" | sed "s/^/GBR $n /"; done
         env:
           GAMBAR: ${{ runner.temp }}/gambar
       - uses: actions/upload-artifact@v4
