@@ -32,7 +32,7 @@
   button.pri{background:var(--hijau);color:#fff}
   button.gold{background:var(--emas);color:#1b1b1b}
   button[hidden]{display:none}
-  #info{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(440px,62vw);background:rgba(255,255,255,.95);
+  #info{pointer-events:none;position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(440px,62vw);background:rgba(255,255,255,.95);
         border-radius:14px;padding:10px 14px;box-shadow:0 4px 14px rgba(0,0,0,.25);border-left:5px solid var(--hijau);transition:opacity .2s,transform .2s}
   #info.hide{opacity:0;transform:translate(-50%,20px);pointer-events:none}
   #info b{display:block;font-size:15px;color:var(--hijau)}
@@ -60,6 +60,7 @@
 
   #btns .row{display:flex;gap:6px}
   #btns .row button{padding:10px 12px}
+  #btns button.on{background:var(--emas);color:#1b1b1b}
   #editbar{flex-direction:column;gap:6px;max-width:min(760px,98vw)}
   #editbar .tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
   #editbar button.on{background:var(--emas);color:#1b1b1b;outline:2px solid #fff}
@@ -127,7 +128,7 @@
   <button id="b-edit" class="gold" hidden>Mode Edit</button>
   <button id="b-top" hidden>Kamera Tegak</button>
   <button id="b-char">Ganti ke Santriwati</button>
-  <button id="b-view" class="pri">Peta Atas</button>
+  <div class="row"><button id="b-lari" aria-pressed="false" title="Lari (Shift)" hidden>Lari</button><button id="b-view" class="pri">Peta Atas</button></div>
 </div>
 <div id="editbar" hidden>
   <div class="tools">
@@ -161,9 +162,10 @@
       <div><h1>SantriQuest</h1><h2>Peta Pondok Pesantren NURUL HAYAH 4</h2></div>
     </div>
     <ul>
-      <li><b>Berjalan:</b> geser jempol di layar kiri (HP), atau tombol W A S D / panah (PC).</li>
+      <li><b>Berjalan:</b> geser jempol di layar kiri bawah (HP), atau tombol W A S D / panah (PC). Tombol <b>Lari</b> atau Shift untuk berlari.</li>
+      <li><b>Banyak jari sekaligus:</b> sambil berjalan, jari lain tetap bisa memutar pandangan, zoom, dan menekan tombol.</li>
       <li><b>Menuju tempat:</b> ketuk tanah di layar kanan, atau klik dengan mouse.</li>
-      <li><b>Zoom:</b> cubit dua jari atau roda mouse.</li>
+      <li><b>Zoom:</b> cubit dua jari di layar kanan atau atas, atau roda mouse.</li>
       <li><b>Putar 360&deg;:</b> geser jari di layar kanan atau seret mouse. Tombol &#8634; &#8635; atau Q dan E juga memutar. <b>POV Mata</b> mengganti ke pandangan orang pertama.</li>
       <li><b>Peta Atas:</b> lihat seluruh pondok, putar dengan dua jari atau klik kanan.</li>
       <li><b>Mode Edit</b> (di Peta Atas): ubah, tambah, salin, dan hapus semua aset, gambar jalan dan pagar, tanam, pindahkan, ubah, dan hapus pohon, tambah Ruang Kosong, lalu simpan sebagai file.</li>
@@ -2337,12 +2339,14 @@ function setNear() {
   if (camera.near !== n) { camera.near = n; camera.updateProjectionMatrix(); }
 }
 function setMode(m) {
+  if (m !== mode) resetPtrs();
   mode = m;
   $('b-view').textContent = m === 'follow' ? 'Peta Atas' : 'Kembali Jalan';
   $('b-edit').hidden = m !== 'overview';
   $('b-top').hidden = m !== 'overview';
   $('b-char').hidden = m === 'overview';
   $('b-pov').hidden = m === 'overview';
+  $('b-lari').hidden = m === 'overview' || !isTouch;
   setShadowBox(m === 'follow' ? 48 : 120);
   if (m === 'overview') { ov.x = player.x * 0.3; ov.z = player.z * 0.3; }
   else endEdit();
@@ -2917,7 +2921,8 @@ addEventListener('keydown', e => {
   if (k === 'v' && mode === 'follow') setPov(pov === 'mata' ? 'belakang' : 'mata');
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); });
+addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); resetPtrs(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetPtrs(); });
 const ptrs = new Map();
 let joy = null, gest = null, look = null, pan = null, drag = null, brush = null;
 const joyEl = document.getElementById('joy'), knob = document.getElementById('knob');
@@ -2925,7 +2930,30 @@ function joyGhost() {
   if (isTouch && mode === 'follow' && !joy) { joyEl.className = 'ghost'; joyEl.style.left = '90px'; joyEl.style.top = (innerHeight - 95) + 'px'; knob.style.transform = ''; }
   else if (!joy) { joyEl.className = ''; joyEl.style.display = ''; }
 }
-function ptrInfo() { const a = [...ptrs.values()]; return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), a: Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x), mx: (a[0].x + a[1].x) / 2, my: (a[0].y + a[1].y) / 2 }; }
+/** Semua jari di peta selain jari joystick, berapa pun jumlahnya. */
+function freePtrs() { const a = []; ptrs.forEach((p, id) => { if (!joy || joy.id !== id) a.push(p); }); return a; }
+/** Titik tengah, rentang rata-rata, dan arah dari sekumpulan jari (sedikitnya dua). */
+function ptrInfo(a) {
+  let mx = 0, my = 0, d = 0;
+  a.forEach(p => { mx += p.x / a.length; my += p.y / a.length; });
+  a.forEach(p => { d += Math.hypot(p.x - mx, p.y - my) / a.length; });
+  return { d, a: Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x), mx, my };
+}
+/** Acuan gerakan banyak jari dihitung ulang tiap kali ada jari yang turun atau naik, supaya kamera tidak melompat. */
+function startGest() {
+  const a = freePtrs();
+  if (a.length < 2) { gest = null; return; }
+  a.forEach(p => p.spent = true);
+  gest = ptrInfo(a);
+  if (mode === 'overview') { const gp = groundAt(gest.mx, gest.my, new THREE.Vector3()); if (gp) { gest.gx = gp.x; gest.gz = gp.z; } }
+}
+/** Melepas semua jari, misalnya saat pindah mode atau halaman ditinggalkan, supaya tokoh tidak berjalan sendiri. */
+function resetPtrs() { cancelSingles(); ptrs.clear(); gest = null; rotHold = 0; joyGhost(); }
+function lookBy(dx, dy) {
+  camYaw -= dx * 0.008;
+  if (pov === 'mata') fpPitch = Math.max(-1.1, Math.min(1.0, fpPitch - dy * 0.005));
+  else camEl = Math.max(0.15, Math.min(1.45, camEl + dy * 0.005));
+}
 function cancelSingles() {
   if (joy) { joy = null; joyEl.className = ''; joyEl.style.display = 'none'; }
   if (drag || brush) { drag = null; brush = null; commit(); }
@@ -2939,25 +2967,23 @@ function panTo(cx, cy, gx, gz) {
 }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
+  // Sentuhan utama berarti tidak ada jari lain di layar: sisa jari yang tidak sempat dilaporkan terangkat dibuang.
+  if (e.pointerType === 'touch' && e.isPrimary && ptrs.size) resetPtrs();
   canvas.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
-  if (ptrs.size === 2) {
-    cancelSingles();
-    const g = ptrInfo(); gest = g;
-    if (mode === 'overview') { const gp = groundAt(g.mx, g.my, new THREE.Vector3()); if (gp) { gest.gx = gp.x; gest.gz = gp.z; } }
-    return;
-  }
-  if (ptrs.size > 2) return;
   if (mode === 'follow') {
-    if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.5) {
+    // Satu jari di kiri bawah memegang joystick. Jari lainnya bebas: satu memutar pandangan, dua atau lebih juga zoom.
+    if (!joy && e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.5 && e.clientY > innerHeight * 0.35) {
       joy = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: 0, vz: 0 };
       joyEl.className = ''; joyEl.style.display = 'block'; joyEl.style.left = e.clientX + 'px'; joyEl.style.top = e.clientY + 'px'; knob.style.transform = '';
       player.target = null;
       return;
     }
-    look = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    if (freePtrs().length > 1) { look = null; startGest(); }
+    else look = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     return;
   }
+  if (ptrs.size > 1) { cancelSingles(); startGest(); return; }
   if (e.button === 2 || (e.button === 1)) { look = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: true, ov: true }; return; }
   if (editing && editDown(e)) return;
   const gp = groundAt(e.clientX, e.clientY, new THREE.Vector3());
@@ -3014,10 +3040,17 @@ canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   const lx = p.x, ly = p.y;
   p.x = e.clientX; p.y = e.clientY;
-  if (gest && ptrs.size >= 2) {
-    const g = ptrInfo(), f = gest.d / Math.max(g.d, 1);
+  if (joy && joy.id === e.pointerId) {
+    let dx = e.clientX - joy.x, dy = e.clientY - joy.y; const l = Math.hypot(dx, dy), mx = 50;
+    if (l > mx) { dx *= mx / l; dy *= mx / l; }
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    joy.vx = dx / mx; joy.vz = dy / mx;
+    return;
+  }
+  if (gest) {
+    const g = ptrInfo(freePtrs()), f = gest.d / Math.max(g.d, 1);
     let da = g.a - gest.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
-    if (mode === 'follow') { zoomF = Math.max(0.45, Math.min(1.9, zoomF * f)); camYaw -= da; }
+    if (mode === 'follow') { zoomF = Math.max(0.45, Math.min(1.9, zoomF * f)); camYaw -= da; lookBy(g.mx - gest.mx, g.my - gest.my); }
     else {
       zoomO = Math.max(0.25, Math.min(1.7, zoomO * f)); ovYaw -= da;
       desiredCam(camPos, camLook);
@@ -3026,23 +3059,12 @@ canvas.addEventListener('pointermove', e => {
     Object.assign(gest, { d: g.d, a: g.a, mx: g.mx, my: g.my });
     return;
   }
-  if (joy && joy.id === e.pointerId) {
-    let dx = e.clientX - joy.x, dy = e.clientY - joy.y; const l = Math.hypot(dx, dy), mx = 50;
-    if (l > mx) { dx *= mx / l; dy *= mx / l; }
-    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-    joy.vx = dx / mx; joy.vz = dy / mx;
-    return;
-  }
   if (look && look.id === e.pointerId) {
     if (!look.moved && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 8) return;
     look.moved = true;
     const dx = e.clientX - lx, dy = e.clientY - ly;
     if (look.ov) ovYaw -= dx * 0.008;
-    else {
-      camYaw -= dx * 0.008;
-      if (pov === 'mata') fpPitch = Math.max(-1.1, Math.min(1.0, fpPitch - dy * 0.005));
-      else camEl = Math.max(0.15, Math.min(1.45, camEl + dy * 0.005));
-    }
+    else lookBy(dx, dy);
     return;
   }
   if (drag && drag.id === e.pointerId) {
@@ -3060,8 +3082,17 @@ canvas.addEventListener('pointermove', e => {
 });
 function endPtr(e) {
   const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
-  if (ptrs.size < 2) gest = null;
   if (joy && joy.id === e.pointerId) { joy = null; joyEl.style.display = 'none'; joyGhost(); return; }
+  if (gest) {
+    startGest();
+    // Tinggal satu jari: ia meneruskan memutar pandangan (atau menggeser peta atas) tanpa perlu diangkat dulu.
+    if (!gest) ptrs.forEach((q, id) => {
+      if (joy && joy.id === id) return;
+      if (mode === 'follow') look = { id, x: q.x, y: q.y, moved: true };
+      else { const gp = groundAt(q.x, q.y, new THREE.Vector3()); if (gp) pan = { id, gx: gp.x, gz: gp.z }; }
+    });
+    return;
+  }
   if (!p || p.spent) { if (look && look.id === e.pointerId) look = null; if (pan && pan.id === e.pointerId) pan = null; return; }
   const moved = Math.hypot(p.x - p.sx, p.y - p.sy), quick = performance.now() - p.t < 450, tap = moved < 10 && quick && e.type === 'pointerup';
   if (drag && drag.id === e.pointerId) {
@@ -3073,7 +3104,7 @@ function endPtr(e) {
   if (brush && brush.id === e.pointerId) { const ch = brush.changed; brush = null; if (ch) { commit(); refreshPanel(); } return; }
   if (look && look.id === e.pointerId) {
     const lk = look; look = null;
-    if (!lk.moved && tap && mode === 'follow') {
+    if (!lk.moved && tap && mode === 'follow' && !joy) {
       const gp = groundAt(e.clientX, e.clientY, new THREE.Vector3());
       if (gp) { player.target = { x: gp.x, z: gp.z }; marker.position.set(gp.x, 0.24, gp.z); marker.material.opacity = 0.9; }
     }
@@ -3092,6 +3123,30 @@ function endPtr(e) {
 }
 canvas.addEventListener('pointerup', endPtr);
 canvas.addEventListener('pointercancel', endPtr);
+document.addEventListener('gesturestart', e => e.preventDefault());   // Safari: cubitan tidak memperbesar halaman
+// Peramban hanya membuat "click" untuk ketukan satu jari. Selama jari lain menempel (misalnya di joystick), ketukan pada
+// tombol mana pun, termasuk tombol dari skrip server, diteruskan di sini.
+const fingers = new Map();
+let relayed = null;
+addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  if (e.isPrimary) fingers.clear();
+  fingers.forEach(f => f.multi = true);
+  fingers.set(e.pointerId, { b: e.target.closest ? e.target.closest('button,a[href],#mini') : null, x: e.clientX, y: e.clientY, multi: fingers.size > 0 });
+}, true);
+addEventListener('pointerup', e => {
+  const f = fingers.get(e.pointerId); fingers.delete(e.pointerId);
+  if (!f || !f.b || !f.multi || !f.b.isConnected || Math.hypot(e.clientX - f.x, e.clientY - f.y) > 14) return;
+  relayed = { b: f.b, t: performance.now() };
+  f.b.click();
+}, true);
+addEventListener('pointercancel', e => fingers.delete(e.pointerId), true);
+// Bila peramban tetap mengirim "click" sendiri untuk ketukan yang sudah diteruskan, yang kedua ini diabaikan.
+addEventListener('click', e => {
+  if (!e.isTrusted || !relayed) return;
+  const r = relayed; relayed = null;
+  if (performance.now() - r.t < 400 && r.b.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
   const f = Math.exp(e.deltaY * 0.0012);
@@ -3106,6 +3161,9 @@ $('b-edit').onclick = startEdit;
 $('b-done').onclick = () => { endEdit(); toast('Hasil edit tersimpan di perangkat ini.'); };
 $('b-pov').onclick = () => setPov(pov === 'mata' ? 'belakang' : 'mata');
 $('b-list').onclick = openPlaces;
+let lari = false;
+$('b-lari').hidden = !isTouch;
+$('b-lari').onclick = () => { lari = !lari; $('b-lari').classList.toggle('on', lari); $('b-lari').setAttribute('aria-pressed', lari); };
 $('b-top').onclick = $('b-cam2').onclick = () => setTop(!ovTop);
 let rotHold = 0;
 [['b-rl', 1], ['b-rr', -1]].forEach(([id, s]) => {
@@ -3177,7 +3235,7 @@ function tick() {
   }
   const mag = Math.min(1, Math.hypot(mx, mz));
   if (mag > 0.05) {
-    const sp = (keys['shift'] ? 14 : 8) * mag, l = Math.hypot(mx, mz);
+    const sp = (keys['shift'] || lari ? 14 : 8) * mag, l = Math.hypot(mx, mz);
     const px = player.x, pz = player.z;
     player.x += mx / l * sp * dt; player.z += mz / l * sp * dt;
     collide(player);
