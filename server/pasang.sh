@@ -116,7 +116,8 @@ done
 echo "Layanan $NAMA menyala di port $PORT dan akan menyala sendiri setiap mesin dinyalakan."
 
 langkah "5. Memasang cadangan harian dan penjaga"
-# Cadangan: tiap hari pukul 02.30 (atau begitu mesin menyala bila saat itu mati), disimpan di $FOLDER/cadangan.
+# Cadangan: tiap hari pukul 02.30 WIB (atau begitu mesin menyala bila saat itu mati), disimpan di $FOLDER/cadangan.
+# Zona waktunya disebut langsung, karena jam mesin server belum tentu WIB (Ubuntu bawaannya UTC).
 sudo tee "/etc/systemd/system/$NAMA-cadangan.service" >/dev/null <<EOF
 [Unit]
 Description=Cadangan basis data SantriQuest
@@ -132,7 +133,7 @@ sudo tee "/etc/systemd/system/$NAMA-cadangan.timer" >/dev/null <<EOF
 Description=Cadangan harian basis data SantriQuest
 
 [Timer]
-OnCalendar=*-*-* 02:30:00
+OnCalendar=*-*-* 02:30:00 Asia/Jakarta
 Persistent=true
 RandomizedDelaySec=300
 
@@ -165,7 +166,7 @@ sudo systemctl enable --now "$NAMA-cadangan.timer" "$NAMA-penjaga.timer" >/dev/n
 # Cadangan pertama dibuat sekarang, sekaligus membuktikan bahwa layanannya bekerja.
 if sudo systemctl start "$NAMA-cadangan.service"; then
   node --env-file-if-exists=.env alat/cadangan.mjs --daftar | tail -3
-  echo "Cadangan harian terpasang (pukul 02.30), dan penjaga memeriksa server tiap 5 menit."
+  echo "Cadangan harian terpasang (pukul 02.30 WIB), dan penjaga memeriksa server tiap 5 menit."
 else
   sudo journalctl -u "$NAMA-cadangan" -n 20 --no-pager >&2 || true
   gagal "Cadangan pertama gagal dibuat. Catatannya ada di atas."
