@@ -29,12 +29,12 @@ import kotlin.concurrent.thread
 
 /**
  * SantriQuest untuk Android: membuka server game (BuildConfig.SERVER_URL), satu-satunya pintu masuk.
- * Yang sudah masuk langsung berada di peta bersama pemain lain; sesinya tersimpan sebagai cookie.
+ * PATEN: aplikasi selalu dibuka di alamat utama server, yaitu layar "Masuk dengan Carios" (lihat CLAUDE.md di folder utama repo).
  *
  * "Masuk dengan Carios" (OpenID Connect + PKCE, tanpa client secret) dibuka di peramban atau aplikasi Carios,
  * bukan di WebView. Kode yang kembali ke aplikasi ditukar oleh server game, yang memberi sesinya.
  *
- * Halaman yang pernah dibuka disimpan oleh service worker server, jadi peta tetap bisa dijelajahi tanpa sinyal.
+ * Halaman yang pernah dibuka disimpan oleh service worker server, jadi peta yang sedang dimainkan tetap terbuka tanpa sinyal.
  * Bila server tidak bisa dihubungi dan belum ada simpanan, aplikasi menampilkan halaman "Coba lagi".
  */
 class MainActivity : Activity() {
@@ -80,7 +80,7 @@ class MainActivity : Activity() {
         handleCallback(intent)
     }
 
-    /** Membuka halaman di server game. Yang sudah masuk langsung diantar server ke peta. */
+    /** Membuka halaman di server game. "/" adalah layar Masuk dengan Carios. */
     private fun openServer(path: String) {
         offline = false
         // Hanya jalur di server sendiri: "//contoh.example" atau alamat lengkap tidak pernah diikuti.

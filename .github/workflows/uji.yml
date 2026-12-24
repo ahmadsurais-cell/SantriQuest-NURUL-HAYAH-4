@@ -1,0 +1,56 @@
+# Menjalankan semua uji SantriQuest pada setiap push dan pull request, termasuk kunci "Masuk dengan Carios" (lihat CLAUDE.md).
+# Bila merah, perbaiki pembaruannya dulu sebelum digabung atau dipasang di server.
+name: Uji SantriQuest
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kunci-carios:
+    name: Kunci Masuk dengan Carios
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Aturan cara masuk
+        run: npm run test:kunci
+      - run: npm install --no-audit --no-fund --no-package-lock
+      - name: Cara masuk di Chrome sungguhan
+        run: mkdir -p "$GAMBAR" && npm run test:peramban
+        env:
+          GAMBAR: ${{ runner.temp }}/gambar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Gambar layar masuk
+          path: ${{ runner.temp }}/gambar
+          retention-days: 14
+
+  game:
+    name: Server dan peta 3D
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Uji server
+        run: npm test
+      - run: npm install --no-audit --no-fund --no-package-lock
+      - name: Uji peta 3D di peramban tiruan
+        run: npm run test:klien

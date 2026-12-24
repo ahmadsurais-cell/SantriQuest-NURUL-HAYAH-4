@@ -60,7 +60,7 @@ async function login(person, code = CODE) {
   const to = new URL(start.headers.get('location'));
   challenges.set(code, { challenge: to.searchParams.get('code_challenge'), redirect: to.searchParams.get('redirect_uri') });
   const back = await get(`/masuk?code=${code}&state=${to.searchParams.get('state')}&iss=${encodeURIComponent(cariosUrl)}`, cookieOf(start));
-  assert.ok(['/peta', '/lobi'].includes(back.headers.get('location')), back.headers.get('location'));
+  assert.ok(['/peta#masuk', '/lobi#masuk'].includes(back.headers.get('location')), back.headers.get('location'));
   login.landed = back.headers.get('location');
   return cookieOf(back);
 }
@@ -94,7 +94,7 @@ test('alamat masuk menuju halaman izin Carios dengan state', async () => {
 
 test('masuk dengan Carios lalu melihat diri sendiri', async () => {
   const c = await login({ id: 'p-santri-1', name: 'Fahri', username: 'fahri', role: 'santri', side: 'L' });
-  assert.equal(login.landed, '/peta', 'yang punya dunia langsung ke peta');
+  assert.equal(login.landed, '/peta#masuk', 'yang punya dunia langsung ke peta');
   assert.deepEqual([asked.redirect_uri, asked.grant_type, 'client_secret' in asked], [`${base}/masuk`, 'authorization_code', false]);
   assert.match(asked.code_verifier, /^[A-Za-z0-9_-]{43}$/);
   const me = await (await get('/api/saya', c)).json();
@@ -186,10 +186,10 @@ test('konfigurasi: production harus https, dan pengaturan Carios diperiksa', () 
   assert.throws(() => loadConfig({ CARIOS_SCOPE: 'profile school' }), /CARIOS_SCOPE/);
 });
 
-test('satu pintu: yang sudah masuk langsung ke peta, lobi ada di /lobi, peta hanya untuk yang masuk', async () => {
+test('satu pintu: alamat utama selalu layar masuk, lobi ada di /lobi, peta hanya untuk yang masuk', async () => {
   const c = await login({ id: 'p-pintu', name: 'Salman', username: 'salman', role: 'santri', side: 'L' }, 'i'.repeat(43));
   const root = await get('/', c);
-  assert.deepEqual([root.status, root.headers.get('location'), root.headers.get('cache-control')], [302, '/peta', 'no-store']);
+  assert.deepEqual([root.status, root.headers.get('location')], [200, null]);
   assert.equal((await get('/peta', c)).status, 200);
   const lobi = await get('/lobi', c);
   assert.equal(lobi.status, 200); assert.match(await lobi.text(), /id="lobi"/);
@@ -200,7 +200,7 @@ test('satu pintu: yang sudah masuk langsung ke peta, lobi ada di /lobi, peta han
   assert.deepEqual([peta.status, peta.headers.get('location')], [302, '/']);
   // Akun tanpa peran pondok belum punya dunia: ia mendarat di lobi, yang menjelaskan sebabnya.
   await login({ id: 'p-tanpa', name: 'Tanpa Peran', username: 'tanpa', role: null, side: null }, 'j'.repeat(43));
-  assert.equal(login.landed, '/lobi');
+  assert.equal(login.landed, '/lobi#masuk');
   const conf = await get('/api/config');
   assert.equal(conf.headers.get('access-control-allow-origin'), '*');
   assert.equal((await conf.json()).satuPintu, true);
@@ -249,7 +249,7 @@ test('aplikasi Android menukar kodenya di server dan langsung mendapat sesi', as
   assert.deepEqual([salah.status, (await salah.json()).error], [502, 'code']);
   const ok = await post('/api/masuk/kode', '', { code, verifier, redirect: REDIRECT });
   const data = await ok.json();
-  assert.deepEqual([ok.status, data.ok, data.cookie, data.tujuan, data.nama], [200, true, 'sq_sesi', '/peta', 'Karina']);
+  assert.deepEqual([ok.status, data.ok, data.cookie, data.tujuan, data.nama], [200, true, 'sq_sesi', '/peta#masuk', 'Karina']);
   assert.equal(asked.redirect_uri, REDIRECT);
   assert.match(ok.headers.get('set-cookie'), /^sq_sesi=.+HttpOnly/);
   assert.equal(ok.headers.get('cache-control'), 'no-store');

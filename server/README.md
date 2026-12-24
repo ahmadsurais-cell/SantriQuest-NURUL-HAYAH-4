@@ -5,7 +5,7 @@ Hanya memakai modul bawaan Node.js 24 (tanpa `npm install`). Data tersimpan di S
 
 ## Memasang di server (satu pintu)
 
-Server game adalah satu-satunya pintu masuk: yang masuk dengan Carios langsung berada di peta bersama pemain lain.
+Server game adalah satu-satunya pintu masuk: setiap kali game dibuka, pemain masuk dengan Carios dulu, lalu berada di peta bersama pemain lain. Cara masuk ini paten; lihat `CLAUDE.md` di folder utama repo.
 Alamat lama di GitHub Pages hanya mengantar pengunjung ke sini, dan aplikasi Android membuka server ini langsung. Keduanya tidak punya cara masuk sendiri.
 
 Di mesin server (Linux dengan systemd, Node.js 24):
@@ -66,7 +66,7 @@ DEV_LOGIN=1 npm start
 Buka http://localhost:8080, pilih nama, peran, dan putra atau putri di bagian "Login coba".
 Login coba tidak pernah aktif jika `NODE_ENV=production`.
 
-Uji otomatis: `npm test` (server, tanpa paket tambahan). Uji peta 3D asli di peramban tiruan: `npm install`, lalu `npm run test:klien`.
+Uji otomatis: `npm test` (server, tanpa paket tambahan). Uji peta 3D asli di peramban tiruan: `npm install`, lalu `npm run test:klien`. Uji cara masuk di Chrome sungguhan: `npm run test:peramban`. Uji kunci saja: `npm run test:kunci`.
 
 Pengaturan yang salah ketik (`PORT`, `SESSION_DAYS`, `DATA_RETENTION_DAYS`, `PUBLIC_URL`, `CARIOS_URL`) ditolak saat server dinyalakan, dengan pesan yang menyebut nama pengaturannya.
 Permintaan yang rusak (alamat tak sah, isi POST yang bukan objek JSON) dijawab 400 dan tidak pernah menghentikan server.
@@ -82,11 +82,11 @@ Cara memeriksa tanpa masuk (ganti `ALAMAT`): buka `https://cariosin.com/api/oaut
 
 ## Alur masuk
 
-1. Pemain membuka alamat server. Yang belum masuk melihat tombol "Masuk dengan Carios"; yang sudah masuk langsung diantar ke `/peta`.
+1. Pemain membuka alamat server. Alamat utama selalu menampilkan layar "Masuk dengan Carios", juga bila sesi lama masih berlaku. `/peta` dan `/lobi` yang dibuka langsung di jendela baru diantar ke layar itu.
 2. Tombol itu menuju `CARIOS_URL/oauth/authorize` dengan `state` acak dan tantangan PKCE (kata kuncinya disimpan di cookie HttpOnly selama 10 menit).
 3. Pemain menyetujui di Carios. Carios mengembalikannya ke `/masuk?code=…&state=…&iss=…`.
 4. Server mencocokkan `state` dan `iss`, menukar `code` beserta kata kunci PKCE di `/oauth/token`, lalu menanyakan data orangnya di `/oauth/userinfo`: pengenal, nama, username, dan (bila diizinkan) peran serta putra/putri. Kata sandi tidak pernah keluar dari Carios.
-5. Server membuat sesi 30 hari (cookie HttpOnly) dan mengantar pemain **langsung ke `/peta`**. Akun yang belum punya dunia diantar ke `/lobi`, yang menjelaskan sebabnya.
+5. Server membuat sesi 12 jam (cookie HttpOnly, `SESSION_DAYS` bawaan 0.5) dan mengantar pemain ke `/peta`. Memuat ulang halaman atau sambungan yang putus selama bermain tidak mengeluarkan pemain. Akun yang belum punya dunia diantar ke `/lobi`, yang menjelaskan sebabnya.
 
 Aplikasi Android meminta izin Carios dengan alamat kembalinya sendiri (`com.nurulhayah4.santriquest:/callback`), lalu menukar kodenya lewat `POST /api/masuk/kode {code, verifier, redirect}` dan menerima sesinya. Kode hanya berlaku untuk aplikasi SantriQuest dan kata kunci PKCE yang memintanya.
 
@@ -188,7 +188,7 @@ Pemain memilih satu dari tiga warna kulit, dan busana bila perannya punya lebih 
 ## Dipasang di HP
 
 - Lobi dan peta punya manifest aplikasi (`/manifest.webmanifest`) dan ikon Kunci Q. Di Chrome Android muncul tombol **Pasang di HP**.
-- Service worker (`/sw.js`) menyimpan lobi, peta, dan skrip di perangkat, jadi peta tetap bisa dijelajahi sendiri tanpa sinyal. Data pemain (`/api`), masuk (`/masuk`), dan main bareng (`/ws`) tidak pernah disimpan di perangkat.
+- Service worker (`/sw.js`) menyimpan lobi, peta, dan skrip di perangkat, jadi peta yang sedang dimainkan tetap terbuka saat sinyal hilang. Membuka game tanpa sinyal menampilkan layar masuk, bukan peta. Data pemain (`/api`), masuk (`/masuk`), dan main bareng (`/ws`) tidak pernah disimpan di perangkat.
 - Proyek APK Android ada di folder `android/` di akar repo.
 
 ## Privasi

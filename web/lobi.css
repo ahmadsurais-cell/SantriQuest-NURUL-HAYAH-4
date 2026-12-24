@@ -55,3 +55,18 @@ h3{margin:14px 0 4px;font-size:1.02rem}
 .cek{display:flex;gap:8px;align-items:center;margin:8px 0}
 .cek input{width:20px;height:20px}
 a{color:var(--hijau)}
+
+/* Layar Masuk dengan Carios (alamat utama): hijau penuh, seperti gerbang yang pertama. */
+body.pintu{background:linear-gradient(160deg,#0E7A4F,#06422a) fixed;color:#fff}
+body.pintu main{min-height:100vh;min-height:100dvh;max-width:400px;display:flex;flex-direction:column;justify-content:center;text-align:center}
+body.pintu .top{justify-content:center;flex-wrap:wrap;gap:12px}
+body.pintu .brand{flex-direction:column}
+body.pintu .brand div{display:none}
+body.pintu .q{width:84px;height:84px;border-radius:22px}
+body.pintu .card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);padding:26px 22px}
+body.pintu .muted,body.pintu p{color:#d9efe4}
+body.pintu .muted{font-size:.85rem}
+body.pintu a:not(.btn){color:#fff}
+body.pintu p.salah{color:#ffe3a3}
+body.pintu .btn{margin:4px}
+body.pintu .btn.carios{min-height:48px;padding:0 24px;border-radius:24px;background:#8a1c50;box-shadow:0 3px 8px rgba(0,0,0,.25)}

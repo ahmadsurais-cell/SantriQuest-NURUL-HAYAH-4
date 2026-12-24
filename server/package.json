@@ -13,9 +13,12 @@
     "cadangan": "node --env-file-if-exists=.env alat/cadangan.mjs",
     "pulihkan": "node --env-file-if-exists=.env alat/cadangan.mjs --pulihkan",
     "test": "node --test",
-    "test:klien": "node test-klien/peta.mjs"
+    "test:klien": "node test-klien/peta.mjs",
+    "test:kunci": "node --test test/kunci-carios.test.js",
+    "test:peramban": "node test-peramban/masuk.mjs"
   },
   "devDependencies": {
-    "jsdom": "^26.0.0"
+    "jsdom": "^26.0.0",
+    "playwright-core": "^1.50.0"
   }
 }

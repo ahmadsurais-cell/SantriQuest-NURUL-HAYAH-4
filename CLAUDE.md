@@ -1,0 +1,41 @@
+# SantriQuest - NURUL HAYAH 4: aturan untuk siapa pun yang memperbarui game ini
+
+## PATEN: Masuk dengan Carios
+
+Permintaan Ahmad Surais, 24 Desember 2026: cara masuk lewat Carios dikunci. Setiap perubahan atau pembaruan, apa pun isinya, wajib menjaganya. Bila sebuah pembaruan merusaknya, perbaiki langsung di pembaruan yang sama.
+
+Yang tidak boleh berubah:
+
+1. **Membuka game selalu dimulai dari layar "Masuk dengan Carios"**, di APK, aplikasi yang dipasang dari Chrome, dan website, juga bila sesi lama masih berlaku. `GET /` tidak pernah mengalihkan ke `/peta`.
+2. **Carios satu-satunya cara masuk.** Tidak ada masuk sebagai tamu, kata sandi sendiri, atau alamat masuk baru. `/masuk/coba` hanya untuk komputer pengembang dan mati di production.
+3. **Peta tertutup tanpa sesi.** `/peta` tanpa sesi diarahkan ke `/`. `/peta` dan `/lobi` yang dibuka langsung di jendela baru, atau tanpa sinyal, juga diantar ke `/`.
+4. **Selama bermain pemain tidak dikeluarkan** oleh muat ulang halaman atau sambungan yang putus. Sesi server 12 jam (`SESSION_DAYS` bawaan 0.5).
+5. **Keamanannya tetap:** kode otorisasi + PKCE S256, `state`, pemeriksaan `iss`, dan cookie sesi `HttpOnly; SameSite=Lax; Secure`. Tidak ada client secret di repo ini.
+6. **Nilai yang terdaftar di Carios** (aplikasi SantriQuest, akun @nurulhayah4):
+
+| Nilai | Isi |
+|---|---|
+| Alamat Carios | `https://cariosin.com` |
+| Client ID | `7xkjs6yu88xsxyffvbcjteo7` |
+| Alamat kembali server | `https://semesta.nurulhayah.com/masuk` |
+| Alamat kembali APK | `com.nurulhayah4.santriquest:/callback` |
+| Data yang diminta | `openid profile username school` |
+
+Penjaganya: `server/test/kunci-carios.test.js` (nama ujinya diawali KUNCI) dan `server/test-peramban/masuk.mjs` (Chrome sungguhan). Jangan mengubah, melonggarkan, atau melewati uji ini supaya sebuah pembaruan lolos. Hanya Ahmad yang boleh memutuskan cara masuk berubah.
+
+## Sebelum mendorong ke `main`
+
+```bash
+git pull
+cd server && npm test                       # tanpa paket tambahan, termasuk uji kunci
+npm install && npm run test:klien           # peta 3D di peramban tiruan
+npm run test:peramban                       # cara masuk di Chrome sungguhan
+```
+
+GitHub Actions **Uji SantriQuest** menjalankan semuanya pada setiap push dan pull request. Jangan menggabungkan pull request atau memasang di server selama tandanya merah.
+
+## Kebiasaan repo
+
+- `index.html` dan `SantriQuest - NURUL HAYAH 4.html` sama persis dan dibuat dari `sumber/template.html`; ubah template, lalu bangun ulang (lihat README).
+- Setelah mengubah berkas di `web/`, naikkan `VERSI` di `web/sw.js`.
+- Server produksi memperbarui diri hanya bila pengelolanya menjalankan `git pull` dan memulai ulang layanan `santriquest`. Perubahan di GitHub belum berarti sudah tayang.

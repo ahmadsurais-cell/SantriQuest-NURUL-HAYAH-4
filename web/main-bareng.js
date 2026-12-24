@@ -225,7 +225,8 @@
     try {
       const res = await fetch('/api/saya', { cache: 'no-store' });
       if (mine !== round) return;
-      if (res.status === 401) { idle('<a href="/">Masuk</a> untuk main bareng'); return; }
+      // Sesi berakhir (keluar di tab lain, atau sudah lewat batasnya): kembali ke layar Masuk dengan Carios.
+      if (res.status === 401) { idle('<a href="/">Masuk dengan Carios</a>'); sessionStorage.removeItem('sq_main'); location.replace('/'); return; }
       // Jawaban selain itu (misalnya 502 dari proxy saat server dimulai ulang) diperlakukan seperti sambungan putus: coba lagi.
       if (!res.ok) throw new Error('HTTP ' + res.status);
       saya = await res.json();

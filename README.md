@@ -6,9 +6,13 @@ Peta 3D dan denah 2D Pondok Pesantren NURUL HAYAH 4 (Jl. Prabu Siliwangi No. 07,
 
 ## Satu pintu masuk
 
-**https://semesta.nurulhayah.com/** adalah server game: yang masuk dengan Carios langsung berada di peta bersama pemain lain (main bareng, misi, peringkat, dan karakter yang tetap tampak saat pemiliknya tidak bermain). Cara memasangnya ada di `server/README.md`.
+**https://semesta.nurulhayah.com/** adalah server game: setiap kali game dibuka, pemain bertemu layar **Masuk dengan Carios** dulu, lalu berada di peta bersama pemain lain (main bareng, misi, peringkat, dan karakter yang tetap tampak saat pemiliknya tidak bermain). Cara memasangnya ada di `server/README.md`.
 
 Alamat lama **https://ahmadsurais-cell.github.io/SantriQuest-NURUL-HAYAH-4/** (GitHub Pages dari cabang `main`) kini hanya pintu yang mengantar pengunjung ke server itu, dan aplikasi Android di folder `android/` membuka server yang sama. Keduanya tidak lagi punya cara masuk atau peta sendiri: bila server tidak bisa dihubungi, yang tampil adalah pesan dan tombol **Coba lagi**.
+
+### Paten: Masuk dengan Carios
+
+Cara masuk ini dikunci atas permintaan Ahmad Surais (24 Desember 2026) dan harus tetap sama di setiap pembaruan. Aturannya ada di [`CLAUDE.md`](CLAUDE.md), dan dijaga oleh `server/test/kunci-carios.test.js` serta `server/test-peramban/masuk.mjs`. Keduanya berjalan di GitHub Actions (**Uji SantriQuest**) pada setiap push dan pull request. Bila tandanya merah, perbaiki pembaruannya dulu sebelum digabung atau dipasang di server.
 
 ## Isi
 | File | Keterangan |
@@ -39,7 +43,7 @@ cd server
 DEV_LOGIN=1 npm start     # coba tanpa Carios di http://localhost:8080
 npm test
 ```
-Butuh Node.js 24. Pemain masuk dengan akun Carios dan mendapat peran Mudir 'Aam, Asatidz, OSPEN, Pegawai, Santri, atau Tamu. Santri dan OSPEN hanya masuk dunia putra atau putri sesuai akunnya. Di `/peta` pemain bisa main bareng: melihat pemain lain, bergerak bersama, dan mengobrol per dunia putra atau putri, dengan moderasi oleh Mudir, Asatidz, dan OSPEN. Ada misi dan kuis per gedung, poin, lencana, dan peringkat; Asatidz dan Mudir membuat misinya sendiri di lobi; OSPEN mengusulkan misi yang diperiksa Asatidz atau Mudir dulu, dan pembuat misi tidak mendapat poin dari misinya sendiri. Peta resmi disimpan di server: Mudir 'Aam menerbitkan perubahan, sedangkan santri, OSPEN, dan Asatidz mengusulkan bangunan baru di Ruang Kosong untuk disetujui Mudir. Avatar memakai pakaian sesuai peran, dengan pilihan warna kulit. Pemain yang sedang tidak bermain tetap tampak sebagai karakter bertanda yang berjalan sendiri sesuai perannya (ke masjid menjelang waktu shalat, ke kelas saat jam pelajaran), supaya pondok di peta tidak sepi. Game bisa dipasang di HP dari Chrome (tombol Pasang di HP), dan peta tetap terbuka tanpa sinyal; proyek APK Android ada di folder `android/`. Aturan privasi (saringan obrolan, unduh dan hapus data, sembunyikan dari peringkat) dijelaskan di halaman `/privasi`. Cara menyambungkan ke Carios ada di `server/README.md`.
+Butuh Node.js 24. Pemain masuk dengan akun Carios dan mendapat peran Mudir 'Aam, Asatidz, OSPEN, Pegawai, Santri, atau Tamu. Santri dan OSPEN hanya masuk dunia putra atau putri sesuai akunnya. Di `/peta` pemain bisa main bareng: melihat pemain lain, bergerak bersama, dan mengobrol per dunia putra atau putri, dengan moderasi oleh Mudir, Asatidz, dan OSPEN. Ada misi dan kuis per gedung, poin, lencana, dan peringkat; Asatidz dan Mudir membuat misinya sendiri di lobi; OSPEN mengusulkan misi yang diperiksa Asatidz atau Mudir dulu, dan pembuat misi tidak mendapat poin dari misinya sendiri. Peta resmi disimpan di server: Mudir 'Aam menerbitkan perubahan, sedangkan santri, OSPEN, dan Asatidz mengusulkan bangunan baru di Ruang Kosong untuk disetujui Mudir. Avatar memakai pakaian sesuai peran, dengan pilihan warna kulit. Pemain yang sedang tidak bermain tetap tampak sebagai karakter bertanda yang berjalan sendiri sesuai perannya (ke masjid menjelang waktu shalat, ke kelas saat jam pelajaran), supaya pondok di peta tidak sepi. Game bisa dipasang di HP dari Chrome (tombol Pasang di HP), dan peta yang sedang dimainkan tetap terbuka tanpa sinyal; proyek APK Android ada di folder `android/`. Aturan privasi (saringan obrolan, unduh dan hapus data, sembunyikan dari peringkat) dijelaskan di halaman `/privasi`. Cara menyambungkan ke Carios ada di `server/README.md`.
 
 ## Membangun ulang
 ```bash

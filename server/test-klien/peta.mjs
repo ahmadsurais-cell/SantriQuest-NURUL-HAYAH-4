@@ -50,7 +50,7 @@ async function open(who, opt = {}) {
   // Sesi dibawa sebagai cookie peramban, juga saat halaman /peta itu sendiri diminta (peta hanya untuk yang sudah masuk).
   const cookieJar = new CookieJar();
   if (who) cookieJar.setCookieSync(who.cookie, `http://${base}/`);
-  const dom = await JSDOM.fromURL(`http://${base}/peta`, {
+  const dom = await JSDOM.fromURL(`http://${base}/peta#masuk`, {
     runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc, cookieJar,
     beforeParse(w) {
       stubs(w);

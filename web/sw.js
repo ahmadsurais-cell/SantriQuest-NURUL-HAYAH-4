@@ -1,10 +1,11 @@
-/* Service worker SantriQuest: aplikasi bisa dipasang dan peta tetap terbuka tanpa sinyal (tanpa main bareng).
+/* Service worker SantriQuest: aplikasi bisa dipasang, dan peta yang sedang dimainkan tetap terbuka tanpa sinyal (tanpa main bareng).
+   Membuka game selalu dimulai dari layar Masuk dengan Carios, juga tanpa sinyal (lihat CLAUDE.md).
    Data pemain (/api), masuk (/masuk), dan main bareng (/ws) tidak pernah disimpan di perangkat. */
-const VERSI = 'santriquest-9';
-const AWAL = ['/lobi', '/peta', '/manifest.webmanifest', '/web/lobi.css', '/web/lobi.js', '/web/kelola.js', '/web/pasang.js', '/web/avatar.js',
+const VERSI = 'santriquest-10';
+const AWAL = ['/', '/lobi', '/peta', '/manifest.webmanifest', '/web/lobi.css', '/web/lobi.js', '/web/kelola.js', '/web/pasang.js', '/web/avatar.js',
   '/web/main-bareng.js', '/web/misi.js', '/web/bangun.js', '/privasi', '/web/ikon/ikon-192.png', '/web/ikon/ikon-512.png'];
-/** Yang boleh disimpan: jawaban berhasil dari alamat itu sendiri. Jawaban hasil pengalihan (misalnya / ke /peta, atau /peta ke
-    halaman masuk) tidak disimpan, karena peramban menolak memakainya lagi untuk membuka halaman. */
+/** Yang boleh disimpan: jawaban berhasil dari alamat itu sendiri. Jawaban hasil pengalihan (misalnya /peta ke halaman
+    masuk) tidak disimpan, karena peramban menolak memakainya lagi untuk membuka halaman. */
 const layak = res => res.ok && res.type === 'basic' && !res.redirected;
 
 self.addEventListener('install', e => {
@@ -29,8 +30,7 @@ self.addEventListener('fetch', e => {
   }).catch(() => {
     // Tanpa sinyal. Skrip atau gambar yang tidak tersimpan tidak boleh dijawab dengan HTML; halaman pengganti hanya untuk perpindahan halaman.
     if (e.request.mode !== 'navigate') return caches.match(e.request).then(r => r || Response.error());
-    // Alamat utama biasanya mengalihkan ke peta, jadi tanpa sinyal peta yang tersimpan lebih dulu ditawarkan.
-    const urut = url.pathname === '/' ? ['/peta', '/', '/lobi'] : [e.request.url, '/peta', '/lobi'];
-    return pertama(urut).then(r => r || Response.error());
+    // PATEN: penggantinya layar masuk, tidak pernah peta. Peta hanya untuk yang memang membuka /peta, dan peta itu memeriksa sendiri.
+    return pertama([e.request.url, '/', '/lobi']).then(r => r || Response.error());
   }));
 });

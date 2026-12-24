@@ -12,6 +12,10 @@ import { createWorld } from './world.js';
 const STATE = 'sq_state', PKCE = 'sq_pkce', STATE_SECONDS = 600;
 // Bentuk kode dari Carios dan kata kunci PKCE (RFC 7636): hanya huruf, angka, dan beberapa tanda.
 const CODE_RE = /^[A-Za-z0-9._~+/=-]{8,512}$/, VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/;
+/** Peta hanya terbuka di jendela yang pemainnya sudah masuk lewat Carios sejak game dibuka. Tandanya disimpan di sessionStorage:
+    bertahan saat halaman dimuat ulang atau sambungan putus, hilang saat aplikasi atau tabnya ditutup. Peta yang dibuka langsung
+    (penanda halaman, atau simpanan tanpa sinyal) diantar ke layar masuk. Ini urusan urutan layar; keamanannya tetap di sesi server. */
+const PENJAGA = `<script>(function(){try{var s=sessionStorage;if(location.hash==='#masuk'){s.setItem('sq_main','1');history.replaceState(null,'',location.pathname)}else if(!s.getItem('sq_main'))location.replace('/')}catch(e){}})()</script>\n`;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 
@@ -63,8 +67,9 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
     return { token: t, seconds, cookie: cookie(SESSION, t, seconds) };
   }
   const startSession = (res, playerId) => newSession(playerId).cookie;
-  /** Ke mana setelah masuk: langsung ke peta bersama pemain lain; ke lobi hanya bila akunnya belum punya dunia untuk dimasuki. */
-  const home = player => (view(player, config.mudirUsernames).worlds.length ? '/peta' : '/lobi');
+  /** Ke mana setelah masuk: langsung ke peta bersama pemain lain; ke lobi hanya bila akunnya belum punya dunia untuk dimasuki.
+      Tanda #masuk memberi tahu halamannya bahwa pemain baru saja masuk lewat Carios (lihat PENJAGA). */
+  const home = player => (view(player, config.mudirUsernames).worlds.length ? '/peta#masuk' : '/lobi#masuk');
   /** Menukar kode Carios menjadi pemain yang tersimpan. Galat Carios diterjemahkan menjadi kode yang dipahami lobi. */
   async function signIn(exchange) {
     try { return db.savePerson(await redeem(config, exchange, fetchImpl)); }
@@ -93,8 +98,9 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
   const page = { 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
 
   const routes = {
-    // Satu pintu: yang sudah masuk langsung berada di peta bersama pemain lain. Lobi (profil, privasi, kelola misi) ada di /lobi.
-    'GET /': (req, res) => { const p = who(req); return p && home(p) === '/peta' ? redirect(res, '/peta') : lobby(req, res); },
+    // PATEN (permintaan Ahmad Surais, 24-12-2026): alamat utama selalu layar "Masuk dengan Carios", juga bila sesi lama masih berlaku.
+    // Jangan mengalihkan ke /peta dari sini. Dijaga oleh test/kunci-carios.test.js; penjelasannya di CLAUDE.md.
+    'GET /': lobby,
     'GET /lobi': lobby,
     'GET /peta': async (req, res) => {
       // Peta hanya untuk yang sudah masuk; yang belum diarahkan ke halaman masuk.
@@ -103,7 +109,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       let html;
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
       const h = html.indexOf('</head>');
-      if (h > 0) html = html.slice(0, h) + '<script>window.SantriQuestServer = true</script>\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">\n' + html.slice(h);
+      if (h > 0) html = html.slice(0, h) + PENJAGA + '<script>window.SantriQuestServer = true</script>\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">\n' + html.slice(h);
       const i = html.lastIndexOf('</body>'), scripts = ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('');
       html = i < 0 ? html + scripts : html.slice(0, i) + scripts + html.slice(i);
       send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });

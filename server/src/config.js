@@ -30,7 +30,8 @@ export function loadConfig(env = process.env) {
     dbPath: env.DB_PATH || fileURLToPath(new URL('../data/santriquest.db', import.meta.url)),
     devLogin: !production && env.DEV_LOGIN === '1',
     root,
-    sessionDays: number('SESSION_DAYS', 30, v => Number.isFinite(v) && v > 0 && v <= 3650),
+    // Setengah hari: cukup untuk memuat ulang dan menyambung lagi selama bermain. Membuka game selalu lewat layar masuk Carios.
+    sessionDays: number('SESSION_DAYS', 0.5, v => Number.isFinite(v) && v > 0 && v <= 3650),
     // Hapus otomatis data pemain yang tidak masuk selama sekian hari (0 = tidak pernah).
     retentionDays: number('DATA_RETENTION_DAYS', 0, v => Number.isFinite(v) && v >= 0),
     // Karakter pemain yang sedang tidak bermain: paling banyak sekian per dunia (0 = dimatikan), dari yang masuk dalam sekian hari terakhir.

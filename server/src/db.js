@@ -76,7 +76,7 @@ export function openDb(path) {
     newSession: db.prepare('INSERT INTO sessions (token_hash, player_id, expires_at) VALUES (?, ?, ?)'),
     session: db.prepare(`SELECT p.* FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ? AND s.expires_at > ?`),
     endSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
-    purge: db.prepare('DELETE FROM sessions WHERE expires_at <= ?'),
+    purge: db.prepare('DELETE FROM sessions WHERE expires_at <= ? OR expires_at > ?'),
     log: db.prepare('INSERT INTO role_log (by_player, player_id, change, at) VALUES (?, ?, ?, ?)')
   };
   return {
@@ -114,7 +114,8 @@ export function openDb(path) {
     newSession(hash, playerId, expiresAt) { q.newSession.run(hash, playerId, expiresAt); },
     bySession: (hash, now = Date.now()) => q.session.get(hash, now),
     endSession(hash) { q.endSession.run(hash); },
-    purge(now = Date.now()) { return q.purge.run(now).changes; },
+    /** Membuang sesi yang habis, dan sesi yang masih berlaku melebihi `maxMs` (dibuat saat batasnya dulu lebih panjang). */
+    purge(now = Date.now(), maxMs = null) { return q.purge.run(now, maxMs === null ? Number.MAX_SAFE_INTEGER : now + maxMs).changes; },
     log(by, playerId, change) { q.log.run(by, playerId, JSON.stringify(change), Date.now()); },
     close() { db.close(); }
   };

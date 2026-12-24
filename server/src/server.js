@@ -11,7 +11,7 @@ const realtime = createRealtime(config, db);
 const server = createServer(createApp(config, db, { realtime }));
 server.on('upgrade', realtime.upgrade);
 function cleanup() {
-  db.purge();
+  db.purge(Date.now(), config.sessionDays * 86400e3 + 60e3);
   if (config.retentionDays > 0) for (const id of db.staleSince(Date.now() - config.retentionDays * 86400e3)) { db.removePlayer(id); realtime.drop(id); }
 }
 cleanup();

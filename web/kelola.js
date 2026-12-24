@@ -144,6 +144,7 @@ async function hasil(m) {
 }
 
 (async () => {
+  if (location.pathname === '/') return;   // alamat utama hanya layar Masuk dengan Carios
   try { me = await api('GET', '/saya'); } catch { return; }
   if (!me.can.includes('buat_misi') && !me.can.includes('usul_misi')) return;
   try { ({ places } = await api('GET', '/gedung')); } catch {}

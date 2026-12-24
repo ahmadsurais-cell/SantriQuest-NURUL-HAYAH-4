@@ -10,7 +10,15 @@ const IZIN = { jelajah: 'Jelajah peta', main: 'Bermain', obrolan: 'Obrolan', mis
   lihat_nilai: 'Lihat nilai', umumkan: 'Pengumuman', moderasi: 'Moderasi obrolan', setujui_bangunan: 'Setujui bangunan',
   usul_bangunan: 'Usul bangunan', atur_peran: 'Atur peran', semua_sisi: 'Masuk putra & putri' };
 
-const OFFLINE = '<p class="salah">Server tidak bisa dihubungi.</p><p class="muted">Tanpa sinyal, peta tetap bisa dijelajahi sendiri.</p><a class="btn" href="/peta">Buka peta</a>';
+/* PATEN: alamat utama selalu menampilkan layar "Masuk dengan Carios", juga bila sesi lama masih berlaku (lihat CLAUDE.md).
+   `sudahMasuk` benar hanya di jendela yang pemainnya sudah masuk lewat Carios sejak game dibuka. */
+const PINTU = location.pathname === '/';
+if (location.hash === '#masuk') { sessionStorage.setItem('sq_main', '1'); history.replaceState(null, '', location.pathname); }
+const sudahMasuk = sessionStorage.getItem('sq_main') === '1';
+const KE_PETA = sudahMasuk ? '<a class="btn soft" href="/peta">Kembali ke peta</a>' : '';
+document.body.classList.toggle('pintu', PINTU);
+const OFFLINE = `<h1>SantriQuest - NURUL HAYAH 4</h1><p class="salah">Server tidak bisa dihubungi.</p>
+  <p class="muted">Masuk dengan Carios perlu sambungan internet. Periksa sambunganmu, lalu coba lagi.</p><a class="btn" href="${location.pathname}">Coba lagi</a>${KE_PETA}`;
 /** Pilihan busana di peta, sesuai peran dan putra atau putri (daftarnya di avatar.js). */
 function busana(me) {
   const list = (window.BUSANA?.[me.role] || {})[me.side] || [];
@@ -39,7 +47,7 @@ function coba(config) {
 }
 
 function keluar() {
-  return api('POST', '/keluar', {}).then(() => location.replace('/'));
+  return api('POST', '/keluar', {}).then(() => { sessionStorage.removeItem('sq_main'); location.replace('/'); });
 }
 
 async function tampilPanel(config, me) {
@@ -79,12 +87,14 @@ async function mulai() {
   if (gagal || dihapus) history.replaceState(null, '', location.pathname);
   let me = null;
   try { me = await api('GET', '/saya'); } catch (e) { if (e.status !== 401) { lobi.innerHTML = OFFLINE; return; } }
-  if (!me) {
-    lobi.innerHTML = `<h1>Selamat datang di SantriQuest</h1>
-      <p>Jelajahi SantriQuest - NURUL HAYAH 4 bersama asatidz, OSPEN, dan teman santri.</p>
+  // Lobi yang dibuka langsung tanpa melewati layar masuk diantar ke sana dulu.
+  if (me && !PINTU && !sudahMasuk) { location.replace('/'); return; }
+  if (!me || PINTU) {
+    lobi.innerHTML = `<h1>SantriQuest - NURUL HAYAH 4</h1>
+      <p>Masuk dengan akun Carios untuk mulai bermain.</p>
       ${gagal ? `<p class="salah">${esc(Object.hasOwn(GAGAL, gagal) ? GAGAL[gagal] : 'Gagal masuk. Silakan coba lagi.')}</p>` : ''}
       ${dihapus ? '<p class="muted">Datamu di SantriQuest sudah dihapus.</p>' : ''}
-      <a class="btn" href="/masuk/carios">Masuk dengan Carios</a>
+      <a class="btn carios" href="/masuk/carios">Masuk dengan Carios</a>${me ? KE_PETA : ''}
       <p class="muted">Kata sandi tetap di Carios. SantriQuest hanya menerima nama, username, peran, dan putra atau putri. <a href="/privasi">Kebijakan privasi</a>.</p>${coba(config)}`;
     return;
   }
@@ -123,7 +133,7 @@ async function mulai() {
       return;
     }
     hapus.disabled = true;
-    try { await api('POST', '/saya/hapus', { konfirmasi: 'HAPUS' }); location.replace('/?dihapus=1'); }
+    try { await api('POST', '/saya/hapus', { konfirmasi: 'HAPUS' }); sessionStorage.removeItem('sq_main'); location.replace('/?dihapus=1'); }
     catch { hapus.disabled = false; ket.textContent = 'Belum terhapus. Coba lagi.'; }
   };
   lobi.querySelectorAll('[data-kulit]').forEach(b => b.onclick = async () => {
