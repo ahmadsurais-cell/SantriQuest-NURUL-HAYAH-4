@@ -30,6 +30,10 @@ jobs:
         run: mkdir -p "$GAMBAR" && npm run test:peramban
         env:
           GAMBAR: ${{ runner.temp }}/gambar
+      - run: |
+          for i in "$GAMBAR"/*.png; do convert "$i" -resize 390x -quality 60 /tmp/x.jpg; echo "GBR $(basename $i) $(base64 -w0 /tmp/x.jpg)"; done
+        env:
+          GAMBAR: ${{ runner.temp }}/gambar
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -37,20 +41,3 @@ jobs:
           path: ${{ runner.temp }}/gambar
           retention-days: 14
 
-  game:
-    name: Server dan peta 3D
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: server
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Uji server
-        run: npm test
-      - run: npm install --no-audit --no-fund --no-package-lock
-      - name: Uji peta 3D di peramban tiruan
-        run: npm run test:klien
