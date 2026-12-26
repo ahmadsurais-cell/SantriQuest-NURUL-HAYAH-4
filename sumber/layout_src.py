@@ -248,10 +248,11 @@ def _sekitar():
     for x, z, w in ((60.5, 31.5, 3.4), (65, 34.5, 3.6), (70.5, 30.5, 3.2), (58.5, 37.5, 3.2)):
         tanam("pisang", "Pisang", x, z, w, 3.7, int(x * 37) % 360)
     tanam("semak", "Semak Hijau", 54.2, 30.6, 1.6, 1.1)
-    # gazebo: tiga motor di lantai semen, gerobak dan rak sepatu di panggung keramik, bambu di belakang dinding
-    taruh("motor", "Sepeda Motor", 28.7, 16.4, 0.75, 1.9, 1.1, 168, style={"wall": "#23262b"})
-    taruh("motor", "Sepeda Motor", 29.9, 16.7, 0.75, 1.9, 1.1, 175, style={"wall": "#9b2a2c"})
-    taruh("motor", "Sepeda Motor", 31.1, 16.5, 0.75, 1.9, 1.1, 170, style={"wall": "#e3e6e8"})
+    # gazebo: empat motor di lantai semen, gerobak dan rak sepatu di panggung keramik, bambu di belakang dinding
+    taruh("motor", "Motor Matic Putih", 28.4, 16.5, 0.75, 1.9, 1.1, 172, kind="matic", style={"wall": "#ffffff", "trim": "#1d1f22"})
+    taruh("motor", "Motor Matic Merah", 29.5, 16.6, 0.75, 1.9, 1.1, 175, kind="matic", style={"wall": "#b9141a", "trim": "#1d1f22"})
+    taruh("motor", "Motor Bebek Hitam Merah", 30.6, 16.5, 0.75, 1.9, 1.1, 172, kind="bebek", style={"wall": "#17181b", "trim": "#c4161c"})
+    taruh("motor", "Motor Bebek Hitam", 31.7, 16.6, 0.75, 1.9, 1.1, 175, kind="bebek", style={"wall": "#141517", "trim": "#2b2e33"})
     taruh("gerobak", "Gerobak Makanan", 38.4, 13.3, 1.5, 0.75, 1.95, 0)
     taruh("raksepatu", "Rak Sepatu", 36.3, 12.35, 1.2, 0.34, 1.1)
     taruh("raksepatu", "Rak Sepatu", 34.8, 12.35, 1.2, 0.34, 1.1)

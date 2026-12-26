@@ -47,7 +47,7 @@ root.buatTokohSantri = function (THREE, ringan) {
       sisa += dt; if (jauh > 45 && sisa < .1) return; // yang jauh cukup digerakkan sepuluh kali sedetik
       const h = sisa ? 1 - Math.exp(-sisa * 14) : 1; sisa = 0;
       const sp = T.k.mesh.sepatu; if (sp) { if (!T.sepatu) T.sepatu = sp.material; const m = U.tanpaAlas ? T.c.kaki : T.sepatu; if (sp.material !== m) sp.material = m; }
-      T.k.grup.position.y = U.sikap === 'duduk' ? 0.09 : U.sikap === 'motor' ? 0.17 : 0; T.k.grup.position.z = U.sikap === 'motor' ? -0.16 : 0;
+      T.k.grup.position.y = U.sikap === 'duduk' ? 0.09 : U.sikap === 'motor' ? 0.325 : 0; T.k.grup.position.z = U.sikap === 'motor' ? -0.12 : 0;
       T.k.pose(U.sikap === 'duduk' || U.sikap === 'motor' ? U.sikap : U.sikap && !(laju > .08) ? U.sikap : laju > .55 ? 'lari' : laju > .08 ? 'jalan' : sapa > 0 ? 'melambai' : 'diam', laju > .08 ? fase / 6.2 : t, h);
       if (kedip < -.13) kedip = 2 + Math.random() * 3.5;
       T.k.mesh.wajah.material = kedip < 0 ? T.c.kedip : T.c.buka;

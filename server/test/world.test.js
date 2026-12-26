@@ -193,3 +193,16 @@ test('peta resmi lama di server: keterangan dan aset Pos Security dipasang sekal
   assert.equal(createWorld(a.d, root).current().rev, rev);
   const b = lama({ x: 14 }), w2 = createWorld(b.d, root); assert.equal(aset(w2), 0); assert.equal(pos(w2).desc, 'Pos jaga lama.');
 });
+
+test('peta resmi lama di server: tiga motor lama diganti dua matic dan dua bebek sekali saja, kecuali sudah diubah Mudir', async () => {
+  const { createWorld, validLayout } = await import('../src/world.js'), { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('../../', import.meta.url)), motor = w => w.current().layout.buildings.filter(b => b.type === 'motor');
+  const lama = ubah => {
+    const d = openDb(':memory:'), L = createWorld(d, root).current().layout; L.buildings = L.buildings.filter(b => b.type !== 'motor');
+    [[28.7, 16.4, 168, '#23262b'], [29.9, 16.7, 175, '#9b2a2c'], [31.1, 16.5, 170, '#e3e6e8']].forEach(([x, z, rot, wall], i) => L.buildings.push({ id: 'gz_motor_' + (i + 1), name: 'Sepeda Motor', type: 'motor', x, z, w: 0.75, d: 1.9, h: 1.1, rot, label: false, style: { wall }, ...(i ? {} : ubah) }));
+    d.raw.prepare('INSERT INTO layouts (layout, by_player, note, at) VALUES (?, ?, ?, ?)').run(JSON.stringify(L), null, 'lama', 1); return d;
+  };
+  const d = lama({}), w1 = createWorld(d, root), rev = w1.current().rev; assert.deepEqual(motor(w1).map(b => b.kind), ['matic', 'matic', 'bebek', 'bebek']); assert.equal(new Set(motor(w1).map(b => b.style.wall)).size, 4); validLayout(w1.current().layout);
+  assert.equal(createWorld(d, root).current().rev, rev);
+  assert.deepEqual(motor(createWorld(lama({ x: 27 }), root)).map(b => [b.x, b.kind]), [[27, undefined], [29.9, undefined], [31.1, undefined]]);
+});

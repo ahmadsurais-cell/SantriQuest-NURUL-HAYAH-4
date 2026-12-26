@@ -1614,50 +1614,74 @@
   },
   {
    "id": "gz_motor_1",
-   "name": "Sepeda Motor",
+   "name": "Motor Matic Putih",
    "type": "motor",
-   "x": 28.7,
-   "z": 16.4,
+   "x": 28.4,
+   "z": 16.5,
    "w": 0.75,
    "d": 1.9,
    "h": 1.1,
-   "rot": 168,
+   "rot": 172,
    "label": false,
    "sure": true,
+   "kind": "matic",
    "style": {
-    "wall": "#23262b"
+    "wall": "#ffffff",
+    "trim": "#1d1f22"
    }
   },
   {
    "id": "gz_motor_2",
-   "name": "Sepeda Motor",
+   "name": "Motor Matic Merah",
    "type": "motor",
-   "x": 29.9,
-   "z": 16.7,
+   "x": 29.5,
+   "z": 16.6,
    "w": 0.75,
    "d": 1.9,
    "h": 1.1,
    "rot": 175,
    "label": false,
    "sure": true,
+   "kind": "matic",
    "style": {
-    "wall": "#9b2a2c"
+    "wall": "#b9141a",
+    "trim": "#1d1f22"
    }
   },
   {
    "id": "gz_motor_3",
-   "name": "Sepeda Motor",
+   "name": "Motor Bebek Hitam Merah",
    "type": "motor",
-   "x": 31.1,
+   "x": 30.6,
    "z": 16.5,
    "w": 0.75,
    "d": 1.9,
    "h": 1.1,
-   "rot": 170,
+   "rot": 172,
    "label": false,
    "sure": true,
+   "kind": "bebek",
    "style": {
-    "wall": "#e3e6e8"
+    "wall": "#17181b",
+    "trim": "#c4161c"
+   }
+  },
+  {
+   "id": "gz_motor_4",
+   "name": "Motor Bebek Hitam",
+   "type": "motor",
+   "x": 31.7,
+   "z": 16.6,
+   "w": 0.75,
+   "d": 1.9,
+   "h": 1.1,
+   "rot": 175,
+   "label": false,
+   "sure": true,
+   "kind": "bebek",
+   "style": {
+    "wall": "#141517",
+    "trim": "#2b2e33"
    }
   },
   {

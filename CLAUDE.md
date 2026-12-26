@@ -53,7 +53,7 @@ Tahap 1 (Pondasi) dibuat 26 Desember 2026:
 - `web/pondok.js` menggambar bendanya dan Tombol Aksi (tombol F di komputer). Peta memanggilnya lewat `SQ.kait`; tanpa server semuanya kosong dan peta tetap seperti biasa.
 - Tombol Aksi dipakai bersama lewat `kait.aksi(fn)` di `sumber/template.html`: pintu, benda pondok, dan misi menjadi satu tombol besar, sisanya pilihan kecil di sampingnya. Jangan menambah tombol besar baru di layar bermain.
 - Tingkat sengaja lama: 100 XP per hari, Tingkat 10 paling cepat 62 hari, dan status berubah sedikit demi sedikit. Jangan dipercepat tanpa permintaan Ahmad.
-- Motor bisa dikendarai. Santri dan OSPEN **wajib** mendapat izin Asatidz atau Mudir lebih dulu; dijaga uji "KUNCI motor" di `server/test/pondok.test.js`.
+- Motor bisa dikendarai. Bentuknya rancangan sendiri (`matic` dan `bebek` di `sumber/kompleks.js`): jangan memakai nama, logo, atau bentuk persis motor merek tertentu. Santri dan OSPEN **wajib** mendapat izin Asatidz atau Mudir lebih dulu; dijaga uji "KUNCI motor" di `server/test/pondok.test.js`.
 - Hadiah kerja pondok berhenti pada jam sekolah (`HARI_SEKOLAH`, bawaan Senin sampai Sabtu; isi `-` saat libur) dan pukul 21.30 sampai 04.00.
 - Yang sengaja belum ada: Lemari dan ganti pakaian, sandal yang bisa dipakai orang lain, mengangkat berdua, papan piket, dan suara. Teks doa belum ditampilkan karena menunggu pemeriksaan Asatidz (aturan 11).
 

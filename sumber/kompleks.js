@@ -177,14 +177,97 @@ root.buatKompleks = function (THREE, ringan) {
 
   // ---------- perabot dan aset di sekitarnya ----------
   const sederhana = buat => (b, g) => { const K = new Kumpul(), st = b.style || {}, top = buat(K, b, st, g); K.jadi(R.padat, g, true); g.userData.top = top || b.h + 0.6; };
-  /** Sepeda motor bebek; muka motor ke arah depan aset. Ukuran dasar 0,75 x 1,9 x 1,1 m. */
+  /* Sepeda motor: matic berpijakan rata (`kind: 'matic'`) atau bebek. Rancangan sendiri, tanpa merek. Muka motor ke arah +z; ukuran dasar 0,75 x 1,9 x 1,1 m.
+     `style.wall` warna bodi, `style.trim` warna lis. Letak jok, setang, dan pijakan sama untuk keduanya, supaya pas dengan sikap pengendara di tokoh.js. */
+  const cat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#4a4a4a', emissive: '#121314' });
+  /** Kulit halus lewat beberapa penampang. Tiap penampang: [z, y, lebar, tebal, warna?]; tebalnya tegak lurus arah jalur, sudutnya membulat menurut `e`. */
+  function kulit(K, kasar, warna, e, x0, M) {
+    // penampang antara dihaluskan dengan lengkung, supaya bodinya tidak bersegi-segi
+    const jalur = []; for (let i = 0; i < kasar.length; i++) { jalur.push(kasar[i]); if (i === kasar.length - 1 || kasar.length < 3) continue; const a = kasar[Math.max(0, i - 1)], d = kasar[i + 1], f = kasar[Math.min(kasar.length - 1, i + 2)], q = kasar[i]; for (const t of [1 / 3, 2 / 3]) jalur.push([0, 1, 2, 3].map(k => { const v = 0.5 * (2 * q[k] + (d[k] - a[k]) * t + (2 * a[k] - 5 * q[k] + 4 * d[k] - f[k]) * t * t + (3 * q[k] - a[k] - 3 * d[k] + f[k]) * t * t * t); return k > 1 ? Math.max(v, Math.min(q[k], d[k])) : v; })); }
+    const m = M || 16, N = jalur.length, V = [], c = new THREE.Color(), b = K.p.length / 3, W = m + 1;
+    jalur.forEach(([z, y, w, h], i) => {
+      const p = jalur[Math.max(0, i - 1)], q = jalur[Math.min(N - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nz = -(q[1] - p[1]) / l, ny = (q[0] - p[0]) / l;
+      for (let j = 0; j <= m; j++) { const t = j / m * PUTAR, C = Math.cos(t), S = Math.sin(t), u = Math.sign(C) * Math.pow(Math.abs(C), 2 / (e || 2.6)) * w / 2, v = Math.sign(S) * Math.pow(Math.abs(S), 2 / (e || 2.6)) * h / 2; V.push([(x0 || 0) + u, y + ny * v, z + nz * v]); }
+    });
+    const at = (i, j) => V[i * W + (j + m) % m], kali = (a, d) => [a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]], kurang = (a, d) => [a[0] - d[0], a[1] - d[1], a[2] - d[2]];
+    const taruh = (p, n, w) => { const l = Math.hypot(...n) || 1, k = 0.9 + 0.1 * (n[1] / l * 0.5 + 0.5); c.set(w); K.p.push(p[0], p[1] - K.y0, p[2]); K.n.push(n[0] / l, n[1] / l, n[2] / l); K.c.push(c.r * k, c.g * k, c.b * k); K.u.push(0, 0); };
+    for (let i = 0; i < N; i++) for (let j = 0; j <= m; j++) taruh(at(i, j), kali(kurang(at(i, j + 1), at(i, j - 1)), kurang(at(Math.min(N - 1, i + 1), j), at(Math.max(0, i - 1), j))).map(v => -v), jalur[i][4] || warna);
+    // arah muka segitiga mengikuti arah keluar kulitnya
+    for (let i = 0; i < N - 1; i++) for (let j = 0; j < m; j++) { const a = b + i * W + j, d = a + W; K.i.push(a, d, a + 1, a + 1, d, d + 1); }
+    for (const [i, s] of [[0, 1], [N - 1, -1]]) { const [z, y] = jalur[i], r = jalur[i ? N - 2 : 1], t = [0, y - r[1], z - r[0]], o = K.p.length / 3; taruh([x0 || 0, y, z], t, jalur[i][4] || warna); for (let j = 0; j <= m; j++) taruh(at(i, j), t, jalur[i][4] || warna); for (let j = 0; j < m; j++) if (s > 0) K.i.push(o, o + 1 + j, o + 2 + j); else K.i.push(o, o + 2 + j, o + 1 + j); }
+  }
+  /** Cincin bulat halus (ban, pelek) dengan sumbu x. */
+  function cincin(K, x, y, z, r, t, warna, n, e) {
+    const N = n || 28, m = 8, b = K.p.length / 3, c = new THREE.Color(warna); for (let i = 0; i <= N; i++) for (let j = 0; j <= m; j++) { const a = i / N * PUTAR, q = j / m * PUTAR, u = Math.cos(q), v = Math.sin(q), R = r + u * t, k = 0.86 + 0.14 * Math.sin(a) * u; K.p.push(x + v * t * (e || 1), y - K.y0 + Math.sin(a) * R, z + Math.cos(a) * R); K.n.push(v, Math.sin(a) * u, Math.cos(a) * u); K.c.push(c.r * k, c.g * k, c.b * k); K.u.push(0, 0); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < m; j++) { const p = b + i * (m + 1) + j, q = p + m + 1; K.i.push(p, p + 1, q, p + 1, q + 1, q); }
+  }
+  /** Roda: ban, pelek, cakram, dan jari-jari (`palang` = pelek palang, selain itu jari-jari kawat). */
+  function roda(K, z, r, t, pelek, palang) {
+    const p = Math.PI * 2, k = '#17181a'; cincin(K, 0, r, z, r - t, t, k, 32, palang ? 1.15 : 1); cincin(K, 0, r, z, r - t * 2 + 0.004, 0.013, pelek, 28, 2.2); K.batang([-0.075, r, z], [0.075, r, z], 0.035, 0.035, '#55595e', 10);
+    const R0 = r - t * 2 + 0.004; for (let i = 0; i < (palang || 12); i++) { const a = i / (palang || 12) * p + 0.3, q = a + (palang ? 0.16 : 0); K.batang([palang ? 0 : (i % 2 ? 0.03 : -0.03), r + Math.sin(a) * 0.03, z + Math.cos(a) * 0.03], [0, r + Math.sin(q) * R0, z + Math.cos(q) * R0], palang ? 0.017 : 0.0035, palang ? 0.013 : 0.0035, pelek, palang ? 6 : 3); }
+  }
+  /** Setang, kaca spion, dan tuas rem; pegangannya di x ±0,3, y 1,02, z 0,3. */
+  function setang(K) {
+    const k = '#1a1b1e'; for (const s of [-1, 1]) {
+      K.batang([s * 0.06, 0.99, 0.35], [s * 0.24, 1.02, 0.32], 0.012, 0.012, '#3a3d41', 7); K.batang([s * 0.23, 1.02, 0.322], [s * 0.36, 1.02, 0.295], 0.019, 0.019, k, 9); K.gumpal(s * 0.365, 1.02, 0.294, 0.014, 0.022, 0.022, '#8d9399', 8, 6); K.gumpal(s * 0.21, 1.022, 0.335, 0.035, 0.026, 0.03, k, 8, 6); K.batang([s * 0.2, 1.015, 0.36], [s * 0.33, 1.0, 0.345], 0.006, 0.005, '#a9afb5', 5);
+      K.batang([s * 0.19, 1.03, 0.34], [s * 0.25, 1.17, 0.36], 0.007, 0.006, k, 6); K.gumpal(s * 0.285, 1.19, 0.362, 0.062, 0.036, 0.018, k, 12, 8); K.gumpal(s * 0.285, 1.19, 0.351, 0.053, 0.029, 0.012, '#a9c0cc', 12, 8);
+    }
+  }
+  function matic(K, H, c, t) {
+    const k = '#1b1c1f', ab = '#4a4e53', terang = '#eef6fb';
+    for (const z of [-0.63, 0.63]) roda(H, z, 0.285, 0.052, '#aeb4ba', 5);
+    // rangka bawah, mesin, saringan udara, dan knalpot
+    kulit(H, [[-0.72, 0.3, 0.09, 0.13], [-0.5, 0.31, 0.12, 0.2], [-0.2, 0.31, 0.13, 0.2], [-0.05, 0.3, 0.1, 0.12]], ab, 3, -0.135); kulit(H, [[-0.62, 0.44, 0.08, 0.1], [-0.42, 0.46, 0.11, 0.15], [-0.22, 0.45, 0.09, 0.12]], k, 3, -0.15); H.gumpal(0.03, 0.31, -0.16, 0.13, 0.12, 0.16, '#5c6167', 12, 8);
+    H.batang([0.08, 0.22, -0.1], [0.15, 0.24, -0.34], 0.018, 0.022, '#6b7076', 8); kulit(H, [[-0.32, 0.27, 0.05, 0.06], [-0.4, 0.29, 0.1, 0.13], [-0.74, 0.37, 0.115, 0.15], [-0.86, 0.4, 0.09, 0.11]], k, 2.3, 0.165); H.gumpal(0.165, 0.405, -0.865, 0.032, 0.036, 0.012, '#9aa0a6', 10, 6); kulit(H, [[-0.46, 0.335, 0.02, 0.09], [-0.72, 0.4, 0.02, 0.1]], '#8f959b', 3, 0.226);
+    H.batang([0.1, 0.33, -0.62], [0.11, 0.62, -0.5], 0.02, 0.02, '#c9cdd1', 8);
+    // bodi belakang: meruncing ke atas, dengan lis gelap di bawahnya
+    kulit(K, [[0.05, 0.47, 0.2, 0.3], [-0.04, 0.5, 0.27, 0.36], [-0.2, 0.555, 0.315, 0.34], [-0.42, 0.62, 0.32, 0.27], [-0.62, 0.68, 0.27, 0.2], [-0.8, 0.735, 0.18, 0.13], [-0.95, 0.79, 0.07, 0.05]], c, 2.9, 0, 20);
+    for (const s of [-1, 1]) { kulit(K, [[0.02, 0.36, 0.05, 0.08], [-0.2, 0.42, 0.05, 0.13], [-0.45, 0.51, 0.05, 0.11], [-0.7, 0.62, 0.04, 0.05]], t, 2.6, s * 0.135); kulit(K, [[-0.12, 0.6, 0.012, 0.03], [-0.36, 0.655, 0.014, 0.045], [-0.62, 0.7, 0.012, 0.02]], campur(c, '#000000', 0.22), 2.4, s * 0.158); }
+    // jok bertingkat, pegangan, lampu belakang, dan spatbor
+    kulit(H, [[0.05, 0.665, 0.12, 0.04], [-0.02, 0.695, 0.2, 0.085], [-0.18, 0.725, 0.27, 0.1], [-0.36, 0.755, 0.28, 0.1], [-0.5, 0.8, 0.25, 0.1], [-0.68, 0.825, 0.2, 0.085], [-0.78, 0.825, 0.12, 0.04]], '#202125', 3.2, 0, 18);
+    for (const s of [-1, 1]) H.batang([s * 0.1, 0.79, -0.62], [s * 0.085, 0.86, -0.88], 0.014, 0.014, k, 7); H.batang([-0.085, 0.86, -0.88], [0.085, 0.86, -0.88], 0.014, 0.014, k, 7);
+    kulit(H, [[-0.86, 0.745, 0.17, 0.05], [-0.93, 0.76, 0.13, 0.05], [-0.965, 0.775, 0.06, 0.025]], '#d3262b', 2.6); kulit(H, [[-0.8, 0.66, 0.12, 0.04], [-0.92, 0.58, 0.11, 0.025], [-0.99, 0.45, 0.09, 0.02]], k, 3); H.kotak(0, 0.5, -0.985, 0.16, 0.07, 0.008, '#26282b', 0, null, 1);
+    // pijakan kaki rata
+    kulit(H, [[0.42, 0.235, 0.3, 0.05], [0.2, 0.235, 0.34, 0.055], [0.0, 0.245, 0.3, 0.06], [-0.08, 0.27, 0.22, 0.06]], '#25272a', 5); for (const s of [-1, 1]) { kulit(K, [[0.44, 0.27, 0.05, 0.1], [0.2, 0.215, 0.05, 0.085], [-0.02, 0.25, 0.05, 0.12], [-0.12, 0.33, 0.04, 0.1]], c, 2.8, s * 0.165); for (let i = 0; i < 3; i++) H.kotak(s * (0.05 + i * 0.045), 0.262, 0.18, 0.018, 0.006, 0.28, '#3b3e42', 0, null, 1); }
+    // tameng depan: sisi dalam gelap, sisi luar berwarna dengan dagu lancip
+    kulit(H, [[0.42, 0.24, 0.2, 0.08], [0.405, 0.45, 0.3, 0.09], [0.36, 0.7, 0.33, 0.1], [0.32, 0.88, 0.22, 0.09]], '#25272a', 3.2, 0, 18);
+    kulit(K, [[0.5, 0.27, 0.09, 0.07], [0.51, 0.39, 0.23, 0.12], [0.5, 0.54, 0.36, 0.15], [0.455, 0.69, 0.43, 0.15], [0.4, 0.82, 0.35, 0.13], [0.36, 0.93, 0.19, 0.08]], c, 2.5, 0, 22);
+    // muka: panel gelap di tengah, dua lampu serong, dan lampu siang di bawahnya
+    kulit(H, [[0.568, 0.4, 0.05, 0.03], [0.572, 0.52, 0.11, 0.04], [0.54, 0.66, 0.15, 0.04], [0.48, 0.8, 0.09, 0.03]], t, 2.6);
+    for (const s of [-1, 1]) { H.batang([s * 0.05, 0.6, 0.578], [s * 0.185, 0.715, 0.485], 0.03, 0.018, k, 8); H.batang([s * 0.055, 0.608, 0.592], [s * 0.176, 0.71, 0.503], 0.019, 0.01, terang, 8); H.batang([s * 0.1, 0.5, 0.56], [s * 0.15, 0.6, 0.53], 0.007, 0.007, '#f3a53a', 6); }
+    H.batang([0, 0.84, 0.375], [0, 0.99, 0.345], 0.05, 0.045, k, 10);
+    // batok setang, spatbor depan, dan garpu
+    kulit(K, [[0.43, 0.955, 0.14, 0.05], [0.4, 0.985, 0.24, 0.075], [0.35, 1.0, 0.26, 0.07], [0.3, 0.995, 0.18, 0.04]], c, 2.6, 0, 18); kulit(H, [[0.335, 1.028, 0.15, 0.03], [0.285, 1.01, 0.15, 0.04]], '#17181b', 3); H.kotak(0, 1.028, 0.315, 0.1, 0.018, 0.04, '#7fa3b3', 0, null, 1);
+    kulit(K, [[0.44, 0.5, 0.11, 0.03], [0.49, 0.565, 0.125, 0.035], [0.57, 0.612, 0.13, 0.04], [0.7, 0.605, 0.12, 0.035], [0.82, 0.53, 0.09, 0.028], [0.9, 0.42, 0.04, 0.02]], c, 2.6);
+    for (const s of [-1, 1]) { H.batang([s * 0.075, 0.285, 0.63], [s * 0.065, 0.62, 0.5], 0.019, 0.021, k, 8); } H.batang([0.082, 0.285, 0.63], [0.088, 0.285, 0.63], 0.095, 0.095, '#a4aab0', 16);
+    H.batang([-0.12, 0.2, -0.06], [-0.27, 0.01, -0.02], 0.011, 0.011, '#6f757b', 6); setang(H);
+  }
+  function bebek(K, H, c, t) {
+    const k = '#1b1c1f', ab = '#6a6f75', perak = '#b4babf';
+    for (const z of [-0.62, 0.62]) roda(H, z, 0.295, 0.036, perak, 0);
+    // rangka, mesin rebah bersirip, rantai, dan knalpot panjang
+    H.batang([0, 0.74, 0.34], [0, 0.44, 0.02], 0.045, 0.045, k, 9); H.gumpal(0, 0.33, 0.0, 0.12, 0.115, 0.15, ab, 14, 9); H.gumpal(0.1, 0.325, -0.02, 0.045, 0.095, 0.1, perak, 12, 8); H.gumpal(-0.1, 0.325, -0.02, 0.045, 0.09, 0.1, '#4d5156', 12, 8);
+    H.batang([0, 0.345, 0.08], [0, 0.4, 0.25], 0.06, 0.06, ab, 10); for (let i = 0; i < 6; i++) { const u = i / 5; H.batang([0, 0.355 + u * 0.035, 0.11 + u * 0.11], [0, 0.3585 + u * 0.035, 0.121 + u * 0.11], 0.077, 0.077, perak, 12); }
+    kulit(H, [[-0.02, 0.33, 0.02, 0.09], [-0.62, 0.295, 0.02, 0.1]], k, 4, -0.115); H.batang([0.09, 0.27, 0.2], [0.13, 0.2, 0.02], 0.016, 0.016, perak, 8); H.batang([0.13, 0.2, 0.02], [0.145, 0.225, -0.32], 0.017, 0.02, perak, 8); kulit(H, [[-0.28, 0.22, 0.045, 0.05], [-0.4, 0.245, 0.08, 0.09], [-0.86, 0.36, 0.095, 0.105], [-0.92, 0.375, 0.06, 0.07]], k, 2.1, 0.155); kulit(H, [[-0.44, 0.27, 0.014, 0.06], [-0.76, 0.35, 0.014, 0.07]], perak, 3, 0.204);
+    for (const s of [-1, 1]) { H.batang([s * 0.09, 0.32, -0.6], [s * 0.105, 0.62, -0.46], 0.014, 0.014, perak, 7); H.batang([s * 0.093, 0.36, -0.582], [s * 0.102, 0.55, -0.493], 0.027, 0.024, t, 9); H.batang([s * 0.06, 0.24, 0.12], [s * 0.24, 0.265, 0.13], 0.011, 0.011, perak, 6); H.batang([s * 0.15, 0.27, 0.13], [s * 0.25, 0.27, 0.13], 0.02, 0.02, k, 8); }
+    // bodi: punggung tengah yang rendah, sayap belakang meruncing, dan lis
+    kulit(K, [[0.36, 0.72, 0.12, 0.13], [0.24, 0.6, 0.13, 0.15], [0.1, 0.52, 0.15, 0.17], [-0.06, 0.52, 0.2, 0.2], [-0.24, 0.57, 0.27, 0.22], [-0.46, 0.63, 0.27, 0.19], [-0.68, 0.7, 0.2, 0.14], [-0.86, 0.765, 0.1, 0.07]], c, 2.7, 0, 18);
+    for (const s of [-1, 1]) { kulit(K, [[-0.08, 0.5, 0.012, 0.03], [-0.28, 0.555, 0.014, 0.075], [-0.5, 0.635, 0.014, 0.065], [-0.74, 0.725, 0.012, 0.015]], t, 2.4, s * 0.137); kulit(K, [[-0.02, 0.4, 0.03, 0.06], [-0.2, 0.44, 0.035, 0.1], [-0.42, 0.52, 0.03, 0.07]], campur(c, '#ffffff', 0.08), 2.5, s * 0.115); }
+    // tameng kaki: dua sayap di kiri dan kanan, terbuka di tengah
+    for (const s of [-1, 1]) { kulit(K, [[0.33, 0.3, 0.05, 0.03], [0.39, 0.42, 0.13, 0.04], [0.42, 0.58, 0.16, 0.05], [0.415, 0.72, 0.14, 0.055], [0.38, 0.82, 0.08, 0.04]], c, 2.5, s * 0.145, 14); kulit(K, [[0.424, 0.42, 0.03, 0.012], [0.452, 0.58, 0.05, 0.012], [0.449, 0.72, 0.03, 0.012]], t, 2.5, s * 0.165, 10); H.batang([s * 0.2, 0.655, 0.44], [s * 0.15, 0.735, 0.445], 0.018, 0.012, '#f3a53a', 8); }
+    kulit(K, [[0.44, 0.56, 0.1, 0.05], [0.445, 0.68, 0.17, 0.07], [0.42, 0.8, 0.16, 0.08], [0.38, 0.9, 0.1, 0.06]], c, 2.5); kulit(H, [[0.474, 0.63, 0.07, 0.012], [0.476, 0.7, 0.1, 0.014], [0.462, 0.77, 0.07, 0.012]], k, 3);
+    H.batang([0, 0.84, 0.37], [0, 0.99, 0.35], 0.045, 0.045, k, 10);
+    // batok lampu bulat telur menyatu dengan setang
+    kulit(K, [[0.49, 0.965, 0.13, 0.1], [0.44, 0.985, 0.22, 0.14], [0.36, 1.005, 0.24, 0.11], [0.29, 1.01, 0.15, 0.05]], c, 2.4, 0, 18); H.gumpal(0, 0.965, 0.482, 0.075, 0.05, 0.03, '#f4f8fa', 14, 9); kulit(H, [[0.35, 1.062, 0.15, 0.02], [0.29, 1.036, 0.14, 0.03]], '#101113', 3); H.gumpal(0, 1.058, 0.315, 0.045, 0.008, 0.03, '#dfe4e6', 12, 5);
+    // jok, begel, lampu belakang, spatbor, dan garpu
+    kulit(H, [[0.02, 0.655, 0.13, 0.04], [-0.06, 0.695, 0.2, 0.08], [-0.24, 0.725, 0.25, 0.095], [-0.44, 0.76, 0.25, 0.1], [-0.64, 0.79, 0.2, 0.085], [-0.76, 0.795, 0.12, 0.04]], '#202125', 3.2, 0, 18); for (const s of [-1, 1]) H.batang([s * 0.12, 0.7, -0.52], [s * 0.09, 0.81, -0.86], 0.012, 0.012, perak, 7); H.batang([-0.09, 0.81, -0.86], [0.09, 0.81, -0.86], 0.012, 0.012, perak, 7);
+    kulit(H, [[-0.8, 0.72, 0.14, 0.08], [-0.88, 0.725, 0.11, 0.075], [-0.915, 0.73, 0.05, 0.04]], '#d3262b', 2.5); kulit(H, [[-0.66, 0.62, 0.12, 0.03], [-0.84, 0.59, 0.12, 0.025], [-0.95, 0.47, 0.1, 0.02], [-0.98, 0.4, 0.09, 0.016]], k, 3); H.kotak(0, 0.5, -0.965, 0.16, 0.07, 0.008, '#26282b', 0, null, 1);
+    kulit(K, [[0.33, 0.42, 0.08, 0.025], [0.42, 0.55, 0.1, 0.03], [0.55, 0.62, 0.11, 0.032], [0.7, 0.615, 0.1, 0.03], [0.84, 0.52, 0.08, 0.024], [0.9, 0.43, 0.05, 0.018]], c, 2.6); for (const s of [-1, 1]) H.batang([s * 0.07, 0.295, 0.62], [s * 0.065, 0.72, 0.42], 0.018, 0.022, perak, 8); H.batang([0.08, 0.295, 0.62], [0.086, 0.295, 0.62], 0.09, 0.09, '#a4aab0', 16);
+    H.batang([-0.1, 0.24, 0.0], [-0.26, 0.01, 0.04], 0.011, 0.011, perak, 6); setang(H);
+  }
   const motor = (b, g) => {
-    const K = new Kumpul(), c = (b.style || {}).wall || '#23262b', k = '#1a1c1f', p = '#b9c0c6', gelap = campur(c, '#000000', 0.3);
-    for (const z of [-0.62, 0.62]) { gelang(K, 0, 0.29, z, 0.24, 0.05, k); gelang(K, 0, 0.29, z, 0.18, 0.014, p, 14); for (let i = 0; i < 6; i++) { const a = i / 6 * PUTAR; K.batang([0, 0.29, z], [0, 0.29 + Math.sin(a) * 0.18, z + Math.cos(a) * 0.18], 0.01, 0.01, p, 4); } K.batang([-0.06, 0.29, z], [0.06, 0.29, z], 0.045, 0.045, '#60666c', 8); }
-    for (const s of [-1, 1]) { K.batang([s * 0.07, 0.29, 0.62], [s * 0.06, 0.82, 0.44], 0.02, 0.024, p, 7); K.batang([s * 0.09, 0.29, -0.62], [s * 0.1, 0.62, -0.5], 0.026, 0.02, '#c23b3b', 7); K.batang([0, 0.95, 0.4], [s * 0.3, 0.98, 0.3], 0.014, 0.014, p, 6); K.batang([s * 0.24, 0.975, 0.33], [s * 0.35, 0.985, 0.28], 0.024, 0.024, k, 7); K.batang([s * 0.2, 0.98, 0.34], [s * 0.26, 1.13, 0.36], 0.008, 0.008, k, 5); K.gumpal(s * 0.27, 1.16, 0.36, 0.055, 0.04, 0.015, '#2b2f34', 8, 5); K.kotak(s * 0.17, 0.2, 0.02, 0.14, 0.03, 0.06, k); }
-    K.gumpal(0, 0.84, 0.44, 0.13, 0.2, 0.12, c, 12, 8); K.gumpal(0, 0.86, 0.55, 0.075, 0.075, 0.035, '#f2f4f3', 10, 6); K.gumpal(0, 0.52, 0.32, 0.15, 0.27, 0.07, c, 12, 8); K.gumpal(0, 0.53, -0.32, 0.13, 0.15, 0.42, c, 12, 8); K.gumpal(0, 0.3, 0.02, 0.1, 0.12, 0.17, '#7b8187', 10, 6); K.kotak(0, 0.36, 0.05, 0.16, 0.09, 0.36, gelap);
-    K.gumpal(0, 0.69, -0.24, 0.125, 0.06, 0.42, k, 12, 6); K.gumpal(0, 0.62, -0.74, 0.07, 0.045, 0.05, '#d63a34', 8, 5); K.kotak(0, 0.42, -0.8, 0.17, 0.11, 0.01, '#101113', 0, null, 1); K.batang([0.14, 0.27, -0.1], [0.15, 0.36, -0.82], 0.028, 0.042, '#8f969c', 8); K.kotak(0, 0.6, 0.62, 0.11, 0.02, 0.34, c); K.batang([-0.1, 0.26, -0.05], [-0.26, 0.01, -0.02], 0.012, 0.012, '#8f969c', 5);
-    for (const s of [-1, 1]) K.batang([s * 0.07, 0.72, -0.5], [s * 0.05, 0.72, -0.8], 0.012, 0.012, p, 5); const o = K.jadi(R.padat, g, true); o.scale.set(b.w / 0.75, b.h / 1.1, b.d / 1.9); g.userData.top = b.h + 0.5;
+    const st = b.style || {}, m = b.kind === 'matic', c = st.wall || (m ? '#f2f3f3' : '#17181b'), t = st.trim || (m ? '#1d1f22' : '#c4161c'), K = new Kumpul(), H = new Kumpul(); (m ? matic : bebek)(K, H, c, t);
+    for (const [k, bahan] of [[K, cat], [H, R.padat]]) k.jadi(bahan, g, true).scale.set(b.w / 0.75, b.h / 1.1, b.d / 1.9); g.userData.top = b.h + 0.5;
   };
   /** Gerobak makanan putih beroda hitam. */
   const gerobak = sederhana((K, b, st) => {

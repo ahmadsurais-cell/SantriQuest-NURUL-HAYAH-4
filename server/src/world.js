@@ -156,6 +156,17 @@ function pasangPos(peta, repo) {
   return true;
 }
 
+/** Letak dan warna tiga motor lama di gazebo: [x, z, rot, warna]. */
+const MOTOR_LAMA = [[28.7, 16.4, 168, '#23262b'], [29.9, 16.7, 175, '#9b2a2c'], [31.1, 16.5, 170, '#e3e6e8']];
+/** Mengganti ketiga motor lama dengan dua matic dan dua bebek, bila ketiganya belum diubah Mudir. */
+function pasangMotor(peta, repo) {
+  const cari = (p, i) => p.buildings.find(b => b && b.id === 'gz_motor_' + i), lama = MOTOR_LAMA.map((_, i) => cari(peta, i + 1));
+  if (!lama.every((b, i) => { const [x, z, rot, warna] = MOTOR_LAMA[i]; return b && b.type === 'motor' && !b.kind && b.x === x && b.z === z && b.rot === rot && b.style?.wall === warna; })) return false;
+  lama.forEach((b, i) => Object.assign(b, cari(repo, i + 1)));
+  const baru = cari(repo, 4); if (!cari(peta, 4) && peta.buildings.length < LIMIT.buildings && !peta.buildings.some(b => !lama.includes(b) && b.solid !== false && b.type !== 'gazebo' && Math.hypot(b.x - baru.x, b.z - baru.z) < 1.2)) peta.buildings.push(baru);
+  return true;
+}
+
 export function createWorld(db, root) {
   const sql = db.raw;
   sql.exec(`
@@ -208,6 +219,12 @@ export function createWorld(db, root) {
     const CAT = 'Pos Security diperbarui sesuai video', peta = JSON.parse(q.latest.get().layout);
     if (Array.isArray(peta.buildings) && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)
       && pasangPos(peta, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')))) q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
+  }
+
+  {
+    const CAT = 'Motor diganti dua matic dan dua bebek', peta = JSON.parse(q.latest.get().layout);
+    if (Array.isArray(peta.buildings) && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)
+      && pasangMotor(peta, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')))) q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
   }
 
   const current = () => { const r = q.latest.get(); return { rev: r.rev, layout: JSON.parse(r.layout), at: r.at }; };
