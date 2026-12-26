@@ -37,12 +37,12 @@ export function loadConfig(env = process.env) {
     // Hapus otomatis data pemain yang tidak masuk selama sekian hari (0 = tidak pernah).
     retentionDays: number('DATA_RETENTION_DAYS', 0, v => Number.isFinite(v) && v >= 0),
     // Karakter pemain yang sedang tidak bermain: paling banyak sekian per dunia (0 = dimatikan), dari yang masuk dalam sekian hari terakhir.
-    // Letak pondok dipakai untuk menghitung waktu shalat (karakter menuju masjid). Bawaan: Luragung, Kuningan.
+    // Letak pondok dipakai untuk menghitung waktu shalat (karakter menuju masjid). Bawaan: letak NURUL HAYAH 4 dari Ahmad Surais (26 Des 2026).
     bots: {
       max: number('BOT_MAX_PER_WORLD', 20, v => Number.isInteger(v) && v >= 0 && v <= 100),
       days: number('BOT_DAYS', 7, v => Number.isFinite(v) && v > 0 && v <= 365),
-      lat: number('PONDOK_LAT', -6.99, v => Number.isFinite(v) && Math.abs(v) <= 66),
-      lon: number('PONDOK_LON', 108.63, v => Number.isFinite(v) && Math.abs(v) <= 180)
+      lat: number('PONDOK_LAT', -7.030996, v => Number.isFinite(v) && Math.abs(v) <= 66),
+      lon: number('PONDOK_LON', 108.631725, v => Number.isFinite(v) && Math.abs(v) <= 180)
     }
   };
   config.redirect = `${publicUrl}/masuk`;

@@ -145,7 +145,9 @@ export function createRealtime(config, db) {
     if (m.t === 'gerak') {
       const x = num(m.x, -LIMIT_X, LIMIT_X), z = num(m.z, -LIMIT_Z, LIMIT_Z), d = num(m.d, -1e3, 1e3);
       if (x === null || z === null || d === null) return;
-      const jauh = Math.min(10, Math.hypot(x - c.x, z - c.z)); pondok.gerak(c, m, jauh);
+      const jarak = Math.hypot(x - c.x, z - c.z), jauh = Math.min(10, jarak); pondok.gerak(c, m, jauh);
+      // Pindah lewat Daftar Tempat terlihat sebagai lompatan; misi kunjungan baru dihitung setelah berjalan lagi 15 meter.
+      if (jarak > 12) c.lompat = 15; else if (c.lompat > 0) c.lompat -= jarak;
       c.walked = (c.walked || 0) + jauh;   // lompatan jauh tidak dihitung sebagai berjalan jauh
       c.x = Math.round(x * 100) / 100; c.z = Math.round(z * 100) / 100; c.d = Math.round(d * 100) / 100; c.m = m.m ? 1 : 0;
       c.l = m.l === 1 || m.l === 2 ? m.l : 0;   // tingkat di gedung bertangga: 0 lantai bawah, 1 lantai atas, 2 di tangga
@@ -288,6 +290,8 @@ export function createRealtime(config, db) {
     notifyCan(what, obj) { for (const w of WORLDS) for (const c of worlds[w].values()) if (can(c.me.role, what)) c.send(obj); },
     /** Posisi terakhir pemain yang sedang tersambung, untuk memeriksa misi kunjungan. */
     positionOf(id) { for (const w of WORLDS) { const c = worlds[w].get(id); if (c) return { x: c.x, z: c.z, world: w }; } return null; },
+    /** Pemain baru saja pindah langsung lewat Daftar Tempat dan belum berjalan lagi. */
+    baruPindah(id) { return connsOf(id).some(c => c.lompat > 0); },
     /** Peran atau sisi pemain diubah Mudir: sambungannya ditutup supaya klien masuk lagi dengan peran, izin, dan dunia yang baru. */
     refresh(id) { for (const c of connsOf(id)) kick(c, CLOSE.role, 'Peran atau sisimu diubah Mudir. Menyambung ulang…'); bots.refresh(); },
     /** Pemain dihapus (hapus data sendiri atau batas penyimpanan): sambungan ditutup dan pesannya dibuang dari riwayat di memori. */

@@ -25,16 +25,19 @@ Cara masuk ini dikunci atas permintaan Ahmad Surais (24 Desember 2026) dan harus
 | `server/` | Server game SantriQuest: masuk dengan Carios, peran, putra dan putri. Lihat `server/README.md`. |
 | `asset-kit/` | 85 file `.glb`: peta lengkap, 23 gedung NURUL HAYAH 4, 29 jenis aset, 25 karakter bergerak, dan 7 benda. Lihat `asset-kit/README.md`. |
 | `android/` | Proyek aplikasi Android (WebView) yang membuka server game, dengan Masuk dengan Carios. Lihat `android/README.md`. |
-| `web/` | Lobi game (halaman masuk, panel Mudir) dan `avatar.js`, `main-bareng.js`, `misi.js`, `bangun.js`, dan `pondok.js` (Tombol Aksi, Tas, dan status) untuk peta, `kelola.js` untuk misi. |
+| `web/` | Lobi game (halaman masuk, panel Mudir) dan `avatar.js`, `main-bareng.js`, `misi.js`, `bangun.js`, dan `pondok.js` (benda pondok, motor dan izinnya, Tas, dan status) untuk peta, `kelola.js` untuk misi. |
 | `aturan/` | Aturan dan konsep SantriQuest: tiga belas aturan dasar, interaksi, fitur RPG, dan tahap pengerjaannya. Ringkasannya di `CLAUDE.md`. |
 | `sumber/` | `karakter.js` dan `tokoh.js` (karakter 3D di peta), `ruangan.js` (bagian dalam gedung yang bisa dimasuki; tambah gedung lewat `DENAH`), `aset.js` (masjid, tanaman, dan aset halaman), `kompleks.js` (gazebo, bentuk luar Al-Ghozaly, kamar mandi dan tempat wudhu), `ghozaly.js` (kedua lantai Al-Ghozaly, tangganya, dan perabot asrama), `pos.js` (Pos Security), `bentuk.js` (bentuk dan gambar permukaan bersama), `ekspor-karakter/` (membuat karakter `.glb`), `ekspor-glb/` (membuat gedung dan aset `.glb`), `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
 
 ## Fitur peta 3D (versi 4)
 - Jelajah dengan joystick, WASD, atau ketuk tanah. Shift untuk lari.
-- POV 360 derajat: geser layar kanan atau seret mouse, tombol putar, Q dan E. Tombol **POV Mata** untuk pandangan orang pertama.
+- POV 360 derajat: geser layar kanan atau seret mouse, tombol putar, Q dan E. **Pandangan Mata** di Menu untuk pandangan orang pertama.
 - Peta Atas yang bisa diputar, Daftar Tempat, dan peta mini. Nama tempat tidak ditulis di layar saat bermain; labelnya hanya muncul di Mode Edit.
 - **Gedung yang bisa dimasuki**: Gedung Multimedia, Masjid, Marhalah Al-Ghozaly (dua lantai), Pos Security, Gazebo, serta dua kamar mandi dan tempat wudhu. Marhalah hanya terbuka untuk pemain di dunia yang sama; ruang Mudir dan ruang Ustadz hanya untuk peran itu.
-- **Pagi, siang, sore, dan malam**: cahaya peta mengikuti jam pondok (WIB). Pagi matahari dari timur, sore keemasan dari barat, malam biru gelap dengan lampu taman menyala. Bagian hari dan jamnya tampil di pojok kiri atas. Mode Edit selalu memakai cahaya siang.
+- **Pagi, siang, sore, dan malam**: cahaya peta mengikuti jam pondok (WIB). Pagi matahari dari timur, sore keemasan dari barat, malam biru gelap dengan lampu taman menyala. Bagian hari dan jamnya tampil di Menu. Mode Edit selalu memakai cahaya siang.
+- **Benda yang bisa dipakai** (saat bermain di server): kursi, meja, komputer, air minum, alat mandi, sapu, sandal, kasur, dan lainnya lewat satu tombol Aksi. Satu benda hanya untuk satu pemain.
+- **Motor yang bisa dikendarai**: santri dan OSPEN meminta izin guru lebih dulu; Asatidz dan Mudir menjawabnya dari dalam game.
+- **Tombol layar yang ringkas**: Menu, status, peta mini, joystick, Lari, Obrol, dan satu tombol Aksi. Ukuran, tembus pandang, dan letak untuk tangan kiri diatur di Menu, bagian Pengaturan.
 - **Mode Edit**: ubah, tambah (29 jenis aset, termasuk Ruang Kosong), salin, dan hapus aset; gambar jalan dan pagar; tanam pohon; batalkan dan ulangi.
 - **Setiap pohon bisa disunting**: ketuk pohon dengan alat Pilih untuk menggeser, mengubah jenis dan ukuran, menyalin, atau menghapusnya. Barisan cemara dan mangga di lapangan kini pohon biasa yang juga bisa disunting.
 - Menu **Berkas**: unduh file HTML peta hasil edit, denah 2D (PNG), simpan atau buka JSON.

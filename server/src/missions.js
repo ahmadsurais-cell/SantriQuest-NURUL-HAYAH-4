@@ -9,11 +9,13 @@ export const BADGES = [
   { id: 'bintang_kuis', name: 'Bintang Kuis', desc: '3 kuis dengan nilai sempurna', test: s => s.perfect >= 3 },
   { id: 'penjelajah', name: 'Penjelajah Pondok', desc: 'Mengunjungi 8 tempat', test: s => s.visited >= 8 },
   { id: 'poin_100', name: '100 Poin', desc: 'Mengumpulkan 100 poin', test: s => s.points >= 100 },
-  { id: 'poin_500', name: '500 Poin', desc: 'Mengumpulkan 500 poin', test: s => s.points >= 500 }
+  { id: 'semua_misi', name: 'Tuntas', desc: 'Menyelesaikan semua misi yang tersedia', test: s => s.total > 0 && s.done >= s.total }
 ];
 
 /** Kuis dihitung selesai bila nilai terbaiknya minimal separuh soal benar; kunjungan selesai begitu tercatat. */
 export const PASS_RATIO = 0.5;
+/** Poin kuis berkurang sepersepuluh untuk setiap pengulangan, paling rendah tujuh persepuluh, supaya kuis dikerjakan sungguh-sungguh sejak awal. */
+export const nilaiUlang = kali => Math.max(0.7, 1 - 0.1 * kali);
 /** Batas untuk misi usulan OSPEN: poin tiap misi, dan jumlah usulan yang boleh menunggu sekaligus. */
 export const PROPOSAL_MAX_POINTS = 10, PROPOSAL_MAX_PENDING = 10;
 
@@ -95,6 +97,8 @@ const SEED = [
     .map(([building, n]) => ({ building, title: `Kenali Pondok: ${n}`, kind: 'kunjungi', points: 5, world: 'semua', questions: [] }))
 ];
 
+const KUNJUNGAN = [['multimedia', 'Gedung Multimedia'], ['lap_sekolah', 'Lapangan Sekolah'], ['lap_upacara', 'Lapangan Upacara'], ['diniyah1', 'Ruang Kelas Diniyah'], ['diniyah2', 'Ruang Kelas Diniyah 2'], ['pos', 'Pos Security']];
+
 /** `source` adalah Map tempat, atau fungsi yang mengembalikan Map tempat terbaru (mengikuti peta resmi). */
 export function createMissions(db, source, mudirUsernames) {
   const current = typeof source === 'function' ? source : () => source;
@@ -124,6 +128,12 @@ export function createMissions(db, source, mudirUsernames) {
     for (const m of SEED) if (places.has(m.building)) ins.run(m.building, m.title, m.kind, JSON.stringify(m.questions), m.points, m.world, now, now);
     sql.prepare("INSERT INTO meta (key, value) VALUES ('seeded', '1')").run();
   }
+  // Kunjungan tambahan (26 Des 2026), supaya lencana Penjelajah Pondok bisa didapat. Ditambahkan sekali saja, juga untuk server yang datanya sudah ada.
+  if (!sql.prepare("SELECT 1 FROM meta WHERE key = 'kunjungan2'").get()) {
+    const now = Date.now(), ada = sql.prepare("SELECT 1 FROM missions WHERE building = ? AND kind = 'kunjungi'"), ins = sql.prepare("INSERT INTO missions (building, title, kind, questions, points, world, created_by, created_at, updated_at) VALUES (?, ?, 'kunjungi', '[]', 5, 'semua', NULL, ?, ?)");
+    for (const [b, n] of KUNJUNGAN) if (places.has(b) && !ada.get(b)) ins.run(b, `Kenali Pondok: ${n}`, now, now);
+    sql.prepare("INSERT INTO meta (key, value) VALUES ('kunjungan2', '1')").run();
+  }
   const q = {
     active: sql.prepare("SELECT * FROM missions WHERE active = 1 AND status = 'aktif' ORDER BY building, id"),
     pending: sql.prepare(`SELECT m.*, p.name AS author FROM missions m LEFT JOIN players p ON p.id = m.created_by
@@ -136,7 +146,7 @@ export function createMissions(db, source, mudirUsernames) {
     update: sql.prepare('UPDATE missions SET building = ?, title = ?, kind = ?, questions = ?, points = ?, world = ?, updated_at = ?, status = COALESCE(?, status) WHERE id = ? RETURNING *'),
     retire: sql.prepare('UPDATE missions SET active = 0, updated_at = ? WHERE id = ?'),
     attempt: sql.prepare('INSERT INTO attempts (mission_id, player_id, correct, total, points, at) VALUES (?, ?, ?, ?, ?, ?)'),
-    best: sql.prepare('SELECT MAX(points) AS points, MAX(correct * 1.0 / total) AS ratio, MAX(at) AS last FROM attempts WHERE player_id = ? AND mission_id = ?'),
+    best: sql.prepare('SELECT MAX(points) AS points, MAX(correct * 1.0 / total) AS ratio, MAX(at) AS last, COUNT(*) AS kali FROM attempts WHERE player_id = ? AND mission_id = ?'),
     bestAll: sql.prepare(`SELECT a.player_id, a.mission_id, MAX(a.points) AS points, MAX(a.correct = a.total) AS perfect,
         MAX(a.correct * 1.0 / MAX(a.total, 1)) AS ratio, m.kind, m.building
       FROM attempts a JOIN missions m ON m.id = a.mission_id WHERE m.active = 1 AND m.status = 'aktif' GROUP BY a.player_id, a.mission_id`),
@@ -147,7 +157,7 @@ export function createMissions(db, source, mudirUsernames) {
   const parse = m => m && { ...m, questions: JSON.parse(m.questions) };
 
   function stats(playerId, rows = q.bestAll.all()) {
-    const s = { points: 0, done: 0, perfect: 0, visited: 0, places: new Set(), finished: new Set() };
+    const s = { points: 0, done: 0, total: 0, perfect: 0, visited: 0, places: new Set(), finished: new Set() };
     for (const r of rows) if (r.player_id === playerId) {
       s.points += r.points;
       // Sekadar mencoba belum berarti selesai: kuis harus mencapai batas lulus.
@@ -179,8 +189,8 @@ export function createMissions(db, source, mudirUsernames) {
     answer(player, mission, answers) {
       const total = mission.questions.length;
       const correct = mission.questions.reduce((n, x, i) => n + (answers[i] === x.answer ? 1 : 0), 0);
-      const before = q.best.get(player.id, mission.id).points ?? 0;
-      const points = Math.round(mission.points * correct / total);
+      const lama = q.best.get(player.id, mission.id), before = lama.points ?? 0;
+      const points = Math.round(mission.points * correct / total * nilaiUlang(lama.kali));
       q.attempt.run(mission.id, player.id, correct, total, points, Date.now());
       // Kunci hanya dibuka untuk soal yang sudah dijawab benar. Soal yang salah cukup ditandai,
       // supaya kuis yang diulang tetap dikerjakan sendiri, bukan disalin dari kunci percobaan sebelumnya.
@@ -194,7 +204,7 @@ export function createMissions(db, source, mudirUsernames) {
       return { points: mission.points, gained: mission.points };
     },
     lastAttempt(player, mission) { return q.best.get(player.id, mission.id).last ?? 0; },
-    achievements(player) { const s = stats(player.id); return { points: s.points, done: s.done, badges: badges(s), finished: [...s.finished] }; },
+    achievements(player, me) { const s = stats(player.id); if (me) s.total = q.active.all().filter(m => places.has(m.building) && forWorld(m, me.worlds) && m.created_by !== player.id).length; return { points: s.points, done: s.done, badges: badges(s), finished: [...s.finished] }; },
     /** Peringkat satu dunia: santri dan OSPEN yang sisinya dunia itu. */
     leaderboard(world, playerId) {
       const rows = q.bestAll.all();

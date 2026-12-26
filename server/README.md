@@ -121,6 +121,13 @@ Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket
 - Klien menyambung ulang sendiri dengan jeda yang makin panjang (paling lama 15 detik), juga bila server sempat menjawab galat (misalnya 502 dari proxy saat server dimulai ulang).
 - File peta yang dibuka langsung tanpa server tetap bisa dipakai sendirian.
 
+### Benda pondok, motor, dan izin
+
+- Klien mengirim `{ t: 'aksi', a, b }`; server memeriksa jarak, peran, dan pemegangnya, lalu menghitung status, XP, dan Koin (`src/pondok.js`, daftar benda di `src/pondok-benda.js`, penyimpanan di `src/pondok-simpan.js`).
+- Satu benda hanya punya satu pemegang. Pemain yang terputus melepas bendanya.
+- Motor: santri dan OSPEN mengirim permintaan izin beserta keperluannya. Asatidz dan Mudir di dunia yang sama menerima, menolak, atau mencabutnya. Catatannya di tabel `izin`, disimpan 90 hari, dan ikut dalam unduhan data pemain.
+- `HARI_SEKOLAH` menentukan hari tanpa hadiah kerja pondok pada jam sekolah (bawaan Senin sampai Sabtu; isi `-` saat libur).
+
 ### Karakter saat tidak bermain
 
 Supaya pondok tidak sepi, pemain yang bermain di peta dalam 7 hari terakhir tetap tampak di dunianya sendiri dan **bergerak meniru pola main pemiliknya** (`server/src/bots.js`):

@@ -191,9 +191,9 @@ test('kunci kuis hanya dibuka untuk soal yang dijawab benar', async () => {
   assert.deepEqual([ach.points, ach.done], [5, 0], 'sepertiga benar memberi poin, tetapi belum lulus');
   await wait(3100);
   const semua = (await post(`/api/misi/${quiz.id}/jawab`, s, { answers: [1, 1, 0] })).body;
-  assert.deepEqual([semua.correct, semua.gained, semua.key], [3, 10, [1, 1, 0]]);
+  assert.deepEqual([semua.correct, semua.gained, semua.key], [3, 7, [1, 1, 0]], 'percobaan ketiga bernilai delapan persepuluh');
   ach = (await get('/api/prestasi', s)).body;
-  assert.deepEqual([ach.points, ach.done, ach.finished], [15, 1, [quiz.id]]);
+  assert.deepEqual([ach.points, ach.done, ach.finished], [12, 1, [quiz.id]]);
   assert.ok(ach.badges.some(b => b.id === 'langkah_pertama'));
 });
 
@@ -243,7 +243,7 @@ test('misi mengikuti peta resmi: gedung yang dipindah, ditambah, dan dihapus', a
   const visit = (await get('/api/misi', s)).body.missions.find(x => x.kind === 'kunjungi' && x.building === 'gazebo');
   const diLama = join(s, 'L', `&x=${lama.x}&z=${lama.z}`); await diLama.ready; await wait(50);
   assert.equal((await post(`/api/misi/${visit.id}/kunjungi`, s)).body.error, 'jauh', 'lokasi lama tidak berlaku lagi');
-  diLama.say({ t: 'gerak', x: lama.x + 40, z: lama.z, d: 0, m: 0 }); await wait(80);
+  diLama.say({ t: 'gerak', x: lama.x + 40, z: lama.z, d: 0, m: 0 }); for (const u of [6, 0, 6, 0]) diLama.say({ t: 'gerak', x: lama.x + 40, z: lama.z + u, d: 0, m: 1 }); await wait(80);
   assert.equal((await post(`/api/misi/${visit.id}/kunjungi`, s)).body.gained, 5);
   diLama.close();
   const p = placesOf({ buildings: [null, { id: 'a', no: 1, name: 'A', x: 1, z: 2 }, { id: 'b', name: 'Tanpa nomor', x: 0, z: 0 }, { id: 'c', no: 2, name: 'C', x: 0, z: 0, w: 'x', parts: [{ dx: 'x' }] }] });

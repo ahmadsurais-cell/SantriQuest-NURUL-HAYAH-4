@@ -6,6 +6,13 @@ Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru ada
 - Tombol Aksi muncul di dekat benda: duduk, minum, isi botol, menyapu, memindahkan kursi, papan tulis, dan kerucut, makan gratis, serta mandi.
 - Alas kaki dilepas di Batas Suci sebelum masuk gedung, dan terpakai lagi saat keluar.
 - Tenaga, Kenyang, Kerapian, XP, Koin, Tingkat, dan Tas berisi 12 benda. Semua hitungan di server.
+- Benda kecil bisa dipakai: meja, kursi, air minum, wastafel, bak dan gayung, sandal, jemuran, tanaman, tempat sampah, dan lainnya (29 macam kegiatan).
+- Motor bisa dikendarai. Santri dan OSPEN wajib meminta izin guru; guru memberi 15, 30, atau 60 menit.
+- Tingkat naik lebih lama (Tingkat 10 paling cepat 62 hari) dan status berubah sedikit demi sedikit.
+- Tombol layar disusun ulang: Menu, status, peta mini, joystick, Lari, Obrol, dan satu tombol Aksi. Ukuran, tembus pandang, dan susunan tangan kiri diatur di Pengaturan.
+- Kuis diacak dan dikerjakan di dekat tempatnya, mengulang kuis memberi poin sedikit lebih kecil, dan kunjungan dihitung bila pemain berjalan ke sana. Ada enam misi kunjungan baru.
+- Unduhan peta dimampatkan, pemain yang jauh digambar lebih sederhana, dan peta terbuka lagi sendiri bila grafis HP terputus.
+- Letak pondok memakai titik pasti dari Ahmad: -7.030996, 108.631725.
 
 ## Baru 26 Desember 2026: gedung yang bisa dimasuki dan aturan game
 - Gazebo, dua kamar mandi dan tempat wudhu, Pos Security, serta kedua lantai Marhalah Al-Ghozaly dibuat dari video pengelola. Isi ruang Mudir dan ruang Ustadz hanya perkiraan.

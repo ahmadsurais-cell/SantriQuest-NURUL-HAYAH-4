@@ -64,7 +64,7 @@ Poin yang sudah ada tetap khusus untuk belajar. XP dan Koin ditambahkan supaya k
 + Belajar · Kuis, misi komputer, kunjungan
 + Kerja pondok · Kebersihan, misi harian, Kedai
 + Poin · Nilai terbaik di setiap misi
-+ XP · Paling banyak · 150 per hari
++ XP · Paling banyak · 100 per hari
 + Koin · Paling banyak · 60 per hari
 + Peringkat · dan lencana
 + Naik Tingkat · dan tugas baru
@@ -79,11 +79,11 @@ Poin yang sudah ada tetap khusus untuk belajar. XP dan Koin ditambahkan supaya k
 
 ### Status karakter
 
-Tiga status bernilai 0 sampai 100 dan hanya memengaruhi tugas fisik.
+Tiga status bernilai 0 sampai 100 dan hanya memengaruhi tugas fisik. Nilainya berubah sedikit demi sedikit, tidak melompat.
 
 | Status | Turun karena | Naik karena | Bila di bawah 20 |
 | --- | --- | --- | --- |
-| Tenaga | Lari −5 per menit; tugas fisik sesuai tabel hadiah | Duduk +10 per menit; tidur +50; makan +10 | Tidak bisa lari dan mengerjakan tugas fisik |
+| Tenaga | Jalan −0,5 per menit; lari −5 per menit; tugas fisik sesuai tabel hadiah | Berdiri diam +2 per menit; duduk +10 per menit; tidur +50; makan +10 | Tidak bisa lari dan mengerjakan tugas fisik |
 | Kenyang | −1 per menit bermain | Makan +40; jajan +10; minum +5 | Tenaga pulih separuh lebih lambat |
 | Kerapian | Kerja bakti dan olahraga −10; baju kotor −5 | Mandi +60; ganti baju bersih +30 | Diajak mandi sebelum masuk masjid dan kelas |
 
@@ -93,8 +93,8 @@ Status tidak turun saat pemain keluar dari game. Setiap hari dimulai dengan nila
 
 | Kegiatan | XP | Koin | Tenaga | Batas per hari |
 | --- | --- | --- | --- | --- |
-| Kuis, misi komputer, dan kunjungan | Sama dengan Poinnya | 0 | 0 | Sekali untuk tiap misi, saat pertama lulus |
-| Menyapu atau mengepel satu ruangan | 10 | 5 | −10 | 3 ruangan |
+| Kuis, misi komputer, dan kunjungan | Sama dengan Poinnya | 0 | 0 | Sekali untuk tiap misi, saat pertama lulus; mengulang kuis bernilai 10% lebih sedikit tiap kali, paling rendah 70% |
+| Menyapu atau mengepel satu ruangan | 10, lalu 7, lalu 5 | 5 | −10 | 3 ruangan |
 | Membersihkan kamar mandi | 15 | 10 | −15 | 1 kali |
 | Mencuci baju sampai dilipat | 15 | 8 | −15 | 1 kali |
 | Merapikan kasur atau memilah sampah | 5 | 2 | 0 | 1 kali |
@@ -103,31 +103,40 @@ Status tidak turun saat pemain keluar dari game. Setiap hari dimulai dengan nila
 | Latihan wudhu dan shalat | 5 | 0 | 0 | 5 kali |
 | Mengaji | 2 per halaman | 0 | 0 | 10 halaman |
 | Misi harian | 10 | 5 | 0 | 3 misi |
+| Memakai benda kecil (minum, merapikan sandal, menyiram tanaman, dan sejenisnya) | 1 sampai 3 | 0 | Menurut kegiatannya | 2 kali per kegiatan, 20 XP untuk semuanya |
 
 ### Tingkat
 
-Tingkat 10 paling cepat tercapai dalam 22 hari, karena XP dibatasi 150 per hari.
+Tingkat 10 paling cepat tercapai dalam 62 hari, karena XP dibatasi 100 per hari. Santri yang bermain biasa, sekitar 40 XP per hari, memerlukan sekitar lima bulan. Angka ini diperlambat pada 26 Desember 2026 atas permintaan Ahmad.
 
 | Tingkat | Gelar | XP terkumpul | Yang terbuka |
 | --- | --- | --- | --- |
 | 1 | Santri Baru | 0 | Semua kegiatan dasar |
-| 2 | Santri Betah | 100 | Warna tambahan untuk sarung dan kerudung |
-| 3 | Santri Tertib | 250 | Memindahkan perlengkapan masjid tanpa pendamping |
-| 4 | Santri Terampil | 450 | Menjadi ketua regu piket |
-| 5 | Santri Amanah | 700 | Menghias kasur dan lemari sendiri |
-| 6 | Santri Mandiri | 1.000 | Mengajak pemain lain ke misi bersama |
-| 7 | Santri Penggerak | 1.400 | Memimpin kerja bakti satu marhalah |
-| 8 | Santri Teladan | 1.900 | Busana khusus Teladan |
-| 9 | Santri Pembimbing | 2.500 | Mendampingi santri baru |
-| 10 | Santri Khidmah | 3.200 | Bingkai nama emas dan papan kehormatan |
+| 2 | Santri Betah | 150 | Warna tambahan untuk sarung dan kerudung |
+| 3 | Santri Tertib | 400 | Memindahkan perlengkapan masjid tanpa pendamping |
+| 4 | Santri Terampil | 800 | Menjadi ketua regu piket |
+| 5 | Santri Amanah | 1.350 | Menghias kasur dan lemari sendiri |
+| 6 | Santri Mandiri | 2.050 | Mengajak pemain lain ke misi bersama |
+| 7 | Santri Penggerak | 2.900 | Memimpin kerja bakti satu marhalah |
+| 8 | Santri Teladan | 3.900 | Busana khusus Teladan |
+| 9 | Santri Pembimbing | 5.000 | Mendampingi santri baru |
+| 10 | Santri Khidmah | 6.200 | Bingkai nama emas dan papan kehormatan |
 
 ## Interaksi benda
+
+### Motor dan izin guru
+
+- Santri dan OSPEN meminta izin dengan menyebut keperluannya. Yang bisa menjawab hanya Asatidz dan Mudir 'Aam di dunia yang sama.
+- Guru memberi izin 15, 30, atau 60 menit, menolak, atau mencabut izin yang sudah diberikan. Saat waktunya habis, pemain diminta memarkir motor.
+- Helm terpasang sendiri. Satu motor untuk satu pengendara, dan motor tidak bisa masuk gedung.
+- Motor tetap di tempat ia diparkir dan kembali ke tempat semula pukul 03.00. Catatan izin disimpan 90 hari.
 
 Tombol Aksi muncul saat pemain berada dalam jarak 1,5 meter dari benda. Bila ada lebih dari satu pilihan, tombol membuka daftar pendek.
 
 | Jenis benda | Contoh | Pilihan aksi | Aturan khusus |
 | --- | --- | --- | --- |
 | Dipakai di tempat | Komputer, keran, kasur, bangku, jemuran | Pakai, Selesai | Satu pemain untuk satu tempat |
+| Dikendarai | Motor | Naik, Turun | Santri dan OSPEN wajib mendapat izin guru dulu |
 | Dibawa | Sapu, ember, mushaf, kitab, nampan | Ambil, Kembalikan | Hanya satu benda di tangan; mushaf tidak bisa ditaruh di lantai |
 | Dipindahkan | Satir, road barrier, sajadah, papan tulis beroda, kursi | Angkat, Putar, Taruh | Hanya di dalam area miliknya |
 | Disimpan | Baju, sandal, jajanan | Masukkan, Keluarkan | Tas berisi paling banyak 12 benda |

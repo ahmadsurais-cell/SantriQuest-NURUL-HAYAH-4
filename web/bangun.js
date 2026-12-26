@@ -420,14 +420,14 @@
     for (const b of roleUi) b.remove();
     roleUi = []; btnList = null;
     if (!tools || !done) return;
-    const bar = document.querySelector('#mb .bar');
+    const bar = document.getElementById('mb-bar');
     const add = (parent, b, before) => { roleUi.push(b); if (before) parent.insertBefore(b, before); else parent.appendChild(b); return b; };
     if (canPublish()) {
       add(tools, btn('Terbitkan', () => publishDialog(), 'gold'), done);
       if (bar) { btnList = add(bar, btn('Usulan', proposals)); countPending(); }
     } else if (canPropose()) {
       add(tools, btn('Kirim usulan', proposeDialog, 'gold'), done);
-      if (bar) add(bar, btn('Usulanku', mine)).id = 'bg-usulan'; // tampil saat Menu dibuka
+      if (bar) add(bar, btn('Usulanku', mine)).id = 'bg-usulan';
     }
   }
   // Masuk (lagi) ke dunia dengan peran yang baru saja diubah Mudir: tombol mengikuti peran yang berlaku sekarang.

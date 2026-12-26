@@ -267,7 +267,7 @@ export function advance(b, dt, period, T, rnd) {
  */
 export function createBots({ db, config, emit, online, now = Date.now, random = Math.random }) {
   // Pengaturan dibaca setiap kali dipakai, jadi perubahan pada config.bots langsung berlaku.
-  const DEFAULTS = { max: 20, days: 7, lat: -6.99, lon: 108.63, graceMs: 15000, tickMs: 250, syncMs: 30000 };
+  const DEFAULTS = { max: 20, days: 7, lat: -7.030996, lon: 108.631725, graceMs: 15000, tickMs: 250, syncMs: 30000 };
   const opt = new Proxy({}, { get: (_, k) => (config.bots && config.bots[k] !== undefined ? config.bots[k] : DEFAULTS[k]) });
   const sims = { L: null, P: null };          // dunia -> Map(id pemain -> karakter), hanya ada selama dunia itu berpenghuni
   const lastSeenAt = new Map();               // id pemain -> { w, x, z, d, at }: tempat terakhir pemain yang baru keluar

@@ -155,7 +155,8 @@ test('basis data lama (tanpa kolom status) dipakai terus: misinya tetap tampil',
     CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES ('seeded', '1');`);
   const places = loadPlaces(new URL('../..', import.meta.url).pathname);
   const m = createMissions(old, places, new Set());
-  assert.deepEqual(m.all().map(x => [x.title, x.status]), [['Misi Lama', 'aktif']]);
+  assert.deepEqual(m.all().filter(x => x.building === 'masjid').map(x => [x.title, x.status]), [['Misi Lama', 'aktif']]); const n = m.all().length; assert.ok(m.all().every(x => x.kind === 'kunjungi') && new Set(m.all().map(x => x.building)).size >= 7, 'kunjungan tambahan ikut masuk ke data lama');
+  assert.equal(createMissions(old, places, new Set()).all().length, n, 'dan hanya sekali');
   createMissions(old, places, new Set());   // dijalankan lagi (server dinyalakan ulang): tidak boleh gagal
   old.close();
 });

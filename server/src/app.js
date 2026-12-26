@@ -2,6 +2,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
+import { gzip } from 'node:zlib';
 import { dayOf } from './bots.js';
 import { CariosError, authorizeUrl, redeem } from './carios.js';
 import { OUTFITS, ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
@@ -40,7 +41,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
   const missions = createMissions(db, places, config.mudirUsernames);
   // Karakter pemain yang sedang tidak bermain berjalan di atas peta resmi yang sama.
   realtime?.useLayout?.({ rev: () => world.rev(), current: () => world.current() });
-  const VISIT_RANGE = 4;
+  const VISIT_RANGE = 4, KUIS_RANGE = 8;
   const cookie = (name, value, seconds, path = '/') =>
     `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${seconds}; HttpOnly; SameSite=Lax${config.secure ? '; Secure' : ''}`;
 
@@ -51,6 +52,14 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...headers
     });
     res.end(isJson ? JSON.stringify(body) : body);
+  }
+  /* Halaman, skrip, dan data peta dimampatkan bila peramban mendukungnya: halaman peta turun dari sekitar 1,2 MB menjadi seperempatnya.
+     Hasil yang terakhir disimpan, supaya halaman yang sama tidak dimampatkan berulang kali. */
+  const mampat = new Map();
+  async function sendMampat(res, nama, body, headers) {
+    if (body.length < 1400 || !/\bgzip\b/.test(res.req?.headers['accept-encoding'] || '')) return send(res, 200, body, headers);
+    let m = mampat.get(nama); if (!m || !(typeof body === 'string' ? m.asal === body : Buffer.isBuffer(m.asal) && m.asal.equals(body))) { m = { asal: body, isi: await new Promise((ok, gagal) => gzip(body, (e, d) => (e ? gagal(e) : ok(d)))) }; mampat.set(nama, m); }
+    send(res, 200, m.isi, { ...headers, 'content-encoding': 'gzip', vary: 'Accept-Encoding' });
   }
   const redirect = (res, to, headers = {}) => send(res, 302, '', { location: to, 'cache-control': 'no-store', ...headers });
 
@@ -92,7 +101,8 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
   async function file(res, path, extra = {}) {
     try {
       const data = await readFile(path);
-      send(res, 200, data, { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-cache', ...extra });
+      const h = { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-cache', ...extra };
+      if (/\.(html|js|css|json|svg|webmanifest)$/.test(path)) await sendMampat(res, path, data, h); else send(res, 200, data, h);
     } catch { send(res, 404, { error: 'tidak_ada' }); }
   }
   const page = { 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
@@ -112,7 +122,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (h > 0) html = html.slice(0, h) + '<script src="/web/kembali.js"></script>\n' + PENJAGA + '<script>window.SantriQuestServer = true</script>\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">\n' + html.slice(h);
       const i = html.lastIndexOf('</body>'), scripts = ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun', 'pondok'].map(n => `<script src="/web/${n}.js"></script>\n`).join('');
       html = i < 0 ? html + scripts : html.slice(0, i) + scripts + html.slice(i);
-      send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
+      await sendMampat(res, '/peta', html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
     },
     'GET /sw.js': (req, res) => file(res, join(config.root, 'web', 'sw.js'), { 'service-worker-allowed': '/' }),
     'GET /manifest.webmanifest': (req, res) => file(res, join(config.root, 'web', 'manifest.webmanifest')),
@@ -179,7 +189,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
         diunduh: new Date().toISOString(),
         profil: { nama: p.name, username: p.username, peranCarios: p.carios_role, sisiCarios: p.side, peranDariMudir: p.role_override, sisiDariMudir: p.side_override,
           avatar: view(p, config.mudirUsernames).avatar, sembunyikanDariPeringkat: !!p.hide_rank, sembunyikanKarakterSaatTidakBermain: !!p.hide_away, dibuat: new Date(p.created_at).toISOString(), terakhirMasuk: new Date(p.last_seen).toISOString() },
-        prestasi: missions.achievements(p),
+        prestasi: missions.achievements(p, meOf(p)),
         jawabanMisi: missions.attemptsOf(p.id).map(a => ({ ...a, at: new Date(a.at).toISOString() })),
         usulanBangunan: world.mine(p.id),
         kegiatanPondok: db.kegiatanPondok(p.id),
@@ -244,7 +254,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       const p = needsAny(req, 'misi', 'buat_misi');
       send(res, 200, { missions: missions.list(p, meOf(p), url.searchParams.get('gedung')) }, { 'cache-control': 'no-store' });
     },
-    'GET /api/prestasi': (req, res) => send(res, 200, missions.achievements(needs(req)), { 'cache-control': 'no-store' }),
+    'GET /api/prestasi': (req, res) => { const p = needs(req); send(res, 200, missions.achievements(p, meOf(p)), { 'cache-control': 'no-store' }); },
     'GET /api/peringkat': (req, res, url) => {
       const p = needs(req), me = meOf(p), w = url.searchParams.get('dunia') || me.worlds[0];
       if (!me.worlds.includes(w)) throw new HttpError(403, 'tidak_boleh');
@@ -313,6 +323,8 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (m.kind !== 'kuis') throw new HttpError(400, 'jenis');
       if (!Array.isArray(input.answers) || input.answers.length !== m.questions.length || !input.answers.every(a => a === null || Number.isInteger(a))) throw new HttpError(400, 'jawaban');
       if (Date.now() - missions.lastAttempt(p, m) < 3000) throw new HttpError(429, 'terlalu_cepat');
+      // Yang sedang berada di peta mengerjakan kuis di tempatnya; yang tidak tersambung (misalnya dari lobi) tidak punya posisi untuk diperiksa.
+      const pos = realtime?.positionOf(p.id), place = places().get(m.building); if (pos && place && distToPlace(place, pos.x, pos.z) > KUIS_RANGE) throw new HttpError(400, 'jauh');
       const r = missions.answer(p, m, input.answers), xp = r.correct / r.total >= PASS_RATIO ? realtime?.belajar?.(p.id, m.id, r.points) || 0 : 0;
       return send(res, 200, { ...r, xp });
     }
@@ -322,6 +334,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (m.kind !== 'kunjungi') throw new HttpError(400, 'jenis');
       const pos = realtime?.positionOf(p.id), place = places().get(m.building);
       if (!pos || !place || distToPlace(place, pos.x, pos.z) > VISIT_RANGE) throw new HttpError(400, 'jauh');
+      if (realtime.baruPindah?.(p.id)) throw new HttpError(400, 'lompat');   // datang dengan pindah langsung, belum berjalan
       const r = missions.visit(p, m);
       return send(res, 200, { ...r, xp: realtime?.belajar?.(p.id, m.id, r.points) || 0 });
     }

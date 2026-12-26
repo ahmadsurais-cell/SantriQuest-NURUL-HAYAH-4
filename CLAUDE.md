@@ -49,18 +49,23 @@ Urutan pengerjaannya: 1 Pondasi, 2 Lab Komputer, 3 Masjid, 4 Asrama dan Kedai Sa
 
 Tahap 1 (Pondasi) dibuat 26 Desember 2026:
 
-- `server/src/pondok.js` memuat semua aturan dan hitungannya: status, XP, Koin, Tas, kunci benda, letak benda, dan alas kaki. HP hanya mengirim tindakan (`{ t: 'aksi', a: ... }`). Menambah benda atau ruangan: tambah di `PONDOK`, dengan koordinat denah dari `sumber/ruangan.js`.
+- `server/src/pondok.js` memuat semua aturan dan hitungannya: status, XP, Koin, Tas, kunci benda, letak benda, dan alas kaki. HP hanya mengirim tindakan (`{ t: 'aksi', a: ... }`). Menambah benda atau ruangan: tambah di `PONDOK`, dengan koordinat denah dari `sumber/ruangan.js`. Kegiatan perabot dan alat kecil (`GUNA`, `PERABOT`, `ASET`) ada di `server/src/pondok-benda.js`; aset peta yang jenisnya terdaftar di `ASET` langsung bisa dipakai saat ditambahkan lewat Mode Edit.
 - `web/pondok.js` menggambar bendanya dan Tombol Aksi (tombol F di komputer). Peta memanggilnya lewat `SQ.kait`; tanpa server semuanya kosong dan peta tetap seperti biasa.
+- Tombol Aksi dipakai bersama lewat `kait.aksi(fn)` di `sumber/template.html`: pintu, benda pondok, dan misi menjadi satu tombol besar, sisanya pilihan kecil di sampingnya. Jangan menambah tombol besar baru di layar bermain.
+- Tingkat sengaja lama: 100 XP per hari, Tingkat 10 paling cepat 62 hari, dan status berubah sedikit demi sedikit. Jangan dipercepat tanpa permintaan Ahmad.
+- Motor bisa dikendarai. Santri dan OSPEN **wajib** mendapat izin Asatidz atau Mudir lebih dulu; dijaga uji "KUNCI motor" di `server/test/pondok.test.js`.
 - Hadiah kerja pondok berhenti pada jam sekolah (`HARI_SEKOLAH`, bawaan Senin sampai Sabtu; isi `-` saat libur) dan pukul 21.30 sampai 04.00.
-- Yang sengaja belum ada: Lemari dan ganti pakaian, sandal yang bisa dipakai orang lain, mengangkat berdua, papan piket, dan isi Tas selain botol air. Teks doa belum ditampilkan karena menunggu pemeriksaan Asatidz (aturan 11).
+- Yang sengaja belum ada: Lemari dan ganti pakaian, sandal yang bisa dipakai orang lain, mengangkat berdua, papan piket, dan suara. Teks doa belum ditampilkan karena menunggu pemeriksaan Asatidz (aturan 11).
 
 Catatan untuk draf itu:
 
 - Draf menyebut dua gedung yang bisa dimasuki. Sejak 26 Desember 2026 bertambah Marhalah Al-Ghozaly, Pos Security, Gazebo, serta dua kamar mandi dan tempat wudhu.
 - Draf meminta bagian dalam kamar asrama memakai rancangan umum. Al-Ghozaly mengikuti video pengelola atas permintaan Ahmad; ukuran dan isinya perkiraan. Marhalah lain memakai rancangan umum sampai Ahmad memutuskan lain.
 - Saat bermain, keterangan nama tempat (label di atas gedung dan kartu tempat) tidak ditampilkan. Keduanya hanya ada di Mode Edit; papan nama di gedung tetap ada, dan tombol pintu hanya bertulis "Masuk".
+- Letak pondok yang pasti menurut Ahmad: -7.030996, 108.631725 (jadwal shalat dan arah matahari memakainya).
+- Kamar mandi sudah sesuai permintaan Ahmad. Jangan diubah lagi, walaupun ada analisis yang menyarankannya.
 - Skala: 1 satuan peta = 1 meter. Tokoh santri sekitar 1,58 m dan orang dewasa sekitar 1,68 m (`UKURAN` di `sumber/tokoh.js`); gedung, pintu, dan perabot memakai ukuran nyata.
-- Layar bermain dibuat sederhana: pilihan peta (Peta Atas, Daftar Tempat, POV, putar kamera, Lobi, Prestasi, Usulan) dilipat di satu tombol Menu. Yang selalu tampil hanya jam, status dunia, Obrolan, peta kecil, joystick, Lari, dan tombol pintu. Tombol Aksi hanya muncul di dekat benda. Tombol baru masuk ke Menu, kecuali dipakai terus saat berjalan.
+- Layar bermain dibuat sederhana: pilihan peta (Peta Atas, Daftar Tempat, POV, putar kamera, Lobi, Prestasi, Usulan) dilipat di satu tombol Menu. Susunannya mengikuti gambar usulan yang disetujui Ahmad: Menu, tiga batang status, peta kecil, joystick, Lari, Obrol, dan satu tombol Aksi. Tidak boleh ada tombol yang bertindihan atau lebih kecil dari 48 px (dijaga `npm run test:motor`). Tombol baru masuk ke Menu.
 
 ## Sebelum mendorong ke `main`
 
@@ -69,9 +74,10 @@ git pull
 cd server && npm test                       # tanpa paket tambahan, termasuk uji kunci
 npm install && npm run test:klien           # peta 3D di peramban tiruan
 npm run test:peramban                       # cara masuk di Chrome sungguhan
+npm run test:pondok && npm run test:motor   # benda, izin, motor, dan susunan tombol di Chrome sungguhan
 ```
 
-GitHub Actions **Uji SantriQuest** menjalankan semuanya pada setiap push dan pull request. Jangan menggabungkan pull request atau memasang di server selama tandanya merah.
+GitHub Actions **Uji SantriQuest** menjalankan semuanya pada setiap push dan pull request, kecuali baris terakhir yang dijalankan sendiri sebelum menggabungkan. Jangan menggabungkan pull request atau memasang di server selama tandanya merah.
 
 ## Kebiasaan repo
 

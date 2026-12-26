@@ -36,11 +36,11 @@
   const T = (tag, text, cls) => { const e = el(tag, text != null ? { text: String(text) } : {}); if (cls) e.className = cls; return e; };
   const btn = (text, onclick, cls) => { const b = el('button', { text, onclick }); if (cls) b.className = cls; b.type = 'button'; return b; };
   const WORLD = { L: 'Putra', P: 'Putri' };
-  const ERR = { jauh: 'Dekati tempat ini dulu, lalu coba lagi.', terlalu_cepat: 'Tunggu beberapa detik sebelum mencoba lagi.', tidak_boleh: 'Peranmu belum bisa mengerjakan misi.',
+  const ERR = { jauh: 'Dekati tempat ini dulu, lalu coba lagi.', lompat: 'Kunjungan dihitung bila kamu datang dengan berjalan. Berkelilinglah sebentar, lalu coba lagi.', terlalu_cepat: 'Tunggu beberapa detik sebelum mencoba lagi.', tidak_boleh: 'Peranmu belum bisa mengerjakan misi.',
     misi_sendiri: 'Ini misi buatanmu sendiri, jadi tidak memberi poin untukmu.' };
 
   let me = null, missions = [], here = null, shownFor = new Set();
-  let bar = null, btnHere = null, btnAch = null;
+  let bar = null, btnAch = null;
 
   async function load() { try { missions = (await api('GET', '/misi')).missions; } catch { missions = []; } }
   const at = id => missions.filter(m => m.building === id);
@@ -75,16 +75,18 @@
   }
 
   function quiz(m, place, preview) {
-    const picks = m.questions.map(() => null);
+    // Urutan soal dan pilihannya diacak setiap kali, supaya mengulang tidak sekadar menghafal letak jawaban. Yang dikirim tetap nomor aslinya.
+    const acak = n => { const a = [...Array(n).keys()]; if (!preview) for (let k = n - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+    const picks = m.questions.map(() => null), urut = acak(picks.length), pilihan = m.questions.map(q => acak(q.options.length));
     let i = 0;
     const box = el('div');
     function show() {
       box.innerHTML = '';
       const prog = el('div'); prog.className = 'mq-bar'; const fill = el('i'); fill.style.width = `${(i + 1) / m.questions.length * 100}%`; prog.appendChild(fill); box.appendChild(prog);
       box.appendChild(T('small', `Soal ${i + 1} dari ${m.questions.length}${preview ? ' · pratinjau' : ''}`));
-      const q = m.questions[i];
+      const n = urut[i], q = m.questions[n];
       box.appendChild(T('div', q.q, 'mq-q'));
-      q.options.forEach((o, k) => box.appendChild(btn(o, () => { if (preview) return; picks[i] = k; if (i < m.questions.length - 1) { i++; show(); } else show(); }, 'mq-opt' + (picks[i] === k ? ' pick' : ''))));
+      pilihan[n].forEach(k => box.appendChild(btn(q.options[k], () => { if (preview) return; picks[n] = k; if (i < m.questions.length - 1) { i++; show(); } else show(); }, 'mq-opt' + (picks[n] === k ? ' pick' : ''))));
       const nav = el('div'); nav.style.cssText = 'display:flex;gap:8px;margin-top:6px;flex-wrap:wrap';
       if (i > 0) nav.appendChild(btn('Sebelumnya', () => { i--; show(); }));
       if (i < m.questions.length - 1) nav.appendChild(btn('Berikutnya', () => { i++; show(); }));
@@ -109,7 +111,7 @@
         box.appendChild(T('div', `${k + 1}. ${q.q}${picks[k] === null ? ' (belum dijawab)' : ''}`, 'mq-q'));
         q.options.forEach((o, j) => { const b = T('div', o, 'mq-opt' + (j === key[k] ? ' ok' : j === picks[k] ? ' no' : '')); b.style.padding = '8px 12px'; b.style.borderRadius = '10px'; box.appendChild(b); });
       });
-      if (r.correct < r.total) box.appendChild(btn('Coba lagi', () => quiz(m, place, false), 'gold'));
+      if (r.correct < r.total) { box.appendChild(T('small', 'Mengulang mengurangi poin sepersepuluh setiap kali, paling rendah tujuh persepuluh.')); box.appendChild(btn('Coba lagi', () => quiz(m, place, false), 'gold')); }
       box.appendChild(btn('Kembali ke daftar', () => listAt(place), 'pri'));
       await load(); badgeCheck();
     }
@@ -124,7 +126,7 @@
       const ids = a.badges.map(b => b.id);
       if (known) for (const b of a.badges) if (!known.includes(b.id)) toast(`Lencana baru: ${b.name}!`);
       known = ids;
-      btnAch.textContent = `Prestasi · ${a.points} poin`;
+      btnAch.textContent = 'Misi dan Prestasi'; const lp = document.getElementById('lembar-poin'); if (lp) lp.textContent = `${a.points} poin`;
       return a;
     } catch { return null; }
   }
@@ -164,10 +166,8 @@
     const id = b && at(b.id).length ? b.id : null;
     if (id !== here) {
       here = id;
-      btnHere.hidden = !id;
       if (id) {
         const list = at(id), open = list.filter(m => !m.best && !m.own).length;
-        btnHere.textContent = `Misi di sini (${list.length})`;
         if (open && me.can.includes('misi') && !shownFor.has(id)) { shownFor.add(id); toast(`Ada ${open} misi di ${b.name}.`); }
       }
     }
@@ -179,15 +179,15 @@
     me = saya;
     if (allowed() && !installed) {
       installed = true;
-      btnHere = btn('Misi di sini', () => { const b = nearest(); if (b) listAt(b); }, 'gold'); btnHere.hidden = true;
-      btnAch = btn('Prestasi', () => achievements(me.worlds.includes(me.side) ? me.side : me.worlds[0]));
-      btnAch.id = 'mq-prestasi'; // tampil saat Menu dibuka
-      bar.append(btnHere, btnAch);
+      S.kait?.aksi(() => (here ? { urut: 40, utama: ['Misi', () => { const b = nearest(); if (b) listAt(b); }], judul: 'Misi di sini' } : null));
+      btnAch = btn('Misi dan Prestasi', () => achievements(me.worlds.includes(me.side) ? me.side : me.worlds[0]));
+      btnAch.id = 'mq-prestasi';
+      bar.prepend(btnAch);
       setInterval(loop, 400);
     }
     if (!installed) return;
     btnAch.hidden = !allowed();
-    if (!allowed()) { btnHere.hidden = true; here = null; missions = []; return; }
+    if (!allowed()) { here = null; missions = []; return; }
     await load(); here = undefined; await badgeCheck();
   }
 
@@ -201,7 +201,7 @@
   });
 
   async function start() {
-    bar = document.querySelector('#mb .bar');
+    bar = document.getElementById('mb-bar');
     if (!bar) return setTimeout(start, 300);
     let saya;
     try { saya = await api('GET', '/saya'); } catch { return; }

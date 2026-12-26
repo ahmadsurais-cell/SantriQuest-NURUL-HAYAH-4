@@ -729,6 +729,10 @@ function poseGerak(nama, t) {
   } else if (nama === 'duduk') {
     P.ay = -.37; P.kakiL = [-1.5, 1.48, .05]; P.kakiR = [-1.5, 1.48, .05]; P.dada = [.03 + s(t * 1.9) * .012, 0, 0];
     for (const k of ['L', 'R']) P[k] = { t: [.15, .76 + napas, .3], k: [.7, -.1, -1], j: [-.1, -.25, 1], p: [0, -1, -.1], c: .12 };
+  } else if (nama === 'kerja') { // mengelap, mencuci, menyiram: kedua tangan bergerak di depan badan
+    const w = t * 6.5, a = s(w); P.dada = [.2, a * .05, 0]; P.kepala = [.28, a * .04, 0]; P.L = { t: [.13 + a * .03, 1.06, .3], k: [.7, -.6, -.7], j: [-.25, -.3, 1], p: [0, -1, .1], c: .3 }; P.R = { t: [.13 - a * .09, 1.1 + Math.abs(a) * .03, .34 + Math.cos(w) * .06], k: [.7, -.6, -.7], j: [-.25, -.35, 1], p: [0, -1, .1], c: .35 };
+  } else if (nama === 'motor') { // duduk di jok, tangan di setang
+    P.ay = -.33; P.kakiL = [-1.18, 1.22, .13]; P.kakiR = [-1.18, 1.22, .13]; P.perut = [.12, 0, 0]; P.dada = [.18, 0, 0]; P.kepala = [-.2, 0, 0]; for (const k of ['L', 'R']) P[k] = { t: [.41, 1.6, .46], k: [.7, -1, -.2], j: [-.1, .25, 1], p: [0, -1, .1], c: .8 };
   } else if (nama === 'membaca') {
     for (const k of ['L', 'R']) P[k] = { t: [.118, 1.245 + napas, .285], k: [.8, -1, -.2], j: [-.35, .35, .85], p: [-.25, .85, -.45], c: .22 }; P.kepala = [.3, s(t * .95) * .07, 0]; P.leher = [.1, 0, 0]; P.dada = [.05, 0, 0];
   }

@@ -40,6 +40,13 @@ function tools(w, errors) {
   return { w, errors, toasts, $, $$, klik, storage };
 }
 
+const PINTU = /^(Masuk|Keluar gedung|Lepas alas kaki|Naik ke|Turun ke)/;
+/** Pilihan tertentu di tombol Aksi bersama: tombol besarnya, atau pilihan kecil di sampingnya bila yang besar dipakai benda lain. */
+const tombolAksi = (X, pola) => {
+  const cari = () => [X.$('#b-aksi'), ...X.$$('#aksi-lain button')].find(b => !b.hidden && !b.parentElement.hidden && pola.test(b.textContent));
+  return { get hidden() { return !cari(); }, get textContent() { return cari()?.textContent || ''; }, get title() { return (cari()?.title || '').replace(' (F)', ''); }, click() { cari()?.click(); } };
+};
+
 /** Membuka /peta sebagai `who`. `opt.storage` mengisi simpanan perangkat (meniru muat ulang halaman); `opt.fetch` bisa menyela permintaan. */
 async function open(who, opt = {}) {
   const errors = [], socks = [];
@@ -83,7 +90,7 @@ check(A.$('#mb') && /Dunia Putra · 1 orang/.test(A.$('#mb-stat').textContent), 
 check(A.w.SQ.charObj.userData.role === 'santri', 'avatar sendiri sesuai peran');
 check(A.w.SQ.charObj.userData.siap && A.w.SQ.charObj.getObjectByName('wajah'), 'tokoh 3D selesai dirakit');
 { const tk = A.w.SQ.charObj.getObjectByName('tokoh').scale.y * 2.17; check(tk > 1.5 && tk < 1.66, 'tokoh setinggi santri, bukan raksasa: ' + tk.toFixed(2) + ' m'); }
-check(A.$$('#mb .bar button').some(b => b.textContent.startsWith('Prestasi')), 'tombol Prestasi dari misi.js');
+check(A.$$('#mb-bar button').some(b => b.textContent === 'Misi dan Prestasi'), 'tombol Prestasi dari misi.js');
 check(A.$$('#editbar button').some(b => b.textContent === 'Kirim usulan') && A.$$('#editbar button').some(b => b.textContent === 'Peta resmi'), 'tombol bangun.js di editbar');
 check(!A.w.document.body.classList.contains('sq-tunggu'), 'Mode Edit dibuka setelah peta resmi termuat');
 
@@ -93,12 +100,12 @@ check(/Dunia Putra · 2 orang/.test(M.$('#mb-stat').textContent), 'Mudir masuk: 
 await sleep(300);
 check(/Dunia Putra · 2 orang/.test(A.$('#mb-stat').textContent), 'santri melihat 2 orang');
 check(A.w.SQ.scene.children.some(o => o.userData && o.userData.role === 'mudir'), 'avatar Mudir tampil di layar santri');
-check(M.$$('#editbar button').some(b => b.textContent === 'Terbitkan') && M.$$('#mb .bar button').some(b => /^Usulan/.test(b.textContent)), 'tombol Mudir');
+check(M.$$('#editbar button').some(b => b.textContent === 'Terbitkan') && M.$$('#mb-bar button').some(b => /^Usulan/.test(b.textContent)), 'tombol Mudir');
 // Santri berjalan ke masjid: tombol misi muncul.
 const P = A.w.SQ.player; P.x = 38; P.z = 44 + 8 + 1;
 await sleep(900);
-const here = A.$$('#mb .bar button').find(b => b.textContent.startsWith('Misi di sini'));
-check(here && !here.hidden, 'tombol Misi di sini muncul dekat masjid');
+const here = tombolAksi(A, /^Misi/);
+check(!here.hidden, 'pilihan Misi muncul di tombol Aksi dekat masjid: ' + here.textContent);
 here?.click(); await sleep(100);
 check(!A.$('#modal').hidden && /Misi di Masjid/.test(A.$('#m-title').textContent), 'modal misi peta asli terbuka');
 // Obrolan
@@ -145,7 +152,10 @@ U.tutup(); await sleep(200);
 // Kuis: jawaban yang salah ditandai, kuncinya tidak dibuka.
 here.click(); await sleep(150);
 A.klik('#m-body .mq-item button', 'Mulai'); await sleep(100);
-for (const i of [1, 1, 0, 1]) A.$$('#m-body button.mq-opt')[i].click();   // kunci: 0, 1, 2, 1
+{ // Soal dan pilihannya diacak: dua soal dijawab benar, dua dijawab salah, menurut tulisannya.
+  const jawab = [['kaki mana yang didahulukan', 'Kaki kiri'], ['Shalat sunnah dua rakaat', 'Shalat Tahiyatul Masjid'], ['Sikap yang benar', 'Berlari-lari']];
+  for (let n = 0; n < 4; n++) { const [, pilih] = jawab.find(([q]) => A.$('#m-body').textContent.includes(q)); A.klik('#m-body button.mq-opt', pilih); }
+}
 A.klik('#m-body button', 'Kirim'); await sleep(700);
 check(/2 dari 4 benar/.test(A.$('#m-body').textContent), 'kuis dinilai: ' + A.$('#m-body').textContent.slice(0, 40));
 check(A.$$('#m-body .mq-opt.ok').length === 2 && A.$$('#m-body .mq-opt.no').length === 2, 'kunci soal yang salah tidak dibuka');
@@ -185,12 +195,12 @@ A2.$('#b-done').click(); await sleep(100);
 
 // Mudir: pratinjau usulan tidak menghapus perubahannya sendiri yang belum diterbitkan.
 M.w.SQ.L.buildings.push({ id: 'pos_abi', type: 'pos', name: 'Pos Abi', x: -60, z: 0, w: 5, d: 4.5, h: 3.2, rot: 0, style: {} });
-M.klik('#mb .bar button', 'Usulan'); await sleep(500);
+M.klik('#mb-bar button', 'Usulan'); await sleep(500);
 M.klik('#m-body button', 'Lihat di peta'); await sleep(200);
 check(punya(M, pos.id) && !punya(M, 'pos_abi'), 'pratinjau menampilkan peta resmi ditambah usulan');
 M.klik('#sq-preview button', 'Selesai melihat'); await sleep(200);
 check(punya(M, 'pos_abi') && !punya(M, pos.id), 'perubahan Mudir yang belum diterbitkan kembali setelah pratinjau');
-M.klik('#mb .bar button', 'Usulan'); await sleep(500);
+M.klik('#mb-bar button', 'Usulan'); await sleep(500);
 M.toasts.length = 0;
 M.klik('#m-body button', 'Setujui'); await sleep(1100);
 cur = (await api('GET', '/peta', mudir)).body;
@@ -232,12 +242,12 @@ check(M.w.SQ.scene.children.some(o => o.userData && o.userData.role === 'ospen')
 await api('POST', `/admin/pemain/${santri.id}`, mudir, { role: 'tamu' });
 await sleep(2300);
 check(A2.w.SQ.charObj.userData.role === 'tamu' && A2.$('#mb-form input').disabled, 'tamu tidak bisa mengobrol: ' + A2.$('#mb-stat').textContent);
-check(A2.$$('#mb .bar button').filter(b => /^(Prestasi|Misi di sini)/.test(b.textContent)).every(b => b.hidden), 'tombol misi disembunyikan untuk tamu');
-check(!A2.$$('#editbar button').some(b => b.textContent === 'Kirim usulan') && !A2.$$('#mb .bar button').some(b => b.textContent === 'Usulanku') && A2.$$('#editbar button').some(b => b.textContent === 'Peta resmi'), 'tombol usulan dicabut untuk tamu');
+check(A2.$$('#mb-bar button').filter(b => /Prestasi$/.test(b.textContent)).every(b => b.hidden) && tombolAksi(A2, /^Misi/).hidden, 'tombol misi disembunyikan untuk tamu');
+check(!A2.$$('#editbar button').some(b => b.textContent === 'Kirim usulan') && !A2.$$('#mb-bar button').some(b => b.textContent === 'Usulanku') && A2.$$('#editbar button').some(b => b.textContent === 'Peta resmi'), 'tombol usulan dicabut untuk tamu');
 await api('POST', `/admin/pemain/${santri.id}`, mudir, { role: null });
 await sleep(2300);
 check(A2.w.SQ.charObj.userData.role === 'santri' && !A2.$('#mb-form input').disabled && A2.$$('#editbar button').filter(b => b.textContent === 'Kirim usulan').length === 1
-  && A2.$$('#mb .bar button').some(b => /^Prestasi/.test(b.textContent) && !b.hidden), 'kembali menjadi santri: tombol kembali, tidak dobel');
+  && A2.$$('#mb-bar button').some(b => /Prestasi$/.test(b.textContent) && !b.hidden), 'kembali menjadi santri: tombol kembali, tidak dobel');
 
 // Sambung ulang tetap berjalan walau server sempat menjawab 502 (misalnya proxy saat server dimulai ulang).
 const gagal = { n: 0 };
@@ -495,7 +505,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const Rp = await open(ridwan); await sleep(1500);
   const gerbang = Rp.w.SQ.L.buildings.find(b => b.id === 'gerbang');   // formulir memilih tempat pertama, yaitu Gerbang Utama
   Object.assign(Rp.w.SQ.player, { x: gerbang.x + 1, z: gerbang.z - 2 }); await sleep(900);
-  Rp.klik('#mb .bar button', 'Misi di sini'); await sleep(150);
+  tombolAksi(Rp, /^Misi/).click(); await sleep(150);
   const baris = Rp.$$('#m-body .mq-item').find(i => /Adab Makan/.test(i.textContent));
   check(!!baris && /Misi buatanmu/.test(baris.textContent) && baris.querySelector('button')?.textContent === 'Lihat soal', 'di peta, misi buatan sendiri hanya bisa dilihat: ' + baris?.textContent.slice(0, 90));
   check((await api('POST', `/misi/${(await api('GET', '/misi', ridwan)).body.missions.find(m => m.title === 'Adab Makan').id}/jawab`, ridwan, { answers: [1] })).body?.error === 'misi_sendiri', 'server menolak jawaban pembuat misi');
@@ -504,7 +514,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
 }
 // Bagian dalam gedung (sumber/ruangan.js): masuk dan keluar lewat pintu, setiap ruangan tercapai, dan pemain lain berdiri di lantainya.
 {
-  const w = A2.w, Q = w.SQ; let b = Q.L.buildings.find(x => x.id === 'multimedia'); const tombol = A2.$('#b-pintu'), grup = () => Q.scene.children.find(o => o.userData.id === 'multimedia');
+  const w = A2.w, Q = w.SQ; let b = Q.L.buildings.find(x => x.id === 'multimedia'); const tombol = tombolAksi(A2, PINTU), grup = () => Q.scene.children.find(o => o.userData.id === 'multimedia');
   const R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), D = R.DENAH.multimedia;
   const ke = (x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.endEdit(); Q.setMode('follow'); ke(0, b.d / 2 + 2); await sleep(400);
@@ -553,7 +563,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
 }
 // Masjid: tiga pintu, ruang salat dan mihrab tercapai, dan aset halamannya bisa diubah di Mode Edit.
 {
-  const w = A2.w, Q = w.SQ, b = Q.L.buildings.find(x => x.id === 'masjid'), tombol = A2.$('#b-pintu'), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), D = R.DENAH.masjid;
+  const w = A2.w, Q = w.SQ, b = Q.L.buildings.find(x => x.id === 'masjid'), tombol = tombolAksi(A2, PINTU), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), D = R.DENAH.masjid;
   const ke = (x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.setMode('follow');
   const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
@@ -578,7 +588,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
 }
 // Kamar mandi dan tempat wudhu: dua gedung kembar berpintu samping, empat bilik tercapai. Al-Ghozaly: dua lantai dengan tangga. Gazebo: panggungnya bisa dijelajahi.
 {
-  const w = A2.w, Q = w.SQ, tombol = A2.$('#b-pintu'), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), cari = id => Q.L.buildings.find(x => x.id === id), grup = id => Q.scene.children.find(o => o.userData.id === id);
+  const w = A2.w, Q = w.SQ, tombol = tombolAksi(A2, PINTU), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), cari = id => Q.L.buildings.find(x => x.id === id), grup = id => Q.scene.children.find(o => o.userData.id === id);
   const ke = (b, x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.setMode('follow');
   const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 900; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };

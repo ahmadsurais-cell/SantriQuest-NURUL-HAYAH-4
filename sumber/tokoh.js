@@ -36,7 +36,7 @@ root.buatTokohSantri = function (THREE, ringan) {
   return function tokoh(jk, pilihan, peran) {
     const g = new THREE.Group(), U = g.userData; let T = null, t = Math.random() * 20, sapa = 0, kedip = 1 + Math.random() * 3, sisa = 0, hilang = false, dekat = true;
     U.arms = [new THREE.Object3D(), new THREE.Object3D()]; // dipertahankan untuk skrip lama yang mengayunkan lengan
-    U.siap = false; U.sikap = null; U.tanpaAlas = false; // diatur web/pondok.js: 'duduk', dan alas kaki yang sudah dilepas
+    U.siap = false; U.sikap = null; U.tanpaAlas = false; // diatur web/pondok.js: 'duduk', 'motor', 'kerja', atau 'membaca', dan alas kaki yang sudah dilepas
     antre.push(() => { if (hilang) return; T = rakit(g, jk, Object.assign({}, peran ? pabrik().PERAN[jk][peran].o : {}, pilihan)); U.siap = true; U.gerak(0, 0, 0, 0); });
     if (!jalan) { jalan = true; setTimeout(giliran, 0); }
     U.sapa = () => { sapa = 2.6; };
@@ -47,8 +47,8 @@ root.buatTokohSantri = function (THREE, ringan) {
       sisa += dt; if (jauh > 45 && sisa < .1) return; // yang jauh cukup digerakkan sepuluh kali sedetik
       const h = sisa ? 1 - Math.exp(-sisa * 14) : 1; sisa = 0;
       const sp = T.k.mesh.sepatu; if (sp) { if (!T.sepatu) T.sepatu = sp.material; const m = U.tanpaAlas ? T.c.kaki : T.sepatu; if (sp.material !== m) sp.material = m; }
-      T.k.grup.position.y = U.sikap === 'duduk' ? 0.09 : 0;
-      T.k.pose(U.sikap === 'duduk' ? 'duduk' : laju > .55 ? 'lari' : laju > .08 ? 'jalan' : sapa > 0 ? 'melambai' : 'diam', laju > .08 ? fase / 6.2 : t, h);
+      T.k.grup.position.y = U.sikap === 'duduk' ? 0.09 : U.sikap === 'motor' ? 0.17 : 0; T.k.grup.position.z = U.sikap === 'motor' ? -0.16 : 0;
+      T.k.pose(U.sikap === 'duduk' || U.sikap === 'motor' ? U.sikap : U.sikap && !(laju > .08) ? U.sikap : laju > .55 ? 'lari' : laju > .08 ? 'jalan' : sapa > 0 ? 'melambai' : 'diam', laju > .08 ? fase / 6.2 : t, h);
       if (kedip < -.13) kedip = 2 + Math.random() * 3.5;
       T.k.mesh.wajah.material = kedip < 0 ? T.c.kedip : T.c.buka;
     };

@@ -8,16 +8,18 @@
   const ROLE_COL = { mudir: '#8a5a00', asatidz: '#0E7A4F', ospen: '#2a5d8a', pegawai: '#5b5b5b', santri: '#3d7a3d', tamu: '#777' };
   const css = document.createElement('style');
   css.textContent = `
-  #mb{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 48px);width:min(300px,64vw);z-index:5;font-size:12.5px}
-  #mb .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-  #mb .pill{background:rgba(255,255,255,.92);border-radius:999px;padding:5px 10px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:600;color:#123326}
+  /* Status sambungan hanya tampil saat belum tersambung; saat tersambung, dunia dan jumlah orangnya ada di kepala Menu. */
+  #mb{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:5;font-size:12.5px;max-width:52vw}
+  #mb.ok .pill{display:none}
+  #mb .pill{display:inline-block;background:rgba(255,255,255,.94);border-radius:999px;padding:7px 13px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:600;color:#123326;text-align:center}
   #mb .pill a{color:#0E7A4F}
-  #mb a.pill{text-decoration:none;color:#0E7A4F}
   #mb .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#aaa;margin-right:6px;vertical-align:middle}
   #mb .dot.on{background:#1fa463}
-  #mb button{padding:6px 10px;font-size:12px;border-radius:10px}
-  #mb .badge{background:#d63a3a;color:#fff;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}
-  #mb-chat{margin-top:6px;background:rgba(255,255,255,.94);border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.2);overflow:hidden}
+  #mb-open{right:calc(var(--ka) + 12px*var(--uk));bottom:calc(var(--ba) + 92px*var(--uk));width:calc(56px*var(--uk));height:calc(56px*var(--uk));background:rgba(255,255,255,.93);font-size:calc(13.5px*var(--uk));overflow:visible!important}
+  body.kidal #mb-open{right:auto;left:calc(var(--ki) + 12px*var(--uk))}
+  body.editing #mb-open,body.peta #mb-open{display:none}
+  #mb-open .badge{position:absolute;top:-3px;right:-3px;background:#d63a3a;color:#fff;border-radius:999px;min-width:18px;padding:2px 5px;font-size:11px;line-height:1.2}#mb-open .badge[hidden]{display:none}
+  #mb-chat{position:fixed;z-index:6;left:var(--ki);top:calc(var(--at) + 58px);width:min(300px,64vw);font-size:12.5px;background:rgba(255,255,255,.95);border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.2);overflow:hidden}
   #mb-log{max-height:min(200px,32vh);overflow-y:auto;padding:8px 10px;user-select:text;-webkit-user-select:text}
   #mb-log p{margin:0 0 5px;line-height:1.35;word-wrap:break-word}
   #mb-log b{margin-right:4px}
@@ -30,22 +32,27 @@
   .lbl.mb-tag.mb-bot{background:rgba(70,70,70,.55)!important;border-color:transparent;font-weight:600;font-size:10.5px}
   .mb-say{position:absolute;left:0;top:0;max-width:200px;white-space:normal;background:#fff;color:#1b1b1b;font-size:12px;padding:5px 9px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.25);transform:translate(-50%,-100%)}
   body.mb-on #b-char{display:none!important}
-  body:not(.menu-buka) #mb-lobi,body:not(.menu-buka) #mb-world,body:not(.menu-buka) #mq-prestasi,body:not(.menu-buka) #bg-usulan{display:none}`;
+  body.editing #mb-chat{display:none}`;
   document.head.appendChild(css);
 
   const box = document.createElement('div');
   box.id = 'mb';
-  box.innerHTML = `<div class="bar"><span class="pill"><span class="dot"></span><span id="mb-stat">Menyambung…</span></span>
-    <a id="mb-lobi" class="pill" href="/lobi" title="Profil, privasi, dan kelola misi">Lobi</a>
-    <button id="mb-world" hidden></button><button id="mb-open" hidden>Obrolan<span class="badge" hidden>0</span></button></div>
-    <div id="mb-chat" hidden><div id="mb-log" aria-live="polite"></div>
-    <form id="mb-form"><input maxlength="200" placeholder="Tulis pesan, Enter untuk kirim" aria-label="Pesan obrolan" enterkeyhint="send"><button>Kirim</button></form></div>`;
-  document.body.appendChild(box);
-  const stat = box.querySelector('#mb-stat'), dot = box.querySelector('.dot'), btnWorld = box.querySelector('#mb-world'),
-    btnOpen = box.querySelector('#mb-open'), badge = box.querySelector('.badge'), chat = box.querySelector('#mb-chat'),
-    log = box.querySelector('#mb-log'), form = box.querySelector('#mb-form'), input = form.querySelector('input');
+  box.innerHTML = `<span class="pill"><span class="dot"></span><span id="mb-stat">Menyambung…</span></span>`;
+  const buat = html => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
+  const btnOpen = buat('<button id="mb-open" class="bulat" type="button" title="Obrolan (Enter)" hidden>Obrol<span class="badge" hidden>0</span></button>');
+  const chat = buat(`<div id="mb-chat" hidden><div id="mb-log" aria-live="polite"></div>
+    <form id="mb-form"><input maxlength="200" placeholder="Tulis pesan, Enter untuk kirim" aria-label="Pesan obrolan" enterkeyhint="send"><button>Kirim</button></form></div>`);
+  document.body.append(box, btnOpen, chat);
+  // Pilihan untuk main bareng ada di lembar Menu; misi.js dan bangun.js menambah tombolnya ke #mb-bar juga.
+  const bar = buat('<div id="mb-bar"><button id="mb-world" type="button" hidden></button><a id="mb-lobi" class="butir" href="/lobi" title="Profil, privasi, dan kelola misi">Keluar ke Lobi</a></div>');
+  document.getElementById('menu').append(bar);
+  const judul = document.getElementById('lembar-judul'), judulAsal = judul.textContent;
+  const stat = box.querySelector('#mb-stat'), dot = box.querySelector('.dot'), btnWorld = bar.querySelector('#mb-world'), badge = btnOpen.querySelector('.badge'),
+    log = chat.querySelector('#mb-log'), form = chat.querySelector('#mb-form'), input = form.querySelector('input');
+  /** Tanda sambungan: titik hijau, dan keterangan di atas layar disembunyikan selama tersambung. */
+  const nyambung = v => { dot.classList.toggle('on', v); box.classList.toggle('ok', v); if (!v) judul.textContent = judulAsal; };
   // Ketukan di kotak ini tidak boleh menggerakkan pemain di peta.
-  for (const ev of ['pointerdown', 'wheel', 'touchstart']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  for (const e of [box, chat, btnOpen]) for (const ev of ['pointerdown', 'wheel', 'touchstart']) e.addEventListener(ev, x => x.stopPropagation(), { passive: true });
 
   let me = null, world = null, ws = null, wait = 1000, unread = 0, stopped = false;
   let retryT = 0, round = 0, RANK = {};
@@ -110,7 +117,7 @@
   }
   function dropOther(id) {
     const o = others.get(id); if (!o) return;
-    scene.remove(o.obj); buang(o.obj);
+    scene.remove(o.obj); buang(o.obj); if (o.sed) scene.remove(o.sed);
     o.tag.remove(); if (o.bubble) o.bubble.remove();
     others.delete(id);
   }
@@ -124,7 +131,7 @@
     if (!ws || ws.readyState !== 1) return;
     // Yang dihitung hanya pemain yang sungguh sedang bermain, bukan karakter yang berjalan sendiri.
     let n = 1; for (const o of others.values()) if (!o.p.bot) n++;
-    stat.textContent = `${WORLD[world]} · ${n} orang`;
+    judul.textContent = stat.textContent = `${WORLD[world]} · ${n} orang`;
   }
 
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
@@ -140,7 +147,7 @@
     clearTimeout(retryT); round++;
     const old = ws; ws = null;
     if (old) { old.onopen = old.onmessage = old.onclose = old.onerror = null; try { old.close(); } catch (e) {} }
-    clearOthers(); dot.classList.remove('on');
+    clearOthers(); nyambung(false);
   }
 
   function connect() {
@@ -151,7 +158,7 @@
     // Hanya sambungan terbaru yang didengar: kejadian dari sambungan lama (misalnya yang baru saja diganti) diabaikan.
     const sock = new WebSocket(url);
     ws = sock;
-    sock.onopen = () => { if (sock === ws) { wait = 1000; dot.classList.add('on'); } };
+    sock.onopen = () => { if (sock === ws) { wait = 1000; nyambung(true); } };
     sock.onmessage = e => {
       if (sock !== ws) return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
@@ -196,7 +203,7 @@
     };
     sock.onclose = e => {
       if (sock !== ws) return;
-      ws = null; dot.classList.remove('on'); clearOthers();
+      ws = null; nyambung(false); clearOthers();
       if (e.code === 4000) {
         // Dibuka di perangkat atau tab lain. Tombol obrolan dan pindah dunia disembunyikan; pemain bisa memilih memakai yang ini lagi.
         stopped = true;
@@ -286,12 +293,21 @@
       send({ t: 'gerak', x: +player.x.toFixed(2), z: +player.z.toFixed(2), d: +Math.atan2(Math.sin(player.dir), Math.cos(player.dir)).toFixed(3), m, l, ...(m && S.berlari && { r: 1 }) });
     }
   }
+  /* Saat banyak orang berkumpul, 14 pemain terdekat digambar lengkap; sisanya memakai bentuk sederhana supaya HP tetap lancar. */
+  const LENGKAP = 14, sedG = { badan: new THREE.CylinderGeometry(0.15, 0.24, 1.12, 8), kepala: new THREE.SphereGeometry(0.16, 10, 8) }, sedM = new Map(); let urutT = 0;
+  const bahan = c => { if (!sedM.has(c)) sedM.set(c, new THREE.MeshLambertMaterial({ color: c })); return sedM.get(c); };
+  function sederhana(o) { const g = new THREE.Group(), b = new THREE.Mesh(sedG.badan, bahan(ROLE_COL[o.p.role] || '#555')), k = new THREE.Mesh(sedG.kepala, bahan('#e4ba97')); b.position.y = 0.68; k.position.y = 1.4; g.add(b, k); scene.add(g); return g; }
+  function aturLengkap() {
+    const s = [...others.values()]; if (s.length <= LENGKAP) { for (const o of s) o.jauh = false; return; }
+    for (const o of s) o.jr = Math.hypot(o.x - player.x, o.z - player.z); s.sort((a, b) => a.jr - b.jr).forEach((o, i) => { o.jauh = i >= LENGKAP; });
+  }
   function frameLoop(now) {
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (ws && ws.readyState === 1 && (sendT += dt) > 0.12) {
       sendT = 0; posisi();
     }
     const w = innerWidth, h = innerHeight, k = 1 - Math.exp(-dt * 10);
+    if ((urutT += dt) > 0.5) { urutT = 0; aturLengkap(); }
     for (const o of others.values()) {
       if (Math.hypot(o.tx - o.x, o.tz - o.z) > 15) { o.x = o.tx; o.z = o.tz; }
       o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k;
@@ -302,9 +318,10 @@
       o.laju = (o.laju || 0) + (sp - (o.laju || 0)) * k;
       const y = S.tinggi ? S.tinggi(o.x, o.z, o.l) : 0;   // teras dan lantai gedung lebih tinggi dari tanah
       // Pemain di lantai bawah tidak melihat orang yang ada di lantai atas gedung yang sama, karena lantai atasnya sedang dibuka.
-      const lain = o.l === 1 && !S.tingkat && !!S.didalam && S.mode === 'follow'; if (o.obj.visible === lain) { o.obj.visible = !lain; o.tag.style.visibility = lain ? 'hidden' : ''; }
+      const lain = o.l === 1 && !S.tingkat && !!S.didalam && S.mode === 'follow'; if (o.lain !== lain) { o.lain = lain; o.tag.style.visibility = lain ? 'hidden' : ''; }
+      const ringkas = !!o.jauh && !o.obj.userData.sikap; o.obj.visible = !lain && !ringkas; if (ringkas && !o.sed) o.sed = sederhana(o); if (o.sed) { o.sed.visible = ringkas && !lain; o.sed.position.set(o.x, y, o.z); }
       o.obj.position.set(o.x, y, o.z); o.obj.rotation.y = o.d;
-      o.obj.userData.gerak(o.walk, o.laju, dt, Math.hypot(o.x - camera.position.x, o.z - camera.position.z));
+      if (!ringkas) o.obj.userData.gerak(o.walk, o.laju, dt, Math.hypot(o.x - camera.position.x, o.z - camera.position.z));
       place(o.tag, o.x, 2.15 + y, o.z, w, h);
       if (o.bubble) {
         o.bubbleT -= dt;

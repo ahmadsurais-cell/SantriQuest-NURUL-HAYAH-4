@@ -65,6 +65,9 @@ test('misi kunjungan butuh pemain berada di dekat tempat itu', async () => {
   assert.equal((await post(`/api/misi/${gate.id}/kunjungi`, s)).body.error, 'jauh');
   far.send(JSON.stringify({ t: 'gerak', x: 2, z: 72, d: 0, m: 0 }));
   await new Promise(r => setTimeout(r, 100));
+  assert.equal((await post(`/api/misi/${gate.id}/kunjungi`, s)).body.error, 'lompat', 'pindah langsung belum dihitung berkunjung');
+  for (const z of [66, 60, 66, 72]) far.send(JSON.stringify({ t: 'gerak', x: 2, z, d: 0, m: 1 }));
+  await new Promise(r => setTimeout(r, 100));
   const ok = await post(`/api/misi/${gate.id}/kunjungi`, s);
   assert.equal(ok.body.gained, 5);
   assert.equal((await post(`/api/misi/${gate.id}/kunjungi`, s)).body.already, true);
@@ -111,4 +114,12 @@ test('jarak ke gedung memperhitungkan ukuran', () => {
   if (!masjid.parts) assert.ok(Math.abs(distToPlace(masjid, masjid.x, masjid.z + masjid.w / 2 + 3) - 3) < 1e-9);
   assert.ok(distToPlace(places.get('gerbang'), 0, -74) > 100);
   assert.ok(!places.has('area_0'));
+});
+
+test('kuis dikerjakan di tempatnya, semua lencana bisa didapat, dan halaman peta dimampatkan', async () => {
+  const s = account('Zahra', 'santri', 'P'), ms = (await get('/api/misi', s)).body.missions, adab = find(ms, 'Adab di Masjid');
+  const jauh = new WebSocket(`ws://${base.slice(7)}/ws?dunia=P&x=84&z=-76`, { headers: { cookie: s.cookie } }); await new Promise(r => jauh.onopen = r);
+  assert.equal((await post(`/api/misi/${adab.id}/jawab`, s, { answers: [0, 1, 2, 1] })).body.error, 'jauh'); jauh.close();
+  assert.ok(new Set(ms.filter(m => m.kind === 'kunjungi').map(m => m.building)).size >= 8, 'Penjelajah Pondok butuh 8 tempat'); assert.ok(ms.reduce((n, m) => n + m.points, 0) >= 100 && ms.filter(m => m.kind === 'kuis').length >= 3);
+  const r = await fetch(base + '/web/misi.js', { headers: { 'accept-encoding': 'gzip' } }); assert.equal(r.headers.get('content-encoding'), 'gzip'); assert.match(await r.text(), /Misi, kuis/); assert.equal((await fetch(base + '/web/misi.js', { headers: { 'accept-encoding': 'identity' } })).headers.get('content-encoding'), null);
 });
