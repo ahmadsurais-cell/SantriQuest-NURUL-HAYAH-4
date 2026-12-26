@@ -7,7 +7,7 @@ teks() { $S uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $S cat /sdcard/u.xml
 tekan() { for i in $(seq 1 20); do b=$(teks | tr '>' '\n' | grep -m1 "$1" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/'); [ -n "$b" ] && { set -- $b; $S input tap $((($1+$3)/2)) $((($2+$4)/2)); echo "ditekan $b"; return 0; }; sleep 3; done; echo "TIDAK KETEMU: $1"; teks | grep -oE 'text="[^"]+"' | head; return 1; }
 adb install -r "$1"; adb install -r "$2"
 $S getprop ro.build.version.release; $S dumpsys package com.android.chrome | grep -m1 versionName
-$S pm set-app-links --package uji.carios 1 cariosin.com; $S pm get-app-links uji.carios
+$S pm set-app-links --package uji.carios 1 cariosin.com; $S pm set-app-links-user-selection --user 0 --package uji.carios true cariosin.com; sleep 2; $S pm get-app-links --user 0 uji.carios
 $S 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'; $S am set-debug-app --persistent com.android.chrome
 echo "== A. dengan aplikasi Carios"; adb logcat -c
 $S am start -n $APP/.MainActivity; tekan 'Masuk dengan Carios"'; sleep 1; echo "saat izin: $(atas)"; sleep 9; echo "HASIL A: $(atas)"; tumpuk
