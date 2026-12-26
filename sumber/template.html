@@ -1439,7 +1439,7 @@ function drawMini() {
   const cx = mode === 'follow' ? player.x : ov.x, cz = mode === 'follow' ? player.z : ov.z, yaw = mode === 'follow' ? camYaw : ovYaw;
   const q0 = mp(cx, cz), fa = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
   mctx.fillStyle = 'rgba(255,255,255,.35)'; mctx.beginPath(); mctx.moveTo(q0[0], q0[1]); mctx.arc(q0[0], q0[1], 26 * s, fa - 0.45, fa + 0.45); mctx.closePath(); mctx.fill();
-  const tj = tuju && L.buildings.find(b => b.id === tuju); if (tj) { const u = mp(tj.x, tj.z); mctx.fillStyle = '#F5B301'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * s; mctx.beginPath(); mctx.arc(u[0], u[1], 5.5 * s, 0, 7); mctx.fill(); mctx.stroke(); }
+  const tj = (tuju && L.buildings.find(b => b.id === tuju)) || (kait.tujuan && kait.tujuan()); if (tj) { const u = mp(tj.x, tj.z); mctx.fillStyle = '#F5B301'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * s; mctx.beginPath(); mctx.arc(u[0], u[1], 5.5 * s, 0, 7); mctx.fill(); mctx.stroke(); }
   const q = mp(player.x, player.z);
   mctx.save(); mctx.translate(q[0], q[1]); mctx.rotate(-player.dir + Math.PI);
   mctx.fillStyle = '#d62828'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * s;
@@ -1499,6 +1499,7 @@ function makeDenahPNG() {
 let mode = 'follow', zoomF = 1, zoomO = 1;
 let pov = 'belakang', camYaw = 0, camEl = 0.855, fpPitch = -0.05, ovYaw = 0, ovTop = false;
 let lantaiY = 0;   // tinggi lantai di kaki pemain
+let dekatKam = 0, yawAwal = null;   // selama kegiatan kecil kamera mendekat dan menyamping, lalu kembali
 const ov = { x: 0, z: 0 };
 const camPos = new THREE.Vector3(0, 40, 90), camLook = new THREE.Vector3();
 function desiredCam(out, look) {
@@ -1510,7 +1511,7 @@ function desiredCam(out, look) {
       return;
     }
     // Di dalam gedung kamera mendekat, supaya ruangannya terlihat jelas.
-    const D = (27 - 12.5 * ruangan.buka) * zoomF, ce = Math.cos(camEl), ly = 0.9 + lantaiY;
+    const D0 = (27 - 12.5 * ruangan.buka) * zoomF, D = D0 + (Math.min(D0, 9.5) - D0) * dekatKam, ce = Math.cos(camEl), ly = 0.9 + lantaiY;
     look.set(player.x, ly, player.z);
     out.set(player.x + Math.sin(camYaw) * ce * D, ly + Math.sin(camEl) * D, player.z + Math.cos(camYaw) * ce * D);
   } else {
@@ -1574,7 +1575,15 @@ function bingkaiRuangan(dt) {
   if (Math.abs(ruangan.buka - bukaLalu) > 0.004 || (ruangan.buka !== bukaLalu && (ruangan.buka === 0 || ruangan.buka === 1))) { bukaLalu = ruangan.buka; kotakBayang(); applyLight(); }
   groundPlane.constant = ruangan.di ? -0.02 - ruangan.tinggi(player.x, player.z, ruangan.tingkat) : 0;
   if (lewatT > 0) { lewatT -= dt; if (!player.target || pov !== 'mata') lewatT = 0; else { let da = player.dir + Math.PI - camYaw; da = Math.atan2(Math.sin(da), Math.cos(da)); camYaw += da * (1 - Math.exp(-dt * 5)); } }
+  sorotKegiatan(dt);
   gambarAksi();
+}
+/** Selama kegiatan kecil (kait.sorot = arah pandang yang memperlihatkan tangan tokohnya) kamera menyamping pelan, lalu kembali. Geseran pemain selalu didahulukan. */
+function sorotKegiatan(dt) {
+  const mau = kait.sorot != null && mode === 'follow' && pov !== 'mata', a = 1 - Math.exp(-dt * 3); dekatKam += ((mau ? 1 : 0) - dekatKam) * a; if (dekatKam < 0.002) dekatKam = 0;
+  if (look || gest) { yawAwal = null; return; }
+  if (mau && yawAwal == null) yawAwal = camYaw; const t = mau ? kait.sorot : yawAwal; if (t == null) return;
+  const d = Math.atan2(Math.sin(t - camYaw), Math.cos(t - camYaw)); camYaw += d * a; if (!mau && (Math.abs(d) < 0.02 || player.speed > 0.1)) yawAwal = null;
 }
 /** Tombol pintu dan tangga. Nama gedungnya cukup di keterangan tombol. */
 function aksiPintu() {
@@ -2064,9 +2073,9 @@ function goTo(b) {
 /** Mencatat tempat yang didatangi, dan memutar panah penunjuk ke tujuan. */
 function penunjuk(dt) {
   if ((datangT += dt) > 0.5 && mode === 'follow') { datangT = 0; const n = kait.kirim && nearest(); if (n && !pernah.has(n.id)) { pernah.add(n.id); try { localStorage.setItem('sq_datang', JSON.stringify([...pernah])); } catch (e) { /* cukup selama halaman terbuka */ } } }
-  const b = tuju && mode === 'follow' ? L.buildings.find(x => x.id === tuju) : null; panah.visible = !!b && pov !== 'mata'; if (!b) return;
-  const j = distToBuilding(b, player.x, player.z); if (j < 3) { tuju = null; panah.visible = false; toast('Sudah sampai.'); return; }
-  panah.position.set(player.x, lantaiY + 0.25, player.z); panah.rotation.y = Math.atan2(b.x - player.x, b.z - player.z); panah.children[0].position.z = 1.25 + Math.sin(t * 5) * 0.12;
+  const b = tuju && mode === 'follow' ? L.buildings.find(x => x.id === tuju) : null, q = b || (mode === 'follow' && kait.titik && kait.titik()) || null; panah.visible = !!q && pov !== 'mata'; if (!q) return;
+  if (b && distToBuilding(b, player.x, player.z) < 3) { tuju = null; panah.visible = false; toast('Sudah sampai.'); return; }
+  panah.position.set(player.x, lantaiY + 0.25, player.z); panah.rotation.y = Math.atan2(q.x - player.x, q.z - player.z); panah.children[0].position.z = 1.25 + Math.sin(t * 5) * 0.12;
 }
 const inClaude = !!(window.claude && typeof window.claude.use === 'function');
 let dlNs = null;
@@ -2688,7 +2697,7 @@ window.SQ = Object.freeze({
   /** Tinggi lantai di satu titik (teras dan ruangan gedung lebih tinggi dari tanah), dan gedung yang sedang dimasuki pemain. */
   kait, get berlari() { return berlari; }, dalamDi: (x, z) => ruangan.dalamDi(x, z), pintuSemua: id => ruangan.pintuSemua(id), jarakGedung(id) { const b = L.buildings.find(q => q.id === id); return b ? distToBuilding(b, player.x, player.z) : Infinity; },
   tinggi: (x, z, l) => ruangan.tinggi(x, z, l), get tingkat() { return ruangan.tingkat; }, get didalam() { return ruangan.di; }, get ruang() { return ruangan.ruang; }, lewatPintu,
-  segarkanHalang: rebuildColliders, asetGrup: id => bGroups[id], jarakAset(id, x, z) { const b = L.buildings.find(q => q.id === id); return b ? distToBuilding(b, x, z) : Infinity; }, layarTerbuka, bukaMenu, lepasTuju() { tuju = null; },
+  segarkanHalang: rebuildColliders, asetGrup: id => bGroups[id], jarakAset(id, x, z) { const b = L.buildings.find(q => q.id === id); return b ? distToBuilding(b, x, z) : Infinity; }, layarTerbuka, bukaMenu, lepasTuju() { tuju = null; }, /** Gedung itu bisa dimasuki pemain ini (gedung tanpa ruangan dianggap bisa didatangi). */ bolehKe(id) { const b = L.buildings.find(q => q.id === id); return !!b && (!ruangan.pintuSemua(id).length || ruangan.bisa(b)); }, /** Titik-titik jalan kaki di dalam gedung ke satu titik denah, atau null. */ jalur(id, x, z, l) { const b = L.buildings.find(q => q.id === id); return b ? ruangan.jalur(b, x, z, l) : null; },
   snapshot, save, get hasSaved() { return hasSaved; },
   // Bagian hari di peta: { nama, jam, lampu, kuat, langit }. `aturWaktu(ms)` memaksa jam tertentu (untuk uji); `aturWaktu(null)` kembali ke jam sekarang.
   get waktu() { return waktuNow; }, aturWaktu(ms) { clockAt = Number.isFinite(ms) ? ms : null; applyLight(); return waktuNow; }

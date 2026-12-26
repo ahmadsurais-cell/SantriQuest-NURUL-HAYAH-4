@@ -6,6 +6,7 @@ Aplikasi Android SantriQuest - NURUL HAYAH 4, tanpa pustaka tambahan.
 - **Tanpa sambungan**, halaman yang pernah dibuka tetap tampil dari simpanan service worker server. Bila belum ada simpanan, aplikasi menampilkan halaman "Coba lagi". Aplikasi tidak lagi membawa peta sendiri di dalam APK.
 - Masuk memakai OpenID Connect Carios dengan PKCE (aplikasi "SantriQuest" di cariosin.com/developers/apps, jenis terpasang, tanpa client secret). Halaman izin Carios dijawab aplikasi Carios bila terpasang; bila tidak, dibuka sebagai lembar peramban (Custom Tabs) di atas aplikasi, bukan di WebView. Kode yang kembali ke `com.nurulhayah4.santriquest:/callback` ditukar oleh server game.
 - Data yang diminta sama dengan server: nama, username, dan data sekolah (`school`: peran dan putra/putri).
+- **Mikrofon** (versi 1.6) hanya untuk obrolan suara jarak dekat. Izinnya diminta saat pemain menyalakan mikrofonnya, hanya untuk halaman server game, dan suara tidak direkam. Versi sebelumnya bisa mendengar, tetapi belum bisa berbicara.
 - Layar penuh otomatis saat HP diputar mendatar.
 - Menu **Berkas** di Mode Edit berfungsi di aplikasi: unduhan (HTML, PNG, JSON) disimpan lewat pemilih file sistem, dan **Buka File** membuka pemilih file sistem. Tidak ada izin penyimpanan yang diminta.
 - Ikon: logo Kunci Q (latar hijau `#0E7A4F`, Q putih, lubang kunci emas `#F5B301`), adaptive icon dengan ikon bertema.

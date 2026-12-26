@@ -1,9 +1,11 @@
 package com.nurulhayah4.santriquest
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -11,6 +13,7 @@ import android.util.Base64
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -45,6 +48,8 @@ class MainActivity : Activity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     /** Isi file yang sedang menunggu pemain memilih tempat menyimpan (menu Berkas > Unduh). */
     private var pendingSave: ByteArray? = null
+    /** Permintaan mikrofon dari halaman game yang menunggu jawaban pemain di layar izin Android. */
+    private var micRequest: PermissionRequest? = null
     /** Benar selama halaman "Coba lagi" yang tampil, bukan halaman server. */
     private var offline = false
     private val serverHost: String? by lazy { Uri.parse(BuildConfig.SERVER_URL).host }
@@ -255,6 +260,15 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Jawaban pemain di layar izin mikrofon Android. */
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_MIC) return
+        val request = micRequest ?: return
+        micRequest = null
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny()
+    }
+
     /** Menghapus berkas yang sudah dibuat pemilih file tetapi gagal diisi. */
     private fun removeEmpty(target: Uri) {
         try { DocumentsContract.deleteDocument(contentResolver, target) } catch (_: Exception) {}
@@ -294,6 +308,24 @@ class MainActivity : Activity() {
     }
 
     private inner class Chrome : WebChromeClient() {
+        /** Obrolan suara: hanya halaman server game, dan hanya mikrofon. Permintaan lain (kamera, situs lain) selalu ditolak. */
+        override fun onPermissionRequest(request: PermissionRequest) {
+            runOnUiThread {
+                val audio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                if (!audio || request.origin.scheme != "https" || serverHost == null || request.origin.host != serverHost) {
+                    request.deny()
+                } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                } else {
+                    micRequest?.deny()
+                    micRequest = request
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+                }
+            }
+        }
+
+        override fun onPermissionRequestCanceled(request: PermissionRequest) { if (micRequest == request) micRequest = null }
+
         /** Membuka pemilih file sistem untuk <input type="file"> (menu Berkas > Buka File). */
         override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {
             // Permintaan sebelumnya yang belum dijawab harus ditutup dulu, kalau tidak WebView berhenti membuka pemilih file.
@@ -372,5 +404,6 @@ class MainActivity : Activity() {
         private const val CALLBACK_SCHEME = "com.nurulhayah4.santriquest"
         private const val REQUEST_OPEN = 1
         private const val REQUEST_SAVE = 2
+        private const val REQUEST_MIC = 3
     }
 }

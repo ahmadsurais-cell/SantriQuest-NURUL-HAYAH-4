@@ -2,37 +2,45 @@
    Letaknya mengikuti perabot di sumber/ruangan.js, sumber/ghozaly.js, dan sumber/pos.js (koordinat denah gedung), serta aset
    yang ditaruh di peta: bangku, tanaman, atau motor yang ditambah Mudir langsung bisa dipakai tanpa mengubah kode. */
 
-/** `efek` dan `biaya` mengubah status sedikit demi sedikit selama kegiatan berlangsung. XP diberikan dua kali sehari untuk tiap jenis. */
+/** `efek` dan `biaya` mengubah status sedikit demi sedikit selama kegiatan berlangsung. XP diberikan dua kali sehari untuk tiap jenis.
+    `pose` = gerakan tokohnya (sumber/karakter.js, bawaan 'kerja'); alat di tangannya digambar web/kegiatan.js. */
 export const GUNA = {
   cuci: { aksi: 'Cuci tangan', kata: 'Mencuci tangan', lama: 3500, efek: { rapi: 5 }, xp: 1, selesai: 'Tangan sudah bersih.' },
-  sikatgigi: { aksi: 'Sikat gigi', kata: 'Menyikat gigi', lama: 5000, efek: { rapi: 10 }, xp: 1, selesai: 'Gigi bersih dan napas segar.' },
-  cermin: { aksi: 'Rapikan pakaian', kata: 'Merapikan pakaian', lama: 3000, efek: { rapi: 5 }, selesai: 'Pakaianmu sudah rapi.' },
-  keran: { aksi: 'Basuh muka dan tangan', kata: 'Membasuh muka dan tangan', lama: 4000, efek: { rapi: 6 }, xp: 1, selesai: 'Segar. Kerannya sudah kamu tutup lagi.' },
-  gayung: { aksi: 'Siram kaki dengan gayung', kata: 'Menyiram kaki', lama: 3500, efek: { rapi: 5 }, selesai: 'Kaki bersih. Gayung kembali di tepi bak.' },
-  sikat: { aksi: 'Sikat lantai', kata: 'Menyikat lantai', lama: 9000, efek: { tenaga: -8, rapi: -6 }, xp: 5, koin: 3, kali: 1, selesai: 'Lantainya kesat lagi, tidak licin.' },
-  pel: { aksi: 'Pel lantai', kata: 'Mengepel lantai', lama: 8000, efek: { tenaga: -6, rapi: -4 }, xp: 4, koin: 2, kali: 1, selesai: 'Lantai sudah dipel.' },
+  sikatgigi: { aksi: 'Sikat gigi', kata: 'Menyikat gigi', lama: 5000, pose: 'gigi', efek: { rapi: 10 }, xp: 1, selesai: 'Gigi bersih dan napas segar.' },
+  cermin: { aksi: 'Rapikan pakaian', kata: 'Merapikan pakaian', lama: 3000, pose: 'kerah', efek: { rapi: 5 }, selesai: 'Pakaianmu sudah rapi.' },
+  keran: { aksi: 'Basuh muka dan tangan', kata: 'Membasuh muka dan tangan', lama: 4000, pose: 'basuh', efek: { rapi: 6 }, xp: 1, selesai: 'Segar. Kerannya sudah kamu tutup lagi.' },
+  gayung: { aksi: 'Siram kaki dengan gayung', kata: 'Menyiram kaki', lama: 3500, pose: 'siram', efek: { rapi: 5 }, selesai: 'Kaki bersih. Gayung kembali di tepi bak.' },
+  sikat: { aksi: 'Sikat lantai', kata: 'Menyikat lantai', lama: 9000, pose: 'mengepel', efek: { tenaga: -8, rapi: -6 }, xp: 5, koin: 3, kali: 1, selesai: 'Lantainya kesat lagi, tidak licin.' },
+  pel: { aksi: 'Pel lantai', kata: 'Mengepel lantai', lama: 8000, pose: 'mengepel', efek: { tenaga: -6, rapi: -4 }, xp: 4, koin: 2, kali: 1, selesai: 'Lantai sudah dipel.' },
   lap: { aksi: 'Lap meja', kata: 'Mengelap meja', lama: 5000, efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Meja sudah bersih.' },
   lapkomputer: { aksi: 'Lap layar', kata: 'Mengelap layar dan papan tik', lama: 5000, efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Layar dan papan tiknya bersih.' },
-  server: { aksi: 'Periksa lampu server', kata: 'Memeriksa lampu server', lama: 4000, xp: 2, selesai: 'Semua lampu hijau. PC Server bekerja dengan baik.' },
-  cetak: { aksi: 'Periksa kertas pencetak', kata: 'Memeriksa kertas', lama: 4000, xp: 1, selesai: 'Kertasnya masih cukup.' },
-  piala: { aksi: 'Lihat piala', kata: 'Melihat piala', lama: 3000, selesai: 'Semoga tahun ini pialanya bertambah.' },
-  gudang: { aksi: 'Rapikan kardus', kata: 'Merapikan kardus', lama: 7000, efek: { tenaga: -5, rapi: -3 }, xp: 3, koin: 2, kali: 1, selesai: 'Kardus tersusun rapi.' },
-  bukutamu: { aksi: 'Periksa buku tamu', kata: 'Memeriksa buku tamu', lama: 4000, xp: 1, selesai: 'Buku tamu hari ini sudah diperiksa.' },
+  server: { aksi: 'Periksa lampu server', kata: 'Memeriksa lampu server', lama: 4000, pose: 'periksa', xp: 2, selesai: 'Semua lampu hijau. PC Server bekerja dengan baik.' },
+  cetak: { aksi: 'Periksa kertas pencetak', kata: 'Memeriksa kertas', lama: 4000, pose: 'periksa', xp: 1, selesai: 'Kertasnya masih cukup.' },
+  piala: { aksi: 'Lihat piala', kata: 'Melihat piala', lama: 3000, pose: 'periksa', selesai: 'Semoga tahun ini pialanya bertambah.' },
+  gudang: { aksi: 'Rapikan kardus', kata: 'Merapikan kardus', lama: 7000, pose: 'bawa', efek: { tenaga: -5, rapi: -3 }, xp: 3, koin: 2, kali: 1, selesai: 'Kardus tersusun rapi.' },
+  bukutamu: { aksi: 'Periksa buku tamu', kata: 'Memeriksa buku tamu', lama: 4000, pose: 'tulis', xp: 1, selesai: 'Buku tamu hari ini sudah diperiksa.' },
   kitab: { aksi: 'Baca kitab', kata: 'Membaca kitab', lama: 12000, pose: 'membaca', xp: 3, selesai: 'Kitab dikembalikan ke lemarinya.' },
-  papan: { aksi: 'Hapus papan tulis', kata: 'Menghapus papan tulis', lama: 5000, efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Papan tulis siap dipakai lagi.' },
-  istirahat: { aksi: 'Istirahat sebentar', kata: 'Beristirahat', lama: 15000, pose: 'duduk', efek: { tenaga: 15 }, selesai: 'Badan lebih segar.' },
-  kasur: { aksi: 'Rapikan kasur', kata: 'Merapikan kasur', lama: 6000, efek: { tenaga: -2 }, xp: 4, koin: 2, kali: 1, selesai: 'Kasur dan selimut sudah rapi.' },
-  lemari: { aksi: 'Rapikan lemari', kata: 'Merapikan lemari', lama: 6000, efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Isi lemari tersusun lagi.' },
-  lipat: { aksi: 'Lipat pakaian', kata: 'Melipat pakaian', lama: 7000, efek: { tenaga: -2 }, xp: 3, koin: 1, selesai: 'Pakaian sudah dilipat.' },
-  ember: { aksi: 'Isi ember', kata: 'Mengisi ember', lama: 4000, efek: { tenaga: -2 }, xp: 1, selesai: 'Ember penuh. Kerannya sudah ditutup.' },
-  sandal: { aksi: 'Rapikan sandal', kata: 'Merapikan sandal', lama: 5000, efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Sandal berjajar rapi, siap dipakai.' },
-  jemur: { aksi: 'Rapikan jemuran', kata: 'Merapikan jemuran', lama: 6000, efek: { tenaga: -3 }, xp: 2, koin: 1, selesai: 'Jemuran sudah rapi.' },
-  siram: { aksi: 'Siram tanaman', kata: 'Menyiram tanaman', lama: 5000, efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Tanamannya segar lagi.' },
-  pungut: { aksi: 'Pungut sampah di sekitar', kata: 'Memungut sampah', lama: 6000, efek: { tenaga: -3, rapi: -2 }, xp: 2, koin: 1, selesai: 'Sampah sudah masuk ke tempatnya.' },
-  toren: { aksi: 'Periksa isi air', kata: 'Memeriksa isi air', lama: 4000, xp: 1, selesai: 'Airnya cukup untuk hari ini.' },
-  papannama: { aksi: 'Lap papan', kata: 'Mengelap papan', lama: 6000, efek: { tenaga: -3 }, xp: 2, koin: 1, selesai: 'Tulisannya terbaca jelas lagi.' },
+  papan: { aksi: 'Hapus papan tulis', kata: 'Menghapus papan tulis', lama: 5000, pose: 'tinggi', efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Papan tulis siap dipakai lagi.' },
+  istirahat: { aksi: 'Istirahat sebentar', kata: 'Beristirahat', lama: 15000, pose: 'lesehan', efek: { tenaga: 15 }, selesai: 'Badan lebih segar.' },
+  kasur: { aksi: 'Rapikan kasur', kata: 'Merapikan kasur', lama: 6000, pose: 'bawa', efek: { tenaga: -2 }, xp: 4, koin: 2, kali: 1, selesai: 'Kasur dan selimut sudah rapi.' },
+  lemari: { aksi: 'Rapikan lemari', kata: 'Merapikan lemari', lama: 6000, pose: 'bawa', efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Isi lemari tersusun lagi.' },
+  lipat: { aksi: 'Lipat pakaian', kata: 'Melipat pakaian', lama: 7000, pose: 'bawa', efek: { tenaga: -2 }, xp: 3, koin: 1, selesai: 'Pakaian sudah dilipat.' },
+  ember: { aksi: 'Isi ember', kata: 'Mengisi ember', lama: 4000, pose: 'jongkok', efek: { tenaga: -2 }, xp: 1, selesai: 'Ember penuh. Kerannya sudah ditutup.' },
+  sandal: { aksi: 'Rapikan sandal', kata: 'Merapikan sandal', lama: 5000, pose: 'jongkok', efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Sandal berjajar rapi, siap dipakai.' },
+  jemur: { aksi: 'Rapikan jemuran', kata: 'Merapikan jemuran', lama: 6000, pose: 'tinggi', efek: { tenaga: -3 }, xp: 2, koin: 1, selesai: 'Jemuran sudah rapi.' },
+  siram: { aksi: 'Siram tanaman', kata: 'Menyiram tanaman', lama: 5000, pose: 'siram', efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Tanamannya segar lagi.' },
+  pungut: { aksi: 'Pungut sampah di sekitar', kata: 'Memungut sampah', lama: 6000, pose: 'jongkok', efek: { tenaga: -3, rapi: -2 }, xp: 2, koin: 1, selesai: 'Sampah sudah masuk ke tempatnya.' },
+  toren: { aksi: 'Periksa isi air', kata: 'Memeriksa isi air', lama: 4000, pose: 'periksa', xp: 1, selesai: 'Airnya cukup untuk hari ini.' },
+  papannama: { aksi: 'Lap papan', kata: 'Mengelap papan', lama: 6000, pose: 'tinggi', efek: { tenaga: -3 }, xp: 2, koin: 1, selesai: 'Tulisannya terbaca jelas lagi.' },
   piring: { aksi: 'Cuci piring', kata: 'Mencuci piring', lama: 7000, efek: { tenaga: -3 }, xp: 3, koin: 1, selesai: 'Piring bersih dan tersusun di rak.' },
   salam: { aksi: 'Beri salam', kata: "Assalamu'alaikum", lama: 2500, pose: 'melambai', selesai: "Wa'alaikumussalam warahmatullah." }
+};
+
+/** Kelompok di daftar Kegiatan (Menu). Setiap kegiatan baru di GUNA perlu masuk ke salah satunya. */
+export const KELOMPOK = {
+  diri: ['cuci', 'sikatgigi', 'cermin', 'keran', 'gayung', 'istirahat'],
+  kerja: ['sikat', 'pel', 'lap', 'lapkomputer', 'gudang', 'papan', 'kasur', 'lemari', 'lipat', 'ember', 'sandal', 'jemur', 'siram', 'pungut', 'papannama', 'piring'],
+  belajar: ['kitab', 'server', 'cetak', 'piala', 'bukutamu', 'toren', 'salam']
 };
 
 const g = (guna, nama, x, z, o) => ({ jenis: 'guna', guna: [].concat(guna), nama, x, z, a: 0, ...o }), duduk = (nama, x, z, a, o) => ({ jenis: 'duduk', nama, x, z, a, ...o });

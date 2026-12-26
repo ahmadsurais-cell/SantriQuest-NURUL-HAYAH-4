@@ -51,11 +51,14 @@ Tahap 1 (Pondasi) dibuat 26 Desember 2026:
 
 - `server/src/pondok.js` memuat semua aturan dan hitungannya: status, XP, Koin, Tas, kunci benda, letak benda, dan alas kaki. HP hanya mengirim tindakan (`{ t: 'aksi', a: ... }`). Menambah benda atau ruangan: tambah di `PONDOK`, dengan koordinat denah dari `sumber/ruangan.js`. Kegiatan perabot dan alat kecil (`GUNA`, `PERABOT`, `ASET`) ada di `server/src/pondok-benda.js`; aset peta yang jenisnya terdaftar di `ASET` langsung bisa dipakai saat ditambahkan lewat Mode Edit.
 - `web/pondok.js` menggambar bendanya dan Tombol Aksi (tombol F di komputer). Peta memanggilnya lewat `SQ.kait`; tanpa server semuanya kosong dan peta tetap seperti biasa.
+- Kegiatan kecil dimulai dari Menu > Kegiatan (`mulaiKegiatan` di `web/pondok.js`): pemain memilih, panah kuning menunjukkan jalannya, lalu tombol besar langsung menjadi kegiatan itu. Menambah kegiatan: satu baris di `GUNA` dan `KELOMPOK` (`server/src/pondok-benda.js`), alatnya satu baris di `ALAT` (`web/kegiatan.js`), dan gerakannya memakai `pose` yang ada di `poseGerak` (`sumber/karakter.js`). Hadiahnya tetap mengikuti batas harian; daftar ini tidak menambah XP.
 - Tombol Aksi dipakai bersama lewat `kait.aksi(fn)` di `sumber/template.html`: pintu, benda pondok, dan misi menjadi satu tombol besar, sisanya pilihan kecil di sampingnya. Jangan menambah tombol besar baru di layar bermain.
 - Tingkat sengaja lama: 100 XP per hari, Tingkat 10 paling cepat 62 hari, dan status berubah sedikit demi sedikit. Jangan dipercepat tanpa permintaan Ahmad.
 - Motor bisa dikendarai. Bentuknya rancangan sendiri (`matic` dan `bebek` di `sumber/kompleks.js`): jangan memakai nama, logo, atau bentuk persis motor merek tertentu. Santri dan OSPEN **wajib** mendapat izin Asatidz atau Mudir lebih dulu; dijaga uji "KUNCI motor" di `server/test/pondok.test.js`.
 - Hadiah kerja pondok berhenti pada jam sekolah (`HARI_SEKOLAH`, bawaan Senin sampai Sabtu; isi `-` saat libur) dan pukul 21.30 sampai 04.00.
-- Yang sengaja belum ada: Lemari dan ganti pakaian, sandal yang bisa dipakai orang lain, mengangkat berdua, papan piket, dan suara. Teks doa belum ditampilkan karena menunggu pemeriksaan Asatidz (aturan 11).
+- Sandal dilepas di pintu yang dilewati dan **tidak pernah terpakai sendiri**: pemain kembali ke tempat sandalnya dan menekan Pakai sandal (permintaan Ahmad, 26 Desember 2026). Letaknya disimpan sebagai `masjid` atau `masjid#2` (nomor pintu).
+- Obrolan suara jarak dekat: `server/src/suara.js` dan `web/suara.js`. Terdengar sampai 12 meter, makin jauh makin pelan, hanya di dunia dan lantai yang sama. Suara tidak boleh direkam, disimpan, atau dikirim ke layanan lain (aturan 12); diteruskan lewat server, bukan antar-HP. Bawaannya mati, hanya Mudir yang menyalakan. Dijaga uji "KUNCI suara" di `server/test/suara.test.js`.
+- Yang sengaja belum ada: Lemari dan ganti pakaian, sandal yang bisa dipakai orang lain, mengangkat berdua, papan piket, dan efek suara. Teks doa belum ditampilkan karena menunggu pemeriksaan Asatidz (aturan 11).
 
 Catatan untuk draf itu:
 
@@ -75,6 +78,7 @@ cd server && npm test                       # tanpa paket tambahan, termasuk uji
 npm install && npm run test:klien           # peta 3D di peramban tiruan
 npm run test:peramban                       # cara masuk di Chrome sungguhan
 npm run test:pondok && npm run test:motor   # benda, izin, motor, dan susunan tombol di Chrome sungguhan
+npm run test:suara                          # obrolan suara jarak dekat, dengan mikrofon tiruan
 ```
 
 GitHub Actions **Uji SantriQuest** menjalankan semuanya pada setiap push dan pull request, kecuali baris terakhir yang dijalankan sendiri sebelum menggabungkan. Jangan menggabungkan pull request atau memasang di server selama tandanya merah.

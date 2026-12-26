@@ -142,7 +142,7 @@ test('bingkai rusak atau terlalu besar memutus sambungan', async () => {
 
 test('halaman /peta memuat skrip main bareng', async () => {
   const html = await (await fetch(`http://${base}/peta`, { headers: { cookie: account('santri', 'L', 'Bima').cookie } })).text();
-  assert.match(html, /<script src="\/web\/pasang.js"><\/script>\n<script src="\/web\/avatar.js"><\/script>\n<script src="\/web\/main-bareng.js"><\/script>\n<script src="\/web\/misi.js"><\/script>\n<script src="\/web\/bangun.js"><\/script>\n<script src="\/web\/pondok.js"><\/script>\n<\/body>/);
+  assert.match(html, /<script src="\/web\/pasang.js"><\/script>\n<script src="\/web\/avatar.js"><\/script>\n<script src="\/web\/main-bareng.js"><\/script>\n<script src="\/web\/misi.js"><\/script>\n<script src="\/web\/bangun.js"><\/script>\n<script src="\/web\/pondok.js"><\/script>\n<script src="\/web\/kegiatan.js"><\/script>\n<script src="\/web\/suara.js"><\/script>\n<\/body>/);
   assert.equal((await fetch(`http://${base}/web/main-bareng.js`)).status, 200);
   assert.match(html, /<link rel="manifest" href="\/manifest.webmanifest">/);
   const sw = await fetch(`http://${base}/sw.js`);

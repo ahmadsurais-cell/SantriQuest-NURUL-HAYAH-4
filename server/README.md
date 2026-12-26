@@ -66,7 +66,7 @@ DEV_LOGIN=1 npm start
 Buka http://localhost:8080, pilih nama, peran, dan putra atau putri di bagian "Login coba".
 Login coba tidak pernah aktif jika `NODE_ENV=production`.
 
-Uji otomatis: `npm test` (server, tanpa paket tambahan). Uji peta 3D asli di peramban tiruan: `npm install`, lalu `npm run test:klien`. Uji cara masuk di Chrome sungguhan: `npm run test:peramban`. Uji kunci saja: `npm run test:kunci`.
+Uji otomatis: `npm test` (server, tanpa paket tambahan). Uji peta 3D asli di peramban tiruan: `npm install`, lalu `npm run test:klien`. Uji cara masuk di Chrome sungguhan: `npm run test:peramban`. Uji obrolan suara dengan mikrofon tiruan: `npm run test:suara`. Uji kunci saja: `npm run test:kunci`.
 
 Pengaturan yang salah ketik (`PORT`, `SESSION_DAYS`, `DATA_RETENTION_DAYS`, `PUBLIC_URL`, `CARIOS_URL`) ditolak saat server dinyalakan, dengan pesan yang menyebut nama pengaturannya.
 Permintaan yang rusak (alamat tak sah, isi POST yang bukan objek JSON) dijawab 400 dan tidak pernah menghentikan server.
@@ -124,9 +124,17 @@ Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket
 ### Benda pondok, motor, dan izin
 
 - Klien mengirim `{ t: 'aksi', a, b }`; server memeriksa jarak, peran, dan pemegangnya, lalu menghitung status, XP, dan Koin (`src/pondok.js`, daftar benda di `src/pondok-benda.js`, penyimpanan di `src/pondok-simpan.js`).
+- Kegiatan kecil (`GUNA`) dikelompokkan di `KELOMPOK` untuk Menu > Kegiatan. Status pemain membawa `guna` (berapa kali hadiahnya sudah diambil hari ini) dan `xpKecil`; pesan `laku` membawa `k` dan `pose`, supaya pemain lain melihat gerakan dan alatnya (`web/kegiatan.js`).
 - Satu benda hanya punya satu pemegang. Pemain yang terputus melepas bendanya.
 - Motor: santri dan OSPEN mengirim permintaan izin beserta keperluannya. Asatidz dan Mudir di dunia yang sama menerima, menolak, atau mencabutnya. Catatannya di tabel `izin`, disimpan 90 hari, dan ikut dalam unduhan data pemain.
 - `HARI_SEKOLAH` menentukan hari tanpa hadiah kerja pondok pada jam sekolah (bawaan Senin sampai Sabtu; isi `-` saat libur).
+
+### Obrolan suara jarak dekat
+
+- Mati sampai Mudir menyalakannya di Menu > Obrolan Suara (tersimpan di tabel `setelan`). Asatidz dan Mudir bisa mematikannya.
+- Klien mengirim potongan biner 60 ms (IMA ADPCM 16 kHz, sekitar 8 kB per detik, hanya selama berbicara). Server (`src/suara.js`) meneruskannya ke pemain dalam 12 meter, di dunia dan lantai yang sama, dengan nomor pemain di depannya; paling banyak lima pembicara terdekat. Tidak ada yang disimpan.
+- Yang dibisukan tidak terdengar. Laporan suara hanya menyebut nama pembicaranya. Tamu tidak bisa berbicara atau mendengar.
+- Mikrofon perlu halaman https (atau localhost). Di aplikasi Android perlu versi 1.6 ke atas.
 
 ### Karakter saat tidak bermain
 

@@ -731,6 +731,30 @@ function poseGerak(nama, t) {
     for (const k of ['L', 'R']) P[k] = { t: [.15, .76 + napas, .3], k: [.7, -.1, -1], j: [-.1, -.25, 1], p: [0, -1, -.1], c: .12 };
   } else if (nama === 'kerja') { // mengelap, mencuci, menyiram: kedua tangan bergerak di depan badan
     const w = t * 6.5, a = s(w); P.dada = [.2, a * .05, 0]; P.kepala = [.28, a * .04, 0]; P.L = { t: [.13 + a * .03, 1.06, .3], k: [.7, -.6, -.7], j: [-.25, -.3, 1], p: [0, -1, .1], c: .3 }; P.R = { t: [.13 - a * .09, 1.1 + Math.abs(a) * .03, .34 + Math.cos(w) * .06], k: [.7, -.6, -.7], j: [-.25, -.35, 1], p: [0, -1, .1], c: .35 };
+  } else if (nama === 'mengepel') { // kedua tangan memegang gagang, didorong maju mundur
+    const a = s(t * 3.6); P.dada = [.24 + a * .05, a * .1, 0]; P.kepala = [.2, 0, 0]; P.kakiL = [-.24, .22, .06]; P.kakiR = [.16, .12, .06]; P.ay = -.03;
+    P.R = { t: [.05, 1.3, .24 + a * .05], k: [.9, -.5, -.3], j: [-.6, -.2, .8], p: [-.4, 0, -.9], c: .8 }; P.L = { t: [.06, 1.06, .37 + a * .07], k: [.8, -.6, -.4], j: [-.6, -.2, .8], p: [-.4, 0, -.9], c: .8 };
+  } else if (nama === 'jongkok') { // berjongkok, tangan bekerja di dekat lantai
+    const a = s(t * 4.4); P.ay = -.5; P.kakiL = [-1.95, 2.2, .2]; P.kakiR = [-1.95, 2.2, .2]; P.perut = [.2, 0, 0]; P.dada = [.3, a * .06, 0]; P.kepala = [.12, 0, 0];
+    P.L = { t: [.13, 1.02, .4], k: [.9, -.3, -.4], j: [-.2, -.7, .7], p: [-.8, -.4, 0], c: .4 }; P.R = { t: [.13 - a * .05, 1.03 + Math.abs(a) * .05, .42 + a * .04], k: [.9, -.3, -.4], j: [-.2, -.7, .7], p: [-.8, -.4, 0], c: .5 };
+  } else if (nama === 'gigi') { // menyikat gigi dengan tangan kanan
+    const a = s(t * 11); P.R = { t: [.12 + a * .018, 1.68, .26], k: [1, -.5, .1], j: [-.8, .5, .1], p: [-.3, -.2, -1], c: .8 }; P.L = { t: [.17, 1.2, .24], k: [.6, -.8, -.3], j: [-.5, .2, .8], p: [-.2, .9, -.2], c: .5 }; P.kepala = [.06, a * .02, 0]; P.dada = [.08, 0, 0];
+  } else if (nama === 'kerah') { // merapikan kerah, lalu menarik ujung baju
+    const n = (t * .4) % 1 < .6, a = s(t * 5); for (const k of ['L', 'R']) P[k] = n ? { t: [.1 + a * .012, 1.47 + a * .015, .19], k: [.9, -.8, -.1], j: [-.4, .8, .1], p: [-.2, -.1, -1], c: .4 } : { t: [.16, 1.08 + a * .02, .2], k: [.9, -.2, -.6], j: [-.2, -1, .1], p: [-.5, 0, -1], c: .4 }; P.kepala = [n ? .02 : .2, s(t * 1.6) * .16, 0];
+  } else if (nama === 'basuh') { // mengambil air dengan kedua tangan, lalu membasuh muka
+    const n = (t * .5) % 1 < .5, a = s(t * 9); P.dada = [.24, 0, 0]; P.kepala = [n ? .26 : .34, 0, 0]; for (const [k, b] of [['L', a], ['R', -a]]) P[k] = n ? { t: [.05, 1.12 + b * .02, .34 + b * .04], k: [.9, -.6, -.5], j: [-.35, .1, 1], p: [-.5, .8, 0], c: .3 } : { t: [.085, 1.6 + a * .03, .2], k: [.9, -.7, .1], j: [-.15, 1, .1], p: [-.1, 0, -1], c: .15 };
+  } else if (nama === 'siram') { // tangan kanan menuang air ke depan
+    const a = s(t * 1.8); P.dada = [.12, -.16 + a * .08, 0]; P.kepala = [.22, a * .1, 0]; P.R = { t: [.14 + a * .05, 1.16, .42], k: [.8, -.6, -.5], j: [-.1, -.1, 1], p: [-1, 0, 0], c: .85 };
+  } else if (nama === 'periksa') { // memegang catatan sambil menunjuk
+    const a = s(t * 1.7); P.L = { t: [.13, 1.2, .29], k: [.7, -.8, -.4], j: [-.6, .1, .8], p: [0, .9, -.4], c: .3 }; P.R = { t: [.1 + a * .07, 1.36 + s(t * 2.3) * .05, .36], k: [.8, -.7, -.3], j: [-.15, .3, 1], p: [-.2, -1, 0], c: .5 }; P.kepala = [.05 + s(t * .8) * .1, a * .16, 0]; P.dada = [.05, a * .05, 0];
+  } else if (nama === 'tinggi') { // mengelap atau merapikan sesuatu setinggi kepala
+    const a = s(t * 4.2); P.R = { t: [.12 + a * .17, 1.64 + Math.cos(t * 2.1) * .07, .36], k: [.8, -.8, -.1], j: [-.1, 1, .25], p: [0, -.2, 1], c: .08 }; P.L = { t: [.18, 1.2, .27], k: [.7, -.8, -.4], j: [-.5, .1, .8], p: [-.3, .8, 0], c: .5 }; P.kepala = [-.12, -a * .14, 0]; P.dada = [-.02, -a * .1, 0];
+  } else if (nama === 'bawa') { // memegang sesuatu dengan dua tangan, lalu menatanya
+    const w = t * 1.9, a = s(w); P.dada = [.12 + Math.abs(a) * .1, a * .3, 0]; P.kepala = [.16, a * .12, 0]; for (const k of ['L', 'R']) P[k] = { t: [.17, 1.17 - Math.abs(a) * .08, .34], k: [.9, -.6, -.6], j: [-.2, -.05, 1], p: [-1, .25, 0], c: .15 };
+  } else if (nama === 'tulis') { // mencatat di buku
+    const a = s(t * 8); P.dada = [.2, 0, 0]; P.kepala = [.32, s(t * .9) * .08, 0]; P.L = { t: [.13, 1.13, .3], k: [.7, -.6, -.6], j: [-.5, 0, .9], p: [0, .9, -.2], c: .25 }; P.R = { t: [.03 + a * .022, 1.2, .33], k: [.9, -.6, -.4], j: [-.3, -.5, .8], p: [-.7, -.5, 0], c: .7 };
+  } else if (nama === 'lesehan') { // duduk bersila di lantai
+    P.ay = -.73; P.kakiL = [-1.5, 2.45, -.3]; P.kakiR = [-1.62, 2.4, -.3]; P.dada = [.05 + s(t * 1.6) * .015, 0, 0]; P.kepala = [.08 + s(t * .8) * .03, s(t * .5) * .1, 0]; for (const k of ['L', 'R']) P[k] = { t: [.19, 1.02 + napas, .27], k: [.8, -.2, -1], j: [-.2, -.2, 1], p: [0, -1, -.1], c: .15 };
   } else if (nama === 'motor') { // duduk di jok, tangan di setang
     P.ay = -.33; P.kakiL = [-1.12, 1.18, .12]; P.kakiR = [-1.12, 1.18, .12]; P.perut = [.12, 0, 0]; P.dada = [.18, 0, 0]; P.kepala = [-.2, 0, 0]; for (const k of ['L', 'R']) P[k] = { t: [.41, 1.443, .456], k: [.7, -1, -.2], j: [-.1, .1, 1], p: [0, -1, .1], c: .8 };
   } else if (nama === 'membaca') {
@@ -807,12 +831,14 @@ function buatKarakter(jk, opsi, dari) {
         const jr = v(A.j).normalize(), tp = v(A.p); tp.addScaledVector(jr, -tp.dot(jr)).normalize(); const X = tp.clone().multiplyScalar(-s), Y = jr.clone().negate(), Z = new V3().crossVectors(X, Y);
         const wt = new THREE.Quaternion().setFromRotationMatrix(M.makeBasis(X, Y, Z)); set('tangan' + n, w2.clone().invert().multiply(wt)); set('jari' + n, e2q(0, 0, -s * A.c));
       }
+      if (nama === 'membaca' && !kitab) { kitabContoh = kitabContoh || buatKitab(); kitab = kitabContoh.clone(); b[B.dada].add(kitab); } // tokoh di dalam game memakai rangka salinan, jadi kitabnya baru dipasang saat dibaca
       if (kitab) kitab.visible = nama === 'membaca';
     }
   };
   return K.bangun();
 }
 /** Kitab terbuka, dipegang saat membaca. */
+let kitabContoh = null;
 function buatKitab() {
   const g = new THREE.Group(), k = kanvas(512, 320), c = k.g; c.fillStyle = '#fbf3dc'; c.fillRect(0, 0, 512, 320); let gr = c.createLinearGradient(200, 0, 312, 0); gr.addColorStop(0, '#c9b58a00'); gr.addColorStop(.5, '#b39c6c'); gr.addColorStop(1, '#c9b58a00'); c.fillStyle = gr; c.fillRect(200, 0, 112, 320);
   c.strokeStyle = '#0e7a4f'; c.lineWidth = 4; c.strokeRect(20, 18, 208, 284); c.strokeRect(284, 18, 208, 284); const R = acak(3); for (const x of [36, 300]) for (let i = 0; i < 11; i++) garis(c, [[x + (R() < .25 ? 50 : 0), 46 + i * 22], [x + 176, 46 + i * 22]], 5, '#4a3f33', .55);

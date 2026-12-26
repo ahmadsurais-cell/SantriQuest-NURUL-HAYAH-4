@@ -36,7 +36,7 @@ root.buatTokohSantri = function (THREE, ringan) {
   return function tokoh(jk, pilihan, peran) {
     const g = new THREE.Group(), U = g.userData; let T = null, t = Math.random() * 20, sapa = 0, kedip = 1 + Math.random() * 3, sisa = 0, hilang = false, dekat = true;
     U.arms = [new THREE.Object3D(), new THREE.Object3D()]; // dipertahankan untuk skrip lama yang mengayunkan lengan
-    U.siap = false; U.sikap = null; U.tanpaAlas = false; // diatur web/pondok.js: 'duduk', 'motor', 'kerja', atau 'membaca', dan alas kaki yang sudah dilepas
+    U.siap = false; U.sikap = null; U.tanpaAlas = false; // diatur web/pondok.js: 'duduk', 'motor', 'membaca', atau gerakan kegiatan kecil (poseGerak di karakter.js), dan alas kaki yang sudah dilepas
     antre.push(() => { if (hilang) return; T = rakit(g, jk, Object.assign({}, peran ? pabrik().PERAN[jk][peran].o : {}, pilihan)); U.siap = true; U.gerak(0, 0, 0, 0); });
     if (!jalan) { jalan = true; setTimeout(giliran, 0); }
     U.sapa = () => { sapa = 2.6; };

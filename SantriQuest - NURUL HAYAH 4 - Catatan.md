@@ -4,9 +4,11 @@ Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru ada
 
 ## Baru 26 Desember 2026: Tahap 1 Pondasi
 - Tombol Aksi muncul di dekat benda: duduk, minum, isi botol, menyapu, memindahkan kursi, papan tulis, dan kerucut, makan gratis, serta mandi.
-- Alas kaki dilepas di Batas Suci sebelum masuk gedung, dan terpakai lagi saat keluar.
+- Alas kaki dilepas di Batas Suci sebelum masuk gedung. Saat keluar, sandalnya menunggu di depan pintu dan dipakai sendiri dengan tombol Pakai sandal.
+- Obrolan suara jarak dekat: terdengar sampai 12 meter, makin jauh makin pelan, tidak direkam. Mudir yang menyalakannya dari Menu.
 - Tenaga, Kenyang, Kerapian, XP, Koin, Tingkat, dan Tas berisi 12 benda. Semua hitungan di server.
 - Benda kecil bisa dipakai: meja, kursi, air minum, wastafel, bak dan gayung, sandal, jemuran, tanaman, tempat sampah, dan lainnya (29 macam kegiatan).
+- Menu > Kegiatan memuat semua kegiatan itu, ditambah menyapu, makan, minum, dan mandi: tekan Mulai, ikuti panah kuning, lalu tekan tombol besar. Tokohnya memegang alat yang sesuai (kain lap, pel, gembor, ember, kitab, dan lainnya) dan kamera mendekat.
 - Empat motor di gazebo: matic putih, matic merah, bebek hitam-merah, dan bebek hitam. Bentuknya rancangan sendiri, tanpa merek; warnanya bisa diganti di Mode Edit.
 - Motor bisa dikendarai. Guru dan Mudir langsung bisa memakainya. Santri dan OSPEN wajib meminta izin guru; guru memberi 15, 30, atau 60 menit.
 - Tingkat naik lebih lama (Tingkat 10 paling cepat 62 hari) dan status berubah sedikit demi sedikit.

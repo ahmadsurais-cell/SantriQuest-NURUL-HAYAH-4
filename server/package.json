@@ -17,7 +17,8 @@
     "test:kunci": "node --test test/kunci-carios.test.js",
     "test:peramban": "node test-peramban/masuk.mjs && node test-peramban/kembali.mjs",
     "test:pondok": "node test-peramban/pondok.mjs",
-    "test:motor": "node test-peramban/motor.mjs"
+    "test:motor": "node test-peramban/motor.mjs",
+    "test:suara": "node test-peramban/suara.mjs"
   },
   "devDependencies": {
     "jsdom": "^26.0.0",

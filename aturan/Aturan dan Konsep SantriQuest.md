@@ -29,7 +29,7 @@ Tiga belas aturan ini berlaku di semua tempat dan untuk semua peran.
 9. **Hadiah dihitung server.** Aplikasi di HP hanya mengirim tindakan, bukan jumlah hadiah.
 10. **Aurat dan adab dijaga.** Mandi dan ganti pakaian terjadi di balik pintu tertutup sambil layar memudar.
 11. **Isi agama diperiksa Asatidz** sebelum tampil ke santri.
-12. **Data secukupnya.** Game tidak merekam suara atau foto, dan tidak menanyakan alasan pemain tidak ikut shalat atau mengaji.
+12. **Data secukupnya.** Game tidak merekam suara atau foto (obrolan suara jarak dekat hanya diteruskan, tidak disimpan), dan tidak menanyakan alasan pemain tidak ikut shalat atau mengaji.
 13. **Tokoh nyata perlu izin.** Sebelum ada izin, tokoh memakai nama tugas, misalnya Penjaga Kedai atau Pembina OSPEN.
 
 ## Waktu dan Jeda Shalat

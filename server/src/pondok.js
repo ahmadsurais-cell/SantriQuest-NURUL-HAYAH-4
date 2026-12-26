@@ -3,7 +3,7 @@
    tindakannya ("menyapu titik ke-2"), tidak pernah jumlah hadiahnya. Satu benda hanya punya satu pemegang.
    Berkas ini tidak memakai modul Node, supaya aturan yang sama bisa dijalankan di file contoh tanpa server. */
 
-import { ASET, GUNA, KEPERLUAN, PERABOT } from './pondok-benda.js';
+import { ASET, GUNA, KELOMPOK, KEPERLUAN, PERABOT } from './pondok-benda.js';
 
 const WIB = 7 * 3600e3, HARI = 86400e3;
 export const hariKe = (ms, mulai = 0) => Math.floor((ms + WIB - mulai * 3600e3) / HARI);
@@ -134,10 +134,14 @@ export function buatPondok(A) {
   const alir = (c, efek, lama) => { for (const [k, n] of Object.entries(efek || {})) if (n) (c.alir ??= []).push({ k, sisa: n, laju: n / Math.max(1, lama / 1000) }); };
   const alirkan = (c, dt) => { if (!c.alir?.length) return; for (const e of c.alir) { const n = Math.abs(e.laju * dt) >= Math.abs(e.sisa) ? e.sisa : e.laju * dt; ubah(c.pondok, e.k, n); e.sisa -= n; } c.alir = c.alir.filter(e => Math.abs(e.sisa) > 1e-6); };
   const hitung = (c, k) => A.simpan.hitung(c.me.id, hariKe(sekarang()), k);
+  /** Kegiatan kecil yang hadiahnya sudah diambil hari ini, untuk daftar Kegiatan. Disimpan di ingatan supaya basis data tidak dibaca setiap status berubah. */
+  const gunaHari = c => { const h = hariKe(sekarang()); if (c.gunaHari?.h !== h) { const n = {}; for (const k in GUNA) { const v = GUNA[k].xp ? hitung(c, 'guna:' + k) : 0; if (v) n[k] = v; } c.gunaHari = { h, n, xp: hitung(c, 'xp:kecil') }; } return c.gunaHari; };
+  /** Tempat sandal: 'masjid' (pintu depan) atau 'masjid#2' (pintu lain). */
+  const gedungAlas = a => (a ? String(a).split('#')[0] : null);
   const statusOf = c => {
     const s = c.pondok, t = tingkatDari(s.xp);
     return { t: 'status', tenaga: Math.round(s.tenaga), kenyang: Math.round(s.kenyang), rapi: Math.round(s.rapi), xp: s.xp, koin: s.koin, xpHari: s.xpHari, koinHari: s.koinHari,
-      tingkat: t, tas: s.tas.map(b => ({ b, ...BARANG[b] })), alas: s.alas, sapu: hitung(c, 'sapu'), makan: hitung(c, 'makan'), tutup: tutup(), izin: izinku(c) };
+      tingkat: t, tas: s.tas.map(b => ({ b, ...BARANG[b] })), alas: s.alas, sapu: hitung(c, 'sapu'), makan: hitung(c, 'makan'), guna: gunaHari(c).n, xpKecil: gunaHari(c).xp, tutup: tutup(), izin: izinku(c) };
   };
   const kabari = c => A.kirim(c, statusOf(c));
   const tolak = (c, alasan) => A.kirim(c, { t: 'aksi-tolak', alasan });
@@ -247,20 +251,23 @@ export function buatPondok(A) {
     },
     alas(c, m) {
       const s = c.pondok;
-      if (m.g == null) { if (s.alas) { const g = s.alas; s.alas = null; catat(c); A.siar(c.world, { t: 'alas', id: c.me.id, g: null }); kabari(c); if (PONDOK[g]?.keluar) A.kirim(c, { t: 'aksi-info', teks: PONDOK[g].keluar }); } return; }
+      if (m.g == null) { // memakai lagi sandalnya sendiri, di tempat ia melepasnya
+        if (!s.alas) return; const a = gedungAlas(s.alas), P0 = PONDOK[a], G0 = P0 && gedung(a); if (G0 && jauhDari(G0, P0, c) > 4) return tolak(c, `Sandalmu ada di depan ${G0.name?.split(' & ')[0] || 'pintu'}. Ambil dulu ke sana.`);
+        s.alas = null; catat(c); A.siar(c.world, { t: 'laku', id: c.me.id, pose: 'jongkok', lama: 900 }); A.siar(c.world, { t: 'alas', id: c.me.id, g: null }); kabari(c); A.kirim(c, { t: 'aksi-info', teks: 'Sandalmu sudah terpakai lagi.' }); return;
+      }
       const P = typeof m.g === 'string' && Object.hasOwn(PONDOK, m.g) ? PONDOK[m.g] : null, G = P && P.alas && gedung(m.g); if (!G) return;
-      if (jauhDari(G, P, c) > 4) return tolak(c, 'Dekati pintunya dulu.');
-      s.alas = m.g; catat(c); A.siar(c.world, { t: 'alas', id: c.me.id, g: m.g }); kabari(c); if (P.masuk) A.kirim(c, { t: 'aksi-info', teks: P.masuk });
+      if (jauhDari(G, P, c) > 4) return tolak(c, 'Dekati pintunya dulu.'); if (s.alas) return;   // sudah tanpa alas kaki; sandalnya masih di tempat ia melepasnya
+      s.alas = Number.isInteger(m.p) && m.p > 0 && m.p < 9 ? `${m.g}#${m.p}` : m.g; catat(c); A.siar(c.world, { t: 'alas', id: c.me.id, g: s.alas }); kabari(c); if (P.masuk) A.kirim(c, { t: 'aksi-info', teks: P.masuk });
     },
     /** Kegiatan singkat dengan benda kecil: cuci tangan, lap meja, siram tanaman, dan seterusnya. */
     guna(c, m, b) {
       const K = b.guna?.includes(m.k) && Object.hasOwn(GUNA, m.k) ? GUNA[m.k] : null; if (!K) return;
       if (dipegang(c)) return tolak(c, 'Kembalikan dulu yang sedang kamu bawa.');
       if ((K.efek?.tenaga || 0) < 0 && c.pondok.tenaga < ATURAN.rendah) return tolak(c, 'Tenagamu hampir habis. Duduk atau makan dulu.');
-      kunci(c, b); alir(c, K.efek, K.lama); A.siar(c.world, { t: 'laku', id: c.me.id, pose: K.pose || 'kerja', lama: K.lama });
+      kunci(c, b); alir(c, K.efek, K.lama); A.siar(c.world, { t: 'laku', id: c.me.id, pose: K.pose || 'kerja', k: m.k, lama: K.lama });
       sibuk(c, 'guna', K.lama, () => {
         lepas(c.world, b); const s = c.pondok, hari = hariKe(sekarang()), n = hitung(c, 'guna:' + m.k), sisa = ATURAN.xpKecil - hitung(c, 'xp:kecil'), dapat = !tutup() && n < (K.kali || ATURAN.kaliKecil) && sisa > 0 && (K.xp || 0) > 0;
-        const d = dapat ? hadiah(s, Math.min(K.xp, sisa), K.koin || 0) : null; if (dapat) { A.simpan.tambah(c.me.id, hari, 'guna:' + m.k); for (let i = 0; i < d.xp; i++) A.simpan.tambah(c.me.id, hari, 'xp:kecil'); }
+        const d = dapat ? hadiah(s, Math.min(K.xp, sisa), K.koin || 0) : null; if (dapat) { A.simpan.tambah(c.me.id, hari, 'guna:' + m.k); for (let i = 0; i < d.xp; i++) A.simpan.tambah(c.me.id, hari, 'xp:kecil'); c.gunaHari = null; }
         catat(c); A.kirim(c, d && (d.xp || d.koin) ? { t: 'hadiah', nama: K.selesai.replace(/\.$/, ''), ...d } : { t: 'aksi-info', teks: K.selesai }); kabari(c);
       }, () => { lepas(c.world, b); c.alir = null; }, K.kata);
     },
@@ -273,7 +280,7 @@ export function buatPondok(A) {
     naik(c, m, b) {
       const cara = caraMotor(c.me.role); if (!cara) return tolak(c, 'Peranmu belum bisa memakai motor.');
       if (cara === 'izin' && !izinSah(c.me.id)) return tolak(c, izinTerakhir(c.me.id)?.status === 'menunggu' ? 'Izinmu masih menunggu jawaban guru.' : 'Santri wajib minta izin guru dulu sebelum memakai motor.');
-      if (dipegang(c)) return tolak(c, 'Kembalikan dulu yang sedang kamu bawa.'); if (c.pondok.alas) return tolak(c, 'Pakai dulu alas kakimu.');
+      if (dipegang(c)) return tolak(c, 'Kembalikan dulu yang sedang kamu bawa.'); if (c.pondok.alas) return tolak(c, `Pakai dulu sandalmu di depan ${gedung(gedungAlas(c.pondok.alas))?.name?.split(' & ')[0] || 'pintu'}.`);
       kunci(c, b); c.izinIngat = 0; A.kirim(c, { t: 'aksi-info', teks: 'Bismillah. Helm terpasang. Jalan pelan di dekat orang.' });
     },
     turun(c, m) { const h = dipegang(c); if (h && h.b.jenis === 'motor') parkir(c, h.b, Number.isFinite(m.h) ? m.h : c.d || 0); },
@@ -331,21 +338,23 @@ export function buatPondok(A) {
   function tahuPengurus(w, b) { const l = letak[w].get(b.id); for (const c of A.pemain(w)) if (pengurus(c)) A.kirim(c, { t: 'oleh', b: b.id, nama: l?.oleh || null }); }
 
   const NAMA_GUNA = Object.fromEntries(Object.entries(GUNA).map(([k, v]) => [k, v.aksi]));
+  /** Isi daftar Kegiatan: kelompok, lama, dan hadiah tiap kegiatan kecil. */
+  const KEGIATAN_KECIL = Object.entries(KELOMPOK).flatMap(([grup, d]) => d.map(k => ({ k, grup, lama: GUNA[k].lama, xp: GUNA[k].xp || 0, koin: GUNA[k].koin || 0, kali: GUNA[k].kali || ATURAN.kaliKecil })));
   /** Semua yang perlu digambar pemain yang baru masuk, dengan letak di peta. */
   function isi(c) {
     gedung(''); const w = c.world, d = [], G = [];
     for (const b of benda.values()) { const p = diPeta(w, b); if (p) d.push({ id: b.id, jenis: b.jenis, nama: b.nama, g: b.g, ...p, ...(b.lt && { lt: b.lt }), ...(b.rupa && { rupa: b.rupa }), ...(b.area && { area: b.area }), ...(b.berat && { berat: 1 }), ...(b.alat && { alat: b.alat }), ...(b.guna && { guna: b.guna }), ...(b.r && { r: b.r }), ...(b.kotak && { kotak: b.kotak.map(bulat) }), ...(b.aset && { aset: b.aset }), ...(b.khusus && { khusus: b.khusus }) }); }
-    for (const [g, P] of Object.entries(PONDOK)) if (gedung(g)) G.push({ g, ...(P.alas && { alas: P.alas }), w: P.w, d: P.d, ...(P.area && { area: P.area }), ...(P.ruang && { ruang: Object.fromEntries(Object.entries(P.ruang).map(([k, r]) => [k, { nama: r.nama, kotak: r.kotak }])) }) });
+    for (const [g, P] of Object.entries(PONDOK)) if (gedung(g)) G.push({ g, ...(P.alas && { alas: P.alas }), ...(P.keluar && { keluar: P.keluar }), w: P.w, d: P.d, ...(P.area && { area: P.area }), ...(P.ruang && { ruang: Object.fromEntries(Object.entries(P.ruang).map(([k, r]) => [k, { nama: r.nama, kotak: r.kotak }])) }) });
     const alas = [...A.pemain(w)].filter(o => o.pondok?.alas).map(o => [o.me.id, o.pondok.alas]);
-    return { t: 'pondok', aturan: { jarak: ATURAN.jarak, garis: ATURAN.garis, rapat: ATURAN.rapat, tas: ATURAN.tasMuat, sapu: KEGIATAN.sapu.batas, rendah: ATURAN.rendah, xpHari: ATURAN.xpHari, koinHari: ATURAN.koinHari, jajan: ATURAN.jajan, izin: ATURAN.izin, keperluan: KEPERLUAN, guna: NAMA_GUNA }, motor: caraMotor(c.me.role), nyala: [...nyala[w]], benda: d, gedung: G,
+    return { t: 'pondok', aturan: { jarak: ATURAN.jarak, garis: ATURAN.garis, rapat: ATURAN.rapat, tas: ATURAN.tasMuat, sapu: KEGIATAN.sapu.batas, rendah: ATURAN.rendah, xpHari: ATURAN.xpHari, koinHari: ATURAN.koinHari, jajan: ATURAN.jajan, izin: ATURAN.izin, keperluan: KEPERLUAN, guna: NAMA_GUNA, kegiatan: KEGIATAN_KECIL, xpKecil: ATURAN.xpKecil }, motor: caraMotor(c.me.role), nyala: [...nyala[w]], benda: d, gedung: G,
       pegang: [...pegang[w]].map(([b, p]) => [b, p.id]), alas, ...(pengurus(c) && { oleh: [...letak[w]].map(([b, l]) => [b, l.oleh]) }), rapikan: !!(A.atur && A.atur(c.me.role)) };
   }
 
   return {
     pakaiPeta(ambil) { sumber = ambil; peta = { rev: undefined, gedung: new Map() }; },
     masuk(c) {
-      gedung(''); c.pondok = muat(c.me.id); c.alir = null; c.pondokAt = c.pondokTik = sekarang(); c.aksiAt = sekarang(); c.tugas = null; c.sibuk = null;
-      const s = c.pondok; if (s.alas) { const G = gedung(s.alas), P = PONDOK[s.alas]; if (!G || !P || jauhDari(G, P, c) > 6) s.alas = null; }
+      gedung(''); c.pondok = muat(c.me.id); c.alir = null; c.pondokAt = c.pondokTik = sekarang(); c.aksiAt = sekarang(); c.tugas = null; c.sibuk = null; c.gunaHari = null;
+      const s = c.pondok; if (s.alas) { const G = gedung(gedungAlas(s.alas)), P = PONDOK[gedungAlas(s.alas)]; if (!G || !P || jauhDari(G, P, c) > 6) s.alas = null; }
       A.kirim(c, isi(c)); kabari(c); if (guru(c)) A.kirim(c, { t: 'izin-daftar', daftar: daftarIzin() }); if (s.alas) A.siar(c.world, { t: 'alas', id: c.me.id, g: s.alas });
     },
     keluar(c) { if (!c.pondok) return; if (c.sibuk?.batal) c.sibuk.batal(); c.sibuk = null; alirkan(c, 1e6); for (const [b, p] of [...pegang[c.world]]) if (p.id === c.me.id) { const o = KALI(b); if (o.jenis === 'motor') parkir(c, o); else { matikan(c.world, o); lepas(c.world, o); } } c.tugas = null; if (!c.gone) catat(c); c.pondok = null; },

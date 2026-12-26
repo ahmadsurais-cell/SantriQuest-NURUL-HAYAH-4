@@ -1,5 +1,5 @@
 /* Main bareng: saluran WebSocket di /ws, satu dunia untuk putra (L) dan satu untuk putri (P).
-   WebSocket ditulis sendiri (RFC 6455, hanya pesan teks pendek) supaya server tetap tanpa paket tambahan. */
+   WebSocket ditulis sendiri (RFC 6455, hanya pesan teks pendek dan potongan suara) supaya server tetap tanpa paket tambahan. */
 import { createHash } from 'node:crypto';
 import { RANKS, ROLES, can, view } from './roles.js';
 import { playerOf, sessionHash } from './session.js';
@@ -7,6 +7,7 @@ import { filterChat } from './privacy.js';
 import { createBots, dayOf } from './bots.js';
 import { buatPondok } from './pondok.js';
 import { simpanPondok } from './pondok-simpan.js';
+import { buatSuara } from './suara.js';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_FRAME = 2048, HISTORY = 40, TICK_MS = 100, IDLE_MS = 60_000, PING_MS = 25_000;
@@ -14,6 +15,8 @@ const MAX_FRAME = 2048, HISTORY = 40, TICK_MS = 100, IDLE_MS = 60_000, PING_MS =
 const LIMIT_X = 170, LIMIT_Z = 150;
 // Jatah pesan tiap sambungan: boleh menumpuk 300 pesan (misalnya setelah sinyal tersendat), terisi lagi 30 per detik.
 const BURST = 300, REFILL_PER_MS = 0.03;
+// Potongan suara (biner) punya jatah sendiri: 17 per detik selama berbicara. Yang berlebih dibuang, sambungannya tidak diputus.
+const SUARA_BURST = 50, SUARA_PER_MS = 0.022;
 // Kode tutup khusus SantriQuest: 4000 dibuka di tempat lain, 4002 peran berubah (klien menyambung ulang), 4003 sesi berakhir.
 export const CLOSE = { replaced: 4000, role: 4002, gone: 4003 };
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
@@ -29,7 +32,8 @@ function frame(text, opcode = 1) {
 }
 
 class Conn {
-  constructor(socket, onText, onClose) {
+  constructor(socket, onText, onClose, onBiner) {
+    this.onBiner = onBiner; this.jatahSuara = SUARA_BURST; this.suaraAt = performance.now();
     this.socket = socket; this.buf = Buffer.alloc(0); this.open = true; this.closing = false;
     this.seen = Date.now(); this.tokens = BURST; this.refilled = performance.now();
     socket.on('data', d => this.read(d));
@@ -55,6 +59,10 @@ class Conn {
       this.buf = this.buf.subarray(off + 4 + len);
       // Jatah pesan dihitung dengan jam yang tidak bisa mundur, supaya perubahan jam server tidak memutus sambungan.
       const tick = performance.now();
+      if (op === 2 && fin) { // suara: di luar jatah pesan teks
+        this.seen = Date.now(); this.jatahSuara = Math.min(SUARA_BURST, this.jatahSuara + Math.max(0, tick - this.suaraAt) * SUARA_PER_MS); this.suaraAt = tick;
+        if (this.jatahSuara >= 1) { this.jatahSuara--; try { this.onBiner(this, data); } catch (err) { console.error(err); return this.close(1011); } } continue;
+      }
       this.tokens = Math.min(BURST, this.tokens + Math.max(0, tick - this.refilled) * REFILL_PER_MS) - 1; this.refilled = tick;
       if (this.tokens < 0) return this.close(1008);
       this.seen = Date.now();
@@ -70,6 +78,8 @@ class Conn {
   }
   raw(b) { if (this.open && this.socket.writable) this.socket.write(b); }
   send(obj) { this.raw(frame(JSON.stringify(obj))); }
+  /** Potongan suara. Bila sinyal penerima tersendat, potongan baru dilewati supaya antreannya tidak menumpuk. */
+  biner(buf) { if (this.socket.writableLength < 24_000) this.raw(frame(buf, 2)); }
   close(code = 1000) {
     if (this.closing) return;
     this.closing = true; this.buf = Buffer.alloc(0);
@@ -98,6 +108,8 @@ export function createRealtime(config, db) {
   const pondok = buatPondok({ simpan: simpanPondok(db.raw), kirim: (c, obj) => c.send(obj), siar: (w, obj) => everyone(w, obj), pemain: w => worlds[w].values(),
     bolehMain: role => can(role, 'main'), atur: role => can(role, 'buat_misi'), motor: role => (role === 'santri' || role === 'ospen' ? 'izin' : can(role, 'main') ? 'bebas' : null),
     semua: () => WORLDS.flatMap(w => [...worlds[w].values()]), hariSekolah: config.hariSekolah });
+  // Obrolan suara jarak dekat: diteruskan ke pemain yang berdekatan, tidak pernah disimpan (lihat suara.js).
+  const suara = buatSuara({ raw: db.raw, pemain: w => worlds[w].values(), bisuSampai: id => muted.get(id) || 0 });
   const pondokTimer = setInterval(() => { try { pondok.detak(); } catch (err) { console.error(err); } }, 1000);
   pondokTimer.unref?.();
 
@@ -153,6 +165,8 @@ export function createRealtime(config, db) {
       c.l = m.l === 1 || m.l === 2 ? m.l : 0;   // tingkat di gedung bertangga: 0 lantai bawah, 1 lantai atas, 2 di tangga
       dirty[c.world].add(c.me.id);
     } else if (m.t === 'aksi') pondok.pesan(c, m);
+    else if (m.t === 'suara-atur') suara.atur(c, m);
+    else if (m.t === 'lapor-suara') suara.lapor(c, m);
     else if (m.t === 'obrol') {
       if (!can(c.me.role, 'obrolan')) return c.send({ t: 'tolak', alasan: 'Peranmu belum bisa mengobrol.' });
       const until = muted.get(c.me.id) || 0, now = Date.now();
@@ -257,14 +271,14 @@ export function createRealtime(config, db) {
     socket.setNoDelay(true);
     // Pemain sungguhan menggantikan karakternya sendiri, dan dunia yang baru berpenghuni menyiapkan karakter pemain lain.
     bots.enter(me.id);
-    const c = new Conn(socket, onText, leave);
+    const c = new Conn(socket, onText, leave, (x, data) => { if (worlds[x.world]?.get(x.me.id) === x) suara.terima(x, data); });
     Object.assign(c, { me, world: w, session: sessionHash(req), x: num(Number(url.searchParams.get('x')), -LIMIT_X, LIMIT_X) ?? 0, z: num(Number(url.searchParams.get('z')), -LIMIT_Z, LIMIT_Z) ?? 0, d: 0, m: 0 });
     const old = worlds[w].get(me.id);
     worlds[w].set(me.id, c);
     bots.activate(w);   // setelah pemain ini tercatat tersambung, supaya ia tidak ikut dibuatkan karakter
     if (old) { pondok.keluar(old); flushHabits(old); old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(CLOSE.replaced); }
     c.send({ t: 'halo', saya: me, dunia: w, tingkat: RANKS, pemain: [...[...worlds[w].values()].filter(x => x !== c).map(card), ...bots.cards(w)], obrolan: history[w] });
-    pondok.masuk(c);
+    pondok.masuk(c); suara.masuk(c);
     db.touch?.(me.id);
     if (can(me.role, 'moderasi')) for (let i = pendingReports.length - 1; i >= 0; i--) {
       const r = pendingReports[i];
@@ -300,7 +314,7 @@ export function createRealtime(config, db) {
       bots.forget(id);
       for (const w of WORLDS) history[w] = history[w].filter(h => h.id !== id);
       pendingReports = pendingReports.filter(r => r.id !== id);
-      muted.delete(id);
+      muted.delete(id); suara.lupakan(id);
     },
     /** Sesi diakhiri (keluar): hanya sambungan yang dibuka dengan sesi itu yang ditutup; perangkat lain tetap tersambung. */
     dropSession(hash) {
@@ -310,7 +324,7 @@ export function createRealtime(config, db) {
     count: w => worlds[w].size,
     /** Sumber peta resmi untuk karakter: { rev(), current() }. Dipasang oleh app.js. */
     useLayout(source) { bots.useLayout(source); pondok.pakaiPeta(source.current); },
-    pondok,
+    pondok, suara,
     /** XP dari misi yang baru lulus; Poinnya sudah dihitung missions.js. */
     belajar(id, misi, poin) { return pondok.belajar(id, misi, poin, connsOf(id)[0]); },
     /** Pemain memilih karakternya tidak ditampilkan lagi saat ia tidak bermain (atau sebaliknya). */

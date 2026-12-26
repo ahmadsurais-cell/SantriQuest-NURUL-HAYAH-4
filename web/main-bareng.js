@@ -57,7 +57,7 @@
   let me = null, world = null, ws = null, wait = 1000, unread = 0, stopped = false;
   let retryT = 0, round = 0, RANK = {};
   const others = new Map();
-  if (S.kait) Object.assign(S.kait, { orang: others, kirim(m) { posisi(); send(m); } });   // letak terbaru dikirim lebih dulu, supaya server menilai aksi dari tempat pemain sekarang
+  if (S.kait) Object.assign(S.kait, { orang: others, kirim(m) { posisi(); send(m); }, /** Potongan suara (web/suara.js). Dilewati bila sinyal sedang tersendat. */ kirimBiner(b) { if (ws && ws.readyState === 1 && ws.bufferedAmount < 12000) ws.send(b); } });   // letak terbaru dikirim lebih dulu, supaya server menilai aksi dari tempat pemain sekarang
   const WORLD = { L: 'Dunia Putra', P: 'Dunia Putri' };
 
   function line(cls, parts) {
@@ -156,11 +156,12 @@
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     url.search = new URLSearchParams({ dunia: world, x: player.x.toFixed(2), z: player.z.toFixed(2) });
     // Hanya sambungan terbaru yang didengar: kejadian dari sambungan lama (misalnya yang baru saja diganti) diabaikan.
-    const sock = new WebSocket(url);
+    const sock = new WebSocket(url); sock.binaryType = 'arraybuffer';
     ws = sock;
     sock.onopen = () => { if (sock === ws) { wait = 1000; nyambung(true); } };
     sock.onmessage = e => {
       if (sock !== ws) return;
+      if (typeof e.data !== 'string') { dispatchEvent(new CustomEvent('sq:suara', { detail: e.data })); return; }
       let m; try { m = JSON.parse(e.data); } catch { return; }
       // Skrip lain di peta (misalnya bangun.js) ikut mendengar pesan server.
       dispatchEvent(new CustomEvent('sq:pesan', { detail: m }));
@@ -197,6 +198,11 @@
         const p = line('sys', [b, document.createTextNode(`${m.name}: "${m.teks}"`)]);
         if (canModerate(m.role)) modButtons(p, m);
         toast(`Ada laporan obrolan dari ${m.oleh}.`);
+      }
+      else if (m.t === 'laporan-suara') {
+        const b = document.createElement('b'), p = line('sys', [b, document.createTextNode(`suara ${m.name}`)]); b.textContent = `Laporan dari ${m.oleh}: `;
+        if (canModerate(m.role)) { const mute = document.createElement('button'); mute.type = 'button'; mute.className = 'mod'; mute.textContent = 'bisukan 10 menit'; mute.onclick = () => send({ t: 'bisukan', id: m.id, menit: 10 }); p.append(mute); }
+        toast(`${m.oleh} melaporkan suara ${m.name}.`);
       }
       else if (m.t === 'info' || m.t === 'tolak') { sys(m.teks || m.alasan); if (m.t === 'tolak') toast(m.alasan); }
       updateStat();

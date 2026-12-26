@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ASET, GUNA } from '../src/pondok-benda.js';
+import { KELOMPOK } from '../src/pondok-benda.js';
 import { ATURAN, PONDOK, TINGKAT, buatPondok, kePeta, keDenah, simpanMemori, tingkatDari } from '../src/pondok.js';
 
 const layout = JSON.parse(readFileSync(new URL('../../SantriQuest - NURUL HAYAH 4 - Tata Letak.json', import.meta.url), 'utf8'));
@@ -115,7 +116,9 @@ test('status: lari, duduk, makan, mandi, dan hari baru', () => {
 test('Tas muat 12 benda, dan alas kaki tercatat menurut gedungnya', () => {
   const S = siap(), a = S.masuk(1); S.keBenda(a, 'galon-1'); for (let i = 0; i < 12; i++) S.a(a, 'isi', { b: 'galon-1' }); assert.match(tolakan(S.a(a, 'isi', { b: 'galon-1' })), /penuh/); assert.equal(a.pondok.tas.length, 12);
   a.pondok.kenyang = 50; S.a(a, 'tas', { i: 0 }); assert.equal(a.pondok.tas.length, 11); S.maju(4); assert.ok(Math.abs(a.pondok.kenyang - 55) < 0.2); S.a(a, 'tas', { i: 99 }); S.a(a, 'tas', { i: -1 }); assert.equal(a.pondok.tas.length, 11);
-  S.ke(a, 'masjid', 0, 12); S.a(a, 'alas', { g: 'masjid' }); assert.equal(a.pondok.alas, 'masjid'); assert.ok(S.pesan.some(m => m.t === 'alas' && m.g === 'masjid' && m.id === 1)); a.x += 90; assert.match(tolakan(S.a(a, 'alas', { g: 'multimedia' })), /Dekati/); S.a(a, 'alas', { g: null }); assert.equal(a.pondok.alas, null);
+  S.ke(a, 'masjid', 0, 12); S.a(a, 'alas', { g: 'masjid' }); assert.equal(a.pondok.alas, 'masjid'); assert.ok(S.pesan.some(m => m.t === 'alas' && m.g === 'masjid' && m.id === 1)); a.x += 90; assert.match(tolakan(S.a(a, 'alas', { g: 'multimedia' })), /Dekati/);
+  assert.match(tolakan(S.a(a, 'alas', { g: null })), /Sandalmu ada di depan Masjid/, 'sandal tidak terpakai sendiri dari jauh'); assert.equal(a.pondok.alas, 'masjid'); S.ke(a, 'multimedia', 0, 8); S.a(a, 'alas', { g: 'multimedia' }); assert.equal(a.pondok.alas, 'masjid', 'sandalnya tetap di masjid walau masuk gedung lain');
+  S.maju(30); assert.equal(a.pondok.alas, 'masjid', 'menunggu lama pun tidak terpakai sendiri'); S.ke(a, 'masjid', 0, 12); S.a(a, 'alas', { g: null }); assert.equal(a.pondok.alas, null); S.a(a, 'alas', { g: 'masjid', p: 2 }); assert.equal(a.pondok.alas, 'masjid#2', 'sandal ditaruh di pintu yang dilewati'); S.a(a, 'alas', { g: null }); assert.equal(a.pondok.alas, null);
   assert.equal(S.a(a, 'alas', { g: 'constructor' }).length, 0); assert.equal(S.a(a, 'alas', { g: 'kedai' }).length, 0);
 });
 
@@ -174,4 +177,17 @@ test('izin motor: ditolak, dicabut saat berjalan, tersimpan saat guru belum masu
 
 test('komputer lab menyala saat dipakai dan mati saat pemainnya berdiri', () => {
   const S = siap(), a = S.masuk(1); S.keBenda(a, 'lab-2'); S.a(a, 'komputer'); assert.equal(S.P.nyala.L.size, 0); S.a(a, 'duduk', { b: 'lab-2' }); S.a(a, 'komputer'); assert.ok(S.P.nyala.L.has('lab-2')); S.a(a, 'selesai'); assert.equal(S.P.nyala.L.size, 0);
+});
+
+test('daftar Kegiatan: semua kegiatan kecil ada kelompoknya, dan status menyebut yang hadiahnya sudah diambil', () => {
+  assert.deepEqual(Object.values(KELOMPOK).flat().sort(), Object.keys(GUNA).sort());
+  const S = siap(), a = S.masuk(1), w = PONDOK.multimedia.benda.find(b => b.nama === 'Wastafel').id, K = a.kotak.find(m => m.t === 'pondok').aturan, status = () => a.kotak.filter(m => m.t === 'status').at(-1);
+  assert.equal(K.kegiatan.length, Object.keys(GUNA).length); assert.deepEqual(K.kegiatan.find(x => x.k === 'cuci'), { k: 'cuci', grup: 'diri', lama: 3500, xp: 1, koin: 0, kali: 2 }); assert.deepEqual(status().guna, {});
+  S.keBenda(a, w); S.a(a, 'guna', { b: w, k: 'sikatgigi' }); assert.deepEqual((({ k, pose }) => [k, pose])(S.pesan.filter(m => m.t === 'laku').at(-1)), ['sikatgigi', 'gigi'], 'pemain lain tahu kegiatannya, supaya alatnya tampak');
+  S.maju(6); assert.deepEqual(status().guna, { sikatgigi: 1 }); assert.equal(status().xpKecil, 1);
+});
+
+test('setiap kegiatan punya alat di web/kegiatan.js dan gerakan di karakter.js', async () => {
+  const { readFileSync } = await import('node:fs'), klien = readFileSync(new URL('../../web/kegiatan.js', import.meta.url), 'utf8'), tokoh = readFileSync(new URL('../../sumber/karakter.js', import.meta.url), 'utf8');
+  for (const [k, v] of Object.entries(GUNA)) { assert.match(klien, new RegExp(`[ {]${k}: \\{`), k); assert.ok(tokoh.includes(`nama === '${v.pose || 'kerja'}'`), v.pose); }
 });
