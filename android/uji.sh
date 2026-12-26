@@ -16,3 +16,5 @@ echo "== B. tanpa aplikasi Carios"; adb uninstall uji.carios; $S am force-stop $
 $S am start -n $APP/.MainActivity; tekan 'Masuk dengan Carios"'; sleep 10; echo "saat izin: $(atas)"; tumpuk
 $S am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "$APP:/callback?error=access_denied" ; sleep 4; echo "HASIL B: $(atas)"; tumpuk
 adb logcat -d | grep -E 'FATAL|AndroidRuntime' | head
+echo "== catatan B"; adb logcat -d | grep -E 'ActivityTaskManager: (START|Displayed)|cr_|chromium|NotificationService.*Toast|ActivityNotFound|santriquest' | grep -vE 'uiautomator' | sed -E 's/(state|code_challenge)=[^& ]+/\1=…/g' | cut -c1-260 | tail -45
+echo "== B ulang"; $S am force-stop $APP; sleep 2; $S am start -n $APP/.MainActivity; sleep 8; tekan 'Masuk dengan Carios"'; for i in 1 2 3 4 5; do sleep 3; echo "$i: $(atas)"; done
