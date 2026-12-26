@@ -1218,7 +1218,7 @@ let charObj = null;
 /** Tokoh 3D dari sumber/karakter.js dan sumber/tokoh.js: tokoh('putra' | 'putri', pilihan pakaian). Bagian yang sama dipakai bersama semua pemain. */
 const tokoh = window.buatTokohSantri(THREE, isTouch);
 function addRing(g) {
-  const ring = mesh(new THREE.RingGeometry(0.7, 0.85, 24), new THREE.MeshBasicMaterial({ color: '#F5B301', transparent: true, opacity: 0.8 }), 0, 0.22, 0, g, false, false);
+  const ring = mesh(new THREE.RingGeometry(0.5, 0.61, 24), new THREE.MeshBasicMaterial({ color: '#F5B301', transparent: true, opacity: 0.8 }), 0, 0.22, 0, g, false, false);
   ring.rotation.x = -Math.PI / 2;
   return g;
 }
@@ -1483,13 +1483,13 @@ const camPos = new THREE.Vector3(0, 40, 90), camLook = new THREE.Vector3();
 function desiredCam(out, look) {
   if (mode === 'follow') {
     if (pov === 'mata') {
-      const cp = Math.cos(fpPitch), ey = 1.75 + lantaiY;
+      const cp = Math.cos(fpPitch), ey = 1.42 + lantaiY;
       out.set(player.x, ey, player.z);
       look.set(player.x - Math.sin(camYaw) * cp * 10, ey + Math.sin(fpPitch) * 10, player.z - Math.cos(camYaw) * cp * 10);
       return;
     }
     // Di dalam gedung kamera mendekat, supaya ruangannya terlihat jelas.
-    const D = (30.5 - 14.5 * ruangan.buka) * zoomF, ce = Math.cos(camEl), ly = 1.2 + lantaiY;
+    const D = (27 - 12.5 * ruangan.buka) * zoomF, ce = Math.cos(camEl), ly = 0.9 + lantaiY;
     look.set(player.x, ly, player.z);
     out.set(player.x + Math.sin(camYaw) * ce * D, ly + Math.sin(camEl) * D, player.z + Math.cos(camYaw) * ce * D);
   } else {

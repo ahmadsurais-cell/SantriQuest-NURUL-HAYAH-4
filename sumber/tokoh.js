@@ -2,6 +2,8 @@
    yang dipakai bersama oleh semua pemain berpakaian sama, supaya banyak pemain tetap ringan di HP. */
 (function (root) {
 'use strict';
+/** Ukuran tokoh di peta (1 satuan = 1 meter): santri putra sekitar 1,58 m dan orang dewasa sekitar 1,68 m, seimbang dengan pintu, meja, dan ranjang. */
+const UKURAN = 0.73;
 root.buatTokohSantri = function (THREE, ringan) {
   let F = null; const contoh = new Map(), antre = [], bola = new THREE.Sphere(new THREE.Vector3(0, 1.15, 0), 1.7); let jalan = false;
   const kanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -27,7 +29,7 @@ root.buatTokohSantri = function (THREE, ringan) {
   function rakit(g, jk, opsi) {
     const c = ambil(jk, opsi), k = pabrik().buatKarakter(jk, opsi, c.k); k.grup.name = 'tokoh';
     for (const n in k.mesh) { const m = k.mesh[n]; m.frustumCulled = true; m.boundingSphere = bola; m.castShadow = !/kacamata|sabuk|dasi|kerah/.test(n); }
-    k.pose('diam', 0); g.add(k.grup); return { k, c };
+    k.pose('diam', 0); k.grup.scale.multiplyScalar(UKURAN); g.add(k.grup); return { k, c };
   }
   /** Tokoh siap pakai: jk 'putra' atau 'putri', pilihan pakaian, dan peran dasar di karakter.js (santri, ospen, guru, mudir).
       userData.gerak(fase, laju, dt, jauh) dipanggil setiap bingkai oleh peta. */

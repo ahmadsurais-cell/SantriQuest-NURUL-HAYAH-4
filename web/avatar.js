@@ -44,6 +44,7 @@ window.makeAvatar = function makeAvatar(role, female, avatar) {
   if (!S.tokoh) return S.makeChar(female);   // peta versi lama masih tersimpan di perangkat
   const o = { ...b.o }, kulit = KULIT[a.kulit | 0];
   if (kulit) o.kulit = kulit;
+  if (role === 'pegawai' || role === 'tamu') o.tinggi = 1.06;   // orang dewasa, sedikit lebih tinggi daripada santri
   const g = S.addRing(S.tokoh(female ? 'putri' : 'putra', o, DASAR[role] || 'santri'));
   g.userData.role = role;
   return g;

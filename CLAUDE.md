@@ -52,6 +52,7 @@ Catatan untuk draf itu:
 - Draf menyebut dua gedung yang bisa dimasuki. Sejak 26 Desember 2026 bertambah Marhalah Al-Ghozaly, Pos Security, Gazebo, serta dua kamar mandi dan tempat wudhu.
 - Draf meminta bagian dalam kamar asrama memakai rancangan umum. Al-Ghozaly mengikuti video pengelola atas permintaan Ahmad; ukuran dan isinya perkiraan. Marhalah lain memakai rancangan umum sampai Ahmad memutuskan lain.
 - Saat bermain, keterangan nama tempat (label di atas gedung dan kartu tempat) tidak ditampilkan. Keduanya hanya ada di Mode Edit; papan nama di gedung tetap ada, dan tombol pintu hanya bertulis "Masuk".
+- Skala: 1 satuan peta = 1 meter. Tokoh santri sekitar 1,58 m dan orang dewasa sekitar 1,68 m (`UKURAN` di `sumber/tokoh.js`); gedung, pintu, dan perabot memakai ukuran nyata.
 - Layar bermain dibuat sederhana: pilihan peta (Peta Atas, Daftar Tempat, POV, putar kamera, Lobi, Prestasi, Usulan) dilipat di satu tombol Menu. Yang selalu tampil hanya jam, status dunia, Obrolan, peta kecil, joystick, Lari, dan tombol pintu. Tombol baru masuk ke Menu, kecuali dipakai terus saat berjalan.
 
 ## Sebelum mendorong ke `main`

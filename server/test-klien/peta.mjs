@@ -82,6 +82,7 @@ check(typeof A.w.makeAvatar === 'function', 'avatar.js termuat');
 check(A.$('#mb') && /Dunia Putra · 1 orang/.test(A.$('#mb-stat').textContent), 'main bareng tersambung: ' + A.$('#mb-stat')?.textContent);
 check(A.w.SQ.charObj.userData.role === 'santri', 'avatar sendiri sesuai peran');
 check(A.w.SQ.charObj.userData.siap && A.w.SQ.charObj.getObjectByName('wajah'), 'tokoh 3D selesai dirakit');
+{ const tk = A.w.SQ.charObj.getObjectByName('tokoh').scale.y * 2.17; check(tk > 1.5 && tk < 1.66, 'tokoh setinggi santri, bukan raksasa: ' + tk.toFixed(2) + ' m'); }
 check(A.$$('#mb .bar button').some(b => b.textContent.startsWith('Prestasi')), 'tombol Prestasi dari misi.js');
 check(A.$$('#editbar button').some(b => b.textContent === 'Kirim usulan') && A.$$('#editbar button').some(b => b.textContent === 'Peta resmi'), 'tombol bangun.js di editbar');
 check(!A.w.document.body.classList.contains('sq-tunggu'), 'Mode Edit dibuka setelah peta resmi termuat');

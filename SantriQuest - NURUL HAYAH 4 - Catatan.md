@@ -6,6 +6,7 @@ Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru ada
 - Gazebo, dua kamar mandi dan tempat wudhu, Pos Security, serta kedua lantai Marhalah Al-Ghozaly dibuat dari video pengelola. Isi ruang Mudir dan ruang Ustadz hanya perkiraan.
 - Marhalah putra hanya terbuka untuk pemain putra di dunia putra, begitu juga sebaliknya.
 - Keterangan nama tempat di layar bermain dihapus; labelnya hanya ada di Mode Edit.
+- Ukuran tokoh disesuaikan: santri 1,58 m (sebelumnya 2,17 m), ustadz dan Mudir 1,69 m; ukuran gedung tetap.
 - Menu layar disederhanakan: pilihan peta dilipat di satu tombol Menu di kanan bawah.
 - Aturan dan konsep SantriQuest ada di folder `aturan/`.
 

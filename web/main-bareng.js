@@ -301,10 +301,10 @@
       const lain = o.l === 1 && !S.tingkat && !!S.didalam && S.mode === 'follow'; if (o.obj.visible === lain) { o.obj.visible = !lain; o.tag.style.visibility = lain ? 'hidden' : ''; }
       o.obj.position.set(o.x, y, o.z); o.obj.rotation.y = o.d;
       o.obj.userData.gerak(o.walk, o.laju, dt, Math.hypot(o.x - camera.position.x, o.z - camera.position.z));
-      place(o.tag, o.x, 2.9 + y, o.z, w, h);
+      place(o.tag, o.x, 2.15 + y, o.z, w, h);
       if (o.bubble) {
         o.bubbleT -= dt;
-        if (o.bubbleT <= 0) { o.bubble.remove(); o.bubble = null; } else { place(o.bubble, o.x, 3.7 + y, o.z, w, h); o.bubble.style.opacity = Math.min(1, o.bubbleT); }
+        if (o.bubbleT <= 0) { o.bubble.remove(); o.bubble = null; } else { place(o.bubble, o.x, 2.9 + y, o.z, w, h); o.bubble.style.opacity = Math.min(1, o.bubbleT); }
       }
     }
     requestAnimationFrame(frameLoop);
