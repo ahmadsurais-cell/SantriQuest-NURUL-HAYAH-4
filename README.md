@@ -26,7 +26,7 @@ Cara masuk ini dikunci atas permintaan Ahmad Surais (24 Desember 2026) dan harus
 | `asset-kit/` | 85 file `.glb`: peta lengkap, 23 gedung NURUL HAYAH 4, 29 jenis aset, 25 karakter bergerak, dan 7 benda. Lihat `asset-kit/README.md`. |
 | `android/` | Proyek aplikasi Android (WebView) yang membuka server game, dengan Masuk dengan Carios. Lihat `android/README.md`. |
 | `web/` | Lobi game (halaman masuk, panel Mudir) dan `avatar.js`, `main-bareng.js`, `misi.js`, dan `bangun.js` untuk peta, `kelola.js` untuk misi. |
-| `sumber/` | `karakter.js` dan `tokoh.js` (karakter 3D di peta), `ruangan.js` (bagian dalam gedung yang bisa dimasuki; tambah gedung lewat `DENAH`), `ekspor-karakter/` (membuat karakter `.glb`), `ekspor-glb/` (membuat gedung dan aset `.glb`), `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
+| `sumber/` | `karakter.js` dan `tokoh.js` (karakter 3D di peta), `ruangan.js` (bagian dalam gedung yang bisa dimasuki; tambah gedung lewat `DENAH`), `aset.js` (masjid, tanaman, dan aset halaman), `bentuk.js` (bentuk dan gambar permukaan bersama), `ekspor-karakter/` (membuat karakter `.glb`), `ekspor-glb/` (membuat gedung dan aset `.glb`), `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
 
 ## Fitur peta 3D (versi 4)
 - Jelajah dengan joystick, WASD, atau ketuk tanah. Shift untuk lari.

@@ -16,7 +16,7 @@
    - Pemain bisa memilih tidak ditampilkan, dan akun yang dihapus langsung hilang. */
 import { can, view } from './roles.js';
 
-const FLAT = new Set(['lapangan', 'area', 'kosong', 'parkir', 'kolam', 'taman']);
+const FLAT = new Set(['lapangan', 'area', 'kosong', 'parkir', 'kolam', 'taman', 'jalanbatu', 'pavingblok']);
 const R = 0.55, SPEED = 3.2, ARRIVE = 1.4, LIMIT_X = 170, LIMIT_Z = 150, DEG = Math.PI / 180;
 /** Berjalan selama ini (detik) dalam rentang pola sudah dianggap pemain yang aktif penuh. */
 export const FULL_WALK = 600;
@@ -91,7 +91,9 @@ export function terrain(layout) {
   for (const b of buildings) {
     const r = (Number.isFinite(b.rot) ? b.rot : 0) * DEG, c = Math.cos(r), s = Math.sin(r), w = size(b.w), d = size(b.d);
     const parts = Array.isArray(b.parts) && b.parts.length && b.parts.every(p => p && [p.dx, p.dz, p.w, p.d].every(Number.isFinite)) ? b.parts : [{ dx: 0, dz: 0, w, d }];
-    if (b.solid !== false && !FLAT.has(b.type)) for (const p of parts) colliders.push({ cx: b.x + p.dx * c - p.dz * s, cz: b.z + p.dx * s + p.dz * c, hw: p.w / 2, hd: p.d / 2, rot: r });
+    // Masjid: karakter tidak naik ke terasnya dan tidak menginjak bak bunga di kaki dindingnya. Tanaman hias: hanya batangnya yang menghalangi.
+    const luar = b.type === 'masjid' ? 2 : 0, batas = b.type === 'tanaman' ? 0.3 : Infinity;
+    if (b.solid !== false && !FLAT.has(b.type)) for (const p of parts) colliders.push({ cx: b.x + p.dx * c - p.dz * s, cz: b.z + p.dx * s + p.dz * c, hw: Math.min(batas, p.w / 2 + luar), hd: Math.min(batas, p.d / 2 + luar), rot: r });
     const text = `${b.id || ''} ${typeof b.name === 'string' ? b.name : ''}`.toLowerCase();
     const place = { id: typeof b.id === 'string' && /^[^#]{1,64}$/.test(b.id) ? b.id : null, kinds: [], x: b.x, z: b.z, w, d, c, s,
       flat: FLAT.has(b.type) || b.solid === false, group: b.group === 'putra' ? 'L' : b.group === 'putri' ? 'P' : null };
@@ -132,12 +134,15 @@ export function placeAt(T, x, z) {
 
 /** Mendorong titik keluar dari gedung dan pagar, dengan cara yang sama seperti tabrakan di peta (collide). */
 export function collide(p, T) {
-  for (const c of T.colliders) {
+  // Di celah sempit antara dua penghalang (misalnya dua bak tanaman) dorongan pertama bisa mengenai penghalang lain, jadi diulang ke arah samping.
+  let kena = true;
+  for (let ulang = 0; ulang < 4 && kena; ulang++) for (const c of (kena = false, T.colliders)) {
     const co = Math.cos(-c.rot), si = Math.sin(-c.rot);
     let lx = (p.x - c.cx) * co - (p.z - c.cz) * si, lz = (p.x - c.cx) * si + (p.z - c.cz) * co;
     const ex = c.hw + R, ez = c.hd + R;
-    if (Math.abs(lx) < ex && Math.abs(lz) < ez) {
-      if (ex - Math.abs(lx) < ez - Math.abs(lz)) lx = (lx < 0 ? -1 : 1) * ex; else lz = (lz < 0 ? -1 : 1) * ez;
+    if (Math.abs(lx) < ex - 1e-9 && Math.abs(lz) < ez - 1e-9) {
+      kena = true;
+      if ((ex - Math.abs(lx) < ez - Math.abs(lz)) !== (ulang % 2 === 1)) lx = (lx < 0 ? -1 : 1) * ex; else lz = (lz < 0 ? -1 : 1) * ez;
       const c2 = Math.cos(c.rot), s2 = Math.sin(c.rot);
       p.x = c.cx + lx * c2 - lz * s2; p.z = c.cz + lx * s2 + lz * c2;
     }

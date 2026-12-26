@@ -541,6 +541,31 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   check(Q.didalam === 'multimedia', 'gedung yang dipindah dan diputar tetap bisa dimasuki');
   Q.applySnapshot(asal); Q.rebuildEverything(); b = Q.L.buildings.find(x => x.id === 'multimedia'); ke(0, 12); await sleep(300); check(!Q.didalam, 'di luar gedung setelah peta dikembalikan');
 }
+// Masjid: tiga pintu, ruang salat dan mihrab tercapai, dan aset halamannya bisa diubah di Mode Edit.
+{
+  const w = A2.w, Q = w.SQ, b = Q.L.buildings.find(x => x.id === 'masjid'), tombol = A2.$('#b-pintu'), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), D = R.DENAH.masjid;
+  const ke = (x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
+  Q.setMode('follow');
+  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
+  for (const [nama, x, z] of [['depan', 0, 14.6], ['kanan', 13.4, 1.2], ['kiri', -13.4, 1.2]]) {
+    ke(x, z); await sleep(400); check(!tombol.hidden && tombol.textContent === 'Masuk Masjid NURUL HAYAH 4' && !Q.didalam, `tombol masuk muncul di pintu ${nama}: ` + tombol.textContent);
+    const j = await lewat(); check(Q.didalam === 'masjid' && Q.ruang === 'Ruang Salat' && j < 1.2, `masuk masjid lewat pintu ${nama}: ` + [Q.didalam, Q.ruang, j.toFixed(2)]);
+    await lewat(); await sleep(500); check(!Q.didalam, `keluar masjid lewat pintu ${nama}`);
+  }
+  ke(0.4, -9.9); await sleep(400); check(Q.didalam === 'masjid' && Q.ruang === 'Mihrab' && Math.abs(Q.charObj.position.y - 0.36) < 0.05, 'pemain berdiri di mihrab: ' + [Q.ruang, Q.charObj.position.y]);
+  ke(5, -10.4); await sleep(500); check(!Q.didalam, 'halaman belakang di samping mihrab bukan bagian dalam masjid');
+  for (const k of [0.75, 1, 1.25]) {
+    const g = { ...b, w: D.w * k, d: D.d * k }, H = R.halangan(g), s = 0.12, bebas = (x, z) => H.every(h => Math.abs(x - h.dx) >= h.w / 2 + h.r || Math.abs(z - h.dz) >= h.d / 2 + h.r), awal = [0, Math.round((g.d / 2 + 1) / s)], lihat = new Set([awal.join()]), antre = [awal], sampai = new Set(), pintu = new Set();
+    while (antre.length) for (const [i, j] of [antre.pop()]) for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = [i + a, j + c], x = n[0] * s, z = n[1] * s; if (Math.abs(x) > g.w / 2 + 1 || z > g.d / 2 + 1.2 || z < -g.d / 2 || (z < -8.7 * k && Math.abs(x) > 2.2 * k) || lihat.has(n.join()) || !bebas(x, z)) continue;
+      lihat.add(n.join()); antre.push(n); const r = D.ruang.find(([, x0, x1, z0, z1]) => x / k >= x0 && x / k < x1 && z / k >= z0 && z / k < z1); if (r) sampai.add(r[0]); if (Math.abs(x) > g.w / 2 + 0.5) pintu.add(Math.sign(x));
+    }
+    check(sampai.size === 2 && pintu.size === 2, `ruang salat, mihrab, dan ketiga pintu tercapai (ukuran ${k})`);
+  }
+  const taman = Q.L.buildings.filter(x => x.id.startsWith('hm_')); check(taman.length > 50 && taman.every(x => Q.TYPES[x.type] && Q.scene.children.some(o => o.userData.id === x.id && o.children.length)), 'semua aset halaman masjid tergambar sendiri-sendiri: ' + taman.length);
+  const asal = Q.snapshot(), semak = taman.find(x => x.type === 'tanaman'), i = Q.L.buildings.indexOf(semak); semak.x += 3; semak.kind = 'yucca'; semak.style = { wall: '#aa3344' }; Q.L.buildings.splice(Q.L.buildings.findIndex(x => x.type === 'bak'), 1); Q.rebuildEverything();
+  check(Q.scene.children.find(o => o.userData.id === semak.id)?.position.x === semak.x && i >= 0, 'tanaman bisa dipindah dan diganti jenisnya'); Q.applySnapshot(asal); Q.rebuildEverything(); ke(0, 20); await sleep(300);
+}
 for (const [n, x] of [['santri', A], ['santri setelah muat ulang', A2], ['mudir', M], ['mudir kedua', U], ['ospen', O], ['santri putri', N], ['tamu', G]]) check(!x.errors.length, `tanpa galat skrip (${n}): ${x.errors.slice(0, 3).join(' | ')}`);
 console.log(`lolos ${ok}, gagal ${bad}`);
 for (const x of [A2, M, O, N, G]) x.tutup();

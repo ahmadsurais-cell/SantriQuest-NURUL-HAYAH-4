@@ -586,33 +586,6 @@ function terasMat(nx, nz) {
 
 // ---------- gedung ----------
 const BUILD = {
-  masjid(b, g) {
-    const w = b.w, d = b.d, h = b.h, st = b.style || {};
-    const wall = st.wall || '#f6efdc', trim = st.trim || '#f0a020', tm = mat(trim), rc = st.roofColor || '#b5452f';
-    box(w + 2, 0.45, d + 2, mat('#d6cdbb'), 0, 0, 0, g);
-    facadeBox(w, h, d, 1, wall, '#2f3a44', g, 0, 0.45, 0, 'big', '+z');
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.6, h, 0.6, tm, sx * (w / 2 - 0.2), 0.45, sz * (d / 2 - 0.2), g);
-    // serambi depan berlengkung, tiang kuning
-    const tz = d / 2 + 1.6, n = 6;
-    box(w * 0.75, 0.3, 3.2, mat('#e9dfca'), 0, 0.45, d / 2 + 1.6, g);
-    for (let i = 0; i < n; i++) box(0.55, h - 0.4, 0.55, tm, -w * 0.36 + i * (w * 0.72) / (n - 1), 0.75, tz + 1.2, g);
-    const a = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.74, 1.1), archMat(n - 1, wall, trim));
-    a.position.set(0, h - 0.2, tz + 1.5); g.add(a);
-    box(w * 0.78, 0.4, 3.6, tm, 0, h + 0.35, d / 2 + 1.6, g);
-    const kisi = new THREE.Mesh(new THREE.BoxGeometry(4, 1.6, 0.2), rosterMat(5, '#f3e6c8'));
-    kisi.position.set(0, h + 1.4, d / 2 + 2.9); g.add(kisi);
-    box(w + 0.6, 0.45, d + 0.6, tm, 0, h + 0.45, 0, g);
-    hipRoof(w, d, 4.2, rc, g, h + 0.9, 1.4);
-    // menara tengah 2 tingkat + kubah kecil
-    box(5.2, 2.2, 5.2, mat(wall), 0, h + 4.2, 0, g);
-    hipRoof(5.2, 5.2, 1.4, rc, g, h + 6.4, 0.6);
-    box(2.6, 1.6, 2.6, mat(wall), 0, h + 7.4, 0, g);
-    const dm = mesh(new THREE.SphereGeometry(1.4, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), mat('#d8d8d8', { flatShading: true }), 0, h + 9, 0, g);
-    cyl(0.06, 0.06, 1.6, 6, mat('#c9a227'), 0, h + 10.3, 0, g);
-    mesh(new THREE.SphereGeometry(0.2, 8, 6), mat('#f5b301'), 0, h + 12, 0, g);
-    sign(st.text || 'MASJID NURUL HAYAH 4', 7, 1.0, g, 0, h + 1.4, d / 2 + 3.02, 0, '#0E7A4F', '#F5B301');
-    g.userData.top = h + 12;
-  },
   gazebo(b, g) {
     const w = b.w, d = b.d, h = b.h, wm = mat('#f2f2f2');
     box(w, 0.4, d, mat('#e8e4dc'), 0, 0, 0, g);
@@ -999,6 +972,9 @@ const BUILD = {
     g.userData.top = h + 5;
   },
 };
+// Masjid, tanaman, bak batu, jalan batu, dan perabot halaman: sumber/aset.js
+const ASET = window.buatAset(THREE, isTouch);
+Object.assign(BUILD, ASET.BUILD);
 const AREA_COL = { paving: '#bdb6aa', tanah: '#b99c76', rumput: '#7fbf5a', aspal: '#6f7274', keramik: '#e6e1d6', pasir: '#e3d3a6' };
 const AREA_Y = { tanah: 0.08, rumput: 0.07, pasir: 0.08, paving: 0.1, keramik: 0.1, aspal: 0.1 };
 function flagPole(g, fx, fz) {
@@ -1081,7 +1057,9 @@ const gGround = new THREE.Group(), gTrees = new THREE.Group(), gSel = new THREE.
 scene.add(gGround, gTrees, gSel);
 function disposeTree(o) { o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.isInstancedMesh && x.dispose) x.dispose(); }); }
 function clearGroup(gr) { while (gr.children.length) { const o = gr.children.pop(); disposeTree(o); } }
-const FLAT = { lapangan: 1, area: 1, kosong: 1, parkir: 1, kolam: 1, taman: 1 };
+const FLAT = { lapangan: 1, area: 1, kosong: 1, parkir: 1, kolam: 1, taman: 1, jalanbatu: 1, pavingblok: 1 };
+/** Aset kecil: tidak menyembunyikan pohon di dekatnya. */
+const KECIL = { lampu: 1, bangku: 1, tanaman: 1, bak: 1, tongsampah: 1, kursi: 1, mejaair: 1, tangga: 1, sandal: 1, papantegak: 1 };
 
 function buildOne(b) {
   const old = bGroups[b.id];
@@ -1182,7 +1160,7 @@ const TREE_KIND = ['Pohon bulat', 'Cemara', 'Pohon rindang', 'Pisang'];
 // pohon yang tertimpa gedung disembunyikan, datanya tetap ada
 function treeBlocked(x, z) {
   for (const b of L.buildings) {
-    if (FLAT[b.type] || b.type === 'lampu' || b.type === 'bangku') continue;
+    if (FLAT[b.type] || KECIL[b.type]) continue;
     if (Math.abs(b.x - x) > 40 || Math.abs(b.z - z) > 40) continue;
     if (distToBuilding(b, x, z) < 1.2) return true;
   }
@@ -1261,7 +1239,7 @@ function rebuildColliders() {
   colliders = [];
   L.buildings.forEach(b => {
     if (ruangan && ruangan.bisa(b)) ruangan.halangan(b).forEach(h => { const c = partsWorld({ x: b.x, z: b.z, rot: b.rot, parts: [h] })[0]; c.r = h.r; colliders.push(c); });
-    else if (b.solid !== false && !FLAT[b.type]) colliders.push(...partsWorld(b));
+    else if (b.solid !== false && !FLAT[b.type] && b.type !== 'tanaman') colliders.push(...partsWorld(b));   // tanaman: hanya batangnya yang menghalangi
     const ex = bGroups[b.id] && bGroups[b.id].userData.extra;
     if (ex) colliders.push(...partsWorld({ x: b.x, z: b.z, rot: b.rot, parts: ex.map(e => ({ dx: e.dx, dz: e.dz, w: e.hw * 2, d: e.hd * 2 })) }));
   });
@@ -1342,7 +1320,8 @@ function updateLabels() {
 // ---------- denah 2D (peta mini dan unduhan PNG) ----------
 const TCOL = { masjid: '#F4D35E', mushola: '#F4D35E', lapangan: '#6DBB5A', kosong: '#EADFC2', parkir: '#8A8D90', kolam: '#6FB7E6', taman: '#8CC46E', gazebo: '#E6E6E6',
   pos: '#3B4A8A', gudang: '#CCCCCC', tandon: '#2F6FD1', papan: '#1F7A3A', gerbang: '#2B2B2B', multimedia: '#7FB3D5', datacenter: '#7FB3D5', rumah: '#F2A79C',
-  proyek: '#E4ECF7', sekolah: '#E8917A', bendera: '#9AA3AD', lampu: '#444444', bangku: '#8A6A48', asrama: '#9FC5E8', koperasi: '#B8DB8F', ruangmakan: '#E8A56B' };
+  proyek: '#E4ECF7', sekolah: '#E8917A', bendera: '#9AA3AD', lampu: '#444444', bangku: '#8A6A48', asrama: '#9FC5E8', koperasi: '#B8DB8F', ruangmakan: '#E8A56B',
+  jalanbatu: '#9C988F', pavingblok: '#B3ABA2', tanaman: '#3F8A3A', bak: '#8FA08A', tongsampah: '#1F7A4C', kursi: '#D9B68A', mejaair: '#8B6F55', tangga: '#8D9094', sandal: '#5A5A5E', papantegak: '#1F8A5B' };
 function planColor(b) {
   if (b.mapColor) return b.mapColor;
   if (b.type === 'area') return (b.style && b.style.wall) || AREA_COL[b.kind] || AREA_COL.paving;
@@ -1703,7 +1682,7 @@ const PALETTE = [
   { n: 'Kamar Mandi', s: 'lubang angin roster', b: { type: 'rumah', w: 8, d: 6.5, h: 3.2, style: { roofColor: '#d9736e', trim: '#e0902a', roster: true } } },
   { n: 'Tempat Wudhu', s: 'terbuka', b: { type: 'rumah', w: 9, d: 6, h: 3.2, style: { roofColor: '#d9736e', trim: '#e0902a', open: true } } },
   { n: 'Mushola', s: 'kubah kecil', b: { type: 'mushola', w: 10, d: 10, h: 4 } },
-  { n: 'Masjid', s: 'besar dengan menara', b: { type: 'masjid', w: 22, d: 16, h: 5.5 } },
+  { n: 'Masjid', s: 'besar dengan menara', b: { type: 'masjid', w: 20, d: 22.4, h: 5.2 } },
   { n: 'Gazebo', s: 'tempat duduk', b: { type: 'gazebo', w: 8, d: 6, h: 3, solid: false } },
   { n: 'Pos Jaga', s: 'pos keamanan', b: { type: 'pos', w: 5, d: 4.5, h: 3.2 } },
   { n: 'Gudang', s: 'kecil', b: { type: 'gudang', w: 5, d: 4, h: 2.6 } },
@@ -1721,10 +1700,21 @@ const PALETTE = [
   { n: 'Tiang Bendera', s: 'Merah Putih', b: { type: 'bendera', w: 2, d: 2, h: 12, solid: false } },
   { n: 'Lampu Taman', s: 'tiang lampu', b: { type: 'lampu', w: 0.6, d: 0.6, h: 4, label: false } },
   { n: 'Bangku', s: 'kayu', b: { type: 'bangku', w: 2.2, d: 0.7, h: 0.9, label: false } },
+  { n: 'Jalan Batu Kerikil', s: 'batu persegi', b: { type: 'jalanbatu', w: 5.4, d: 9, h: 0.1, solid: false, label: false } },
+  { n: 'Paving Balok', s: 'halaman masjid', b: { type: 'pavingblok', w: 10, d: 6, h: 0.1, solid: false, label: false } },
+  { n: 'Bak Tanaman', s: 'batu balok, isi bisa diganti', b: { type: 'bak', kind: 'bunga', w: 3, d: 1, h: 0.5, label: false } },
+  ...Object.entries(ASET.TANAMAN).map(([k, n]) => ({ n, s: 'tanaman hias', b: { type: 'tanaman', kind: k, w: ASET.UKURAN[k][0], d: ASET.UKURAN[k][0], h: ASET.UKURAN[k][1], label: false } })),
+  { n: 'Tempat Sampah', s: 'beroda', b: { type: 'tongsampah', w: 0.6, d: 0.7, h: 1.05, label: false } },
+  { n: 'Kursi', s: 'kursi sekolah', b: { type: 'kursi', w: 0.46, d: 0.48, h: 0.9, label: false } },
+  { n: 'Meja Air Minum', s: 'dengan galon', b: { type: 'mejaair', w: 1.3, d: 0.6, h: 0.8, label: false } },
+  { n: 'Tangga', s: 'aluminium', b: { type: 'tangga', w: 0.6, d: 1, h: 3.2, label: false } },
+  { n: 'Sandal', s: 'di depan teras', b: { type: 'sandal', w: 2, d: 1, h: 0.1, solid: false, label: false } },
+  { n: 'Papan Tegak', s: 'tulisan bisa diubah', b: { type: 'papantegak', w: 0.9, d: 0.3, h: 4.6, label: false, style: { text: 'NURUL HAYAH 4' } } },
 ];
 const TYPES = { gedung: 'Gedung', rumah: 'Rumah / bangunan kecil', masjid: 'Masjid', mushola: 'Mushola', multimedia: 'Multimedia', asrama: 'Asrama (gaya lama)', sekolah: 'Sekolah (gaya lama)',
   pos: 'Pos jaga', gudang: 'Gudang', gazebo: 'Gazebo', tandon: 'Tandon air', papan: 'Papan nama', gerbang: 'Gerbang', lapangan: 'Lapangan', taman: 'Taman', kosong: 'Ruang kosong',
-  area: 'Area permukaan', parkir: 'Parkiran', kolam: 'Kolam', proyek: 'Proyek bangunan', bendera: 'Tiang bendera', lampu: 'Lampu taman', bangku: 'Bangku', datacenter: 'Data center', koperasi: 'Koperasi', ruangmakan: 'Ruang makan' };
+  area: 'Area permukaan', parkir: 'Parkiran', kolam: 'Kolam', proyek: 'Proyek bangunan', bendera: 'Tiang bendera', lampu: 'Lampu taman', bangku: 'Bangku', datacenter: 'Data center', koperasi: 'Koperasi', ruangmakan: 'Ruang makan',
+  jalanbatu: 'Jalan batu kerikil', pavingblok: 'Paving balok', bak: 'Bak tanaman', tanaman: 'Tanaman hias', tongsampah: 'Tempat sampah', kursi: 'Kursi', mejaair: 'Meja air minum', tangga: 'Tangga', sandal: 'Sandal', papantegak: 'Papan tegak' };
 function addAsset(p) {
   const b = Object.assign(clone(p.b), { id: newId(p.b.type), name: p.n, x: snap(ov.x), z: snap(ov.z), rot: 0, sure: true });
   b.style = b.style || {};
@@ -1785,7 +1775,10 @@ function hint(t) { return el('div', { class: 'hint', text: t }); }
 const HAS_FLOORS = { gedung: 1, asrama: 1, sekolah: 1, datacenter: 1 };
 const HAS_ROOF = { gedung: 1, rumah: 1, asrama: 1, masjid: 1, mushola: 1, multimedia: 1 };
 const HAS_TRIM = { gedung: 1, rumah: 1, asrama: 1, masjid: 1, mushola: 1, multimedia: 1 };
-const TEXT_KEY = { papan: 'text', kosong: 'text', gedung: 'text', rumah: 'banner', masjid: 'text', mushola: 'text', pos: 'text', multimedia: 'text', asrama: 'text' };
+const TEXT_KEY = { papan: 'text', kosong: 'text', gedung: 'text', rumah: 'banner', mushola: 'text', pos: 'text', multimedia: 'text', asrama: 'text', papantegak: 'text' };
+/** Warna utama aset kecil di panel: [nama isian, warna asal]. */
+const WARNA = { tanaman: ['Warna daun', '#44783c'], bak: ['Warna batu', '#a9a8a5'], jalanbatu: ['Warna permukaan', '#ffffff'], pavingblok: ['Warna permukaan', '#a89f97'], tongsampah: ['Warna', '#1f7a4c'], kursi: ['Warna', '#d9b68a'], mejaair: ['Warna', '#8b6f55'], tangga: ['Warna', '#8d9094'], papantegak: ['Warna papan', '#1f8a5b'], masjid: ['Warna dinding', '#f3ead9'] };
+const BERBUNGA = { tapakdara: '#ec6ba8', kembangsepatu: '#d8342f' };
 const GEDUNG_STYLE = [['pillars', 'Teras bertiang'], ['arch', 'Lengkung teras'], ['balcony', 'Balkon roster'], ['windowArch', 'Jendela lengkung'], ['porch', 'Kanopi pintu'], ['backWindows', 'Jendela belakang'], ['whiteDoor', 'Pintu putih'], ['pediment', 'Segitiga depan'], ['bigWindows', 'Jendela besar'], ['highWindows', 'Jendela tinggi']];
 let treeWipeArm = 0;
 /** Tombol untuk membersihkan pohon: yang tersembunyi, atau semuanya (tekan dua kali). */
@@ -1881,9 +1874,14 @@ function refreshPanel() {
     if (HAS_FLOORS[b.type]) add(fNum('Jumlah lantai', () => b.floors || 1, v => { b.floors = Math.max(1, Math.round(v)); }, 1, 1, 8));
     add(sec('Tampilan'));
     if (b.type === 'area') add(fSel('Permukaan', { paving: 'Paving', tanah: 'Tanah', rumput: 'Rumput', aspal: 'Aspal', keramik: 'Keramik', pasir: 'Pasir' }, () => b.kind || 'paving', v => b.kind = v));
-    add(fColor(FLAT[b.type] ? 'Warna permukaan' : 'Warna dinding', () => st.wall, v => { if (v) st.wall = v; else delete st.wall; }, '#f6efdc'));
-    if (HAS_TRIM[b.type]) add(fColor('Warna aksen', () => st.trim, v => { if (v) st.trim = v; else delete st.trim; }, '#e0902a'));
-    if (HAS_ROOF[b.type]) add(fColor(b.type === 'multimedia' ? 'Warna pelat atap' : 'Warna atap', () => st.roofColor, v => { if (v) st.roofColor = v; else delete st.roofColor; }, '#b5452f'));
+    if (b.type === 'tanaman') add(fSel('Jenis tanaman', ASET.TANAMAN, () => ASET.TANAMAN[b.kind] ? b.kind : 'semak', v => { b.kind = v; b.w = b.d = ASET.UKURAN[v][0]; b.h = ASET.UKURAN[v][1]; delete st.wall; delete st.trim; if (b.label === false) b.name = ASET.TANAMAN[v]; }));
+    if (b.type === 'bak') add(fSel('Isi bak', ASET.ISI_BAK, () => ASET.ISI_BAK[b.kind] ? b.kind : 'campur', v => b.kind = v));
+    const [namaW, asalW] = WARNA[b.type] || [FLAT[b.type] ? 'Warna permukaan' : 'Warna dinding', '#f6efdc'];
+    if (b.type !== 'sandal') add(fColor(namaW, () => st.wall, v => { if (v) st.wall = v; else delete st.wall; }, asalW));
+    if (b.type === 'bak') add(fColor('Warna daun', () => st.daun, v => { if (v) st.daun = v; else delete st.daun; }, '#44783c'));
+    if ((b.type === 'tanaman' && BERBUNGA[b.kind]) || (b.type === 'bak' && (b.kind === 'bunga' || b.kind === 'campur'))) add(fColor('Warna bunga', () => st.trim, v => { if (v) st.trim = v; else delete st.trim; }, BERBUNGA[b.kind] || '#ea6aa6'));
+    if (HAS_TRIM[b.type]) add(fColor('Warna aksen', () => st.trim, v => { if (v) st.trim = v; else delete st.trim; }, b.type === 'masjid' ? '#e8973a' : '#e0902a'));
+    if (HAS_ROOF[b.type]) add(fColor(b.type === 'multimedia' ? 'Warna pelat atap' : 'Warna atap', () => st.roofColor, v => { if (v) st.roofColor = v; else delete st.roofColor; }, b.type === 'masjid' ? '#7a3440' : '#b5452f'));
     if (b.type === 'gedung') {
       add(fSel('Model atap', { flat: 'Datar', gable: 'Pelana', hip: 'Limas' }, () => st.roof || 'flat', v => st.roof = v));
       add(fChecks(GEDUNG_STYLE, st));

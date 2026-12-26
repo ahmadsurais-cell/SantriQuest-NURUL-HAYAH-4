@@ -6,7 +6,7 @@ import json, math, random, sys, os, copy
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from layout_src import LAYOUT
+from layout_src import LAYOUT, LAMA
 
 OUT = sys.argv[1]
 THREE = sys.argv[2]
@@ -135,9 +135,25 @@ def gen_trees():
 _mm = next(b for b in L["buildings"] if b["id"] == "multimedia")
 _baru = {k: _mm[k] for k in ("x", "z", "w", "d")}
 _mm.update(x=-38, z=40, w=18, d=9)
+# Hal yang sama untuk masjid, halaman depannya, dan jalan di sekitarnya (diperbarui 26 Des 2026).
+_ms = next(b for b in L["buildings"] if b["id"] == "masjid")
+_ms_baru = {k: _ms[k] for k in ("x", "z", "w", "d")}
+_ms.update(x=38, z=44, w=22, d=16)
+_jalan, L["roads"] = L["roads"], copy.deepcopy(LAMA["roads"])
+L["plazas"].insert(0, LAMA["plaza"])
 L["trees"] = gen_trees()
+L["plazas"].pop(0)
+L["roads"] = _jalan
+_ms.update(_ms_baru)
 _mm.update(_baru)
 L["trees"] = [t for t in L["trees"] if abs(t[0] - _mm["x"]) > _mm["d"] / 2 + 2.5 or abs(t[1] - _mm["z"]) > _mm["w"] / 2 + 2.5]
+def _di_halaman(x, z):
+    """Pohon acak yang jatuh di masjid, paving, jalan batu, bak tanaman, atau tanaman halaman."""
+    return any(dist_point_rect(x, z, b["x"], b["z"], b["w"], b["d"], math.radians(b["rot"])) < (2.6 if b["type"] in ("masjid", "bak", "tanaman") else 1.2)
+               for b in [_ms] + L["halaman"])
+
+
+L["trees"] = [t for t in L["trees"] if not _di_halaman(t[0], t[1])]
 
 # ---------- ubah ke format versi 4 (semua aset bisa diedit) ----------
 MAPCOL0 = {
@@ -153,12 +169,13 @@ for b in L["buildings"]:
     if b["id"] in MAPCOL0:
         b["mapColor"] = MAPCOL0[b["id"]]
 for i, p in enumerate(L.pop("plazas", [])):
-    L["buildings"].append({"id": "area_%d" % i, "name": "Halaman Tanah" if p["kind"] == "tanah" else "Halaman Paving",
+    L["buildings"].append({"id": "area_%d" % (i + 1), "name": "Halaman Tanah" if p["kind"] == "tanah" else "Halaman Paving",
                            "type": "area", "kind": p["kind"], "x": p["x"], "z": p["z"], "w": p["w"], "d": p["d"],
                            "h": 0.1, "rot": 0, "solid": False, "label": False, "sure": True})
 for i, (x, z) in enumerate([(-4.6, 58), (4.6, 58), (-4.6, 70), (4.6, 70)]):
     L["buildings"].append({"id": "lampu_%d" % i, "name": "Lampu Taman", "type": "lampu", "x": x, "z": z,
                            "w": 0.6, "d": 0.6, "h": 4, "rot": 0, "label": False, "sure": True})
+L["buildings"] += L.pop("halaman")
 for x, z in L.pop("banana", []):
     L["trees"].append([x, z, 1, 3])
 for s in L.pop("streets", []):
@@ -218,7 +235,7 @@ def render_png(path):
             dr.line([P(*p) for p in r["pts"]], fill="#8E8E8E", width=int(r["w"] * S))
     AREA = {"tanah": "#C4A884", "paving": "#C9C3B8", "rumput": "#8CC46E", "aspal": "#8E8E8E", "keramik": "#E6E1D6", "pasir": "#E3D3A6"}
     for b in L["buildings"]:
-        if b["type"] == "area":
+        if b["type"] in ("area", "jalanbatu", "pavingblok"):
             for (cx, cz, w, d, rot) in parts_world(b):
                 dr.polygon([P(*c) for c in rect_corners(cx, cz, w, d, rot)], fill=b.get("mapColor") or AREA.get(b.get("kind"), "#C9C3B8"))
     # lapangan / halaman dulu (di bawah jalan)
@@ -264,8 +281,22 @@ def render_png(path):
                 dr.rectangle([fx + 4, fy - 20, fx + 30, fy - 10], fill="#FFFFFF", outline="#999999")
                 dr.line([fx, fy, fx, fy - 32], fill="#333333", width=3)
             continue
+        if b["type"] in ("jalanbatu", "pavingblok"):
+            for (cx, cz, w, d, rot) in parts_world(b):
+                dr.polygon([P(*c) for c in rect_corners(cx, cz, w, d, rot)], fill={"jalanbatu": "#9C988F", "pavingblok": "#B3ABA2"}[b["type"]])
+            continue
+        if b["type"] == "sandal":
+            continue
+        if b["type"] == "tanaman":
+            tx, ty = P(b["x"], b["z"])
+            rr = b["w"] / 2 * S
+            dr.ellipse([tx - rr, ty - rr, tx + rr, ty + rr], fill="#3F8A3A", outline="#2C5E25")
+            continue
         for (cx, cz, w, d, rot) in parts_world(b):
             poly = [P(*c) for c in rect_corners(cx, cz, w, d, rot)]
+            if b["type"] == "bak":
+                dr.polygon(poly, fill="#7FA36A", outline="#77777A", width=3)
+                continue
             if b["type"] == "gerbang":
                 dr.line([poly[0], poly[1]], fill="#1E1E1E", width=8)
                 continue
@@ -401,7 +432,7 @@ print("PNG", size)
 # ---------- HTML satu file ----------
 tpl = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
 three = open(THREE, encoding="utf-8").read()
-karakter = "".join(open(os.path.join(HERE, n), encoding="utf-8").read() for n in ("karakter.js", "tokoh.js", "ruangan.js"))
+karakter = "".join(open(os.path.join(HERE, n), encoding="utf-8").read() for n in ("karakter.js", "tokoh.js", "bentuk.js", "ruangan.js", "aset.js"))
 html = tpl.replace("/*__THREE__*/", three).replace("/*__KARAKTER__*/", karakter).replace("/*__LAYOUT__*/", json.dumps(L, ensure_ascii=False).replace("<", "\\u003c"))
 outhtml = os.path.join(OUT, "SantriQuest - NURUL HAYAH 4.html")
 # index.html (dipakai website, server game, dan APK) selalu sama persis dengan file bernama lengkap.

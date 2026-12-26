@@ -31,9 +31,9 @@ LAYOUT = {
          "x": 31, "z": 64, "w": 9, "d": 6, "h": 3.2, "rot": 180,
          "style": {"roofColor": "#d9736e", "trim": "#e0902a", "open": True},
          "desc": "Tempat wudhu terbuka berlantai keramik dengan keran berderet."},
-        {"id": "masjid", "name": "Masjid NURUL HAYAH 4", "type": "masjid", "sure": True, "src": "foto Masjid, Video 3 2:12",
-         "x": 38, "z": 44, "w": 22, "d": 16, "h": 5.5, "rot": 90,
-         "desc": "Masjid beratap limas genteng merah dengan menara kecil berkubah di puncak, tiang kuning, pintu kaca berlengkung."},
+        {"id": "masjid", "name": "Masjid NURUL HAYAH 4", "type": "masjid", "sure": True, "src": "video masjid 26 Des 2026",
+         "x": 39.2, "z": 44, "w": 20, "d": 22.4, "h": 5.2, "rot": 90,
+         "desc": "Masjid krem bertiang jingga dengan tiga pintu kaca berteras, roster bintang, atap genteng merah tua, dan kubah kecil di puncak."},
         {"id": "lap_depan", "name": "Lapangan Depan", "type": "lapangan", "sure": False, "src": "Video 1 0:12, Video 3 0:36-1:48",
          "x": -2, "z": 30, "w": 46, "d": 32, "h": 0.1, "rot": 0, "solid": False, "lines": False, "flag": False,
          "desc": "Lapangan rumput luas antara gerbang, masjid dan Gedung Multimedia."},
@@ -97,8 +97,8 @@ LAYOUT = {
     ],
     "roads": [
         {"w": 6, "kind": "tanah", "pts": [[0, 84], [0, 60], [-6, 50], [-28, 48]]},
-        {"w": 5, "kind": "tanah", "pts": [[0, 60], [14, 56], [26, 50]]},
-        {"w": 5, "kind": "tanah", "pts": [[-28, 48], [-28, 12], [24, 12], [24, 34], [26, 44]]},
+        {"w": 5, "kind": "tanah", "pts": [[0, 60], [5, 54], [7, 47], [7, 30], [4, 12]]},
+        {"w": 5, "kind": "tanah", "pts": [[-28, 48], [-28, 12], [24, 12]]},
         {"w": 4, "kind": "paving", "pts": [[24, 12], [51, 12]]},
         {"w": 4, "kind": "paving", "pts": [[51, 30], [51, -21.5], [33, -21.5]]},
         {"w": 3, "kind": "paving", "pts": [[2, 12], [2, -52]]},
@@ -113,7 +113,6 @@ LAYOUT = {
         {"h": 2.0, "kind": "seng", "pts": [[-75, -24], [-75, -12]]},
     ],
     "plazas": [
-        {"x": 26, "z": 44, "w": 6, "d": 18, "kind": "paving"},
         {"x": 33.5, "z": -36, "w": 4, "d": 22, "kind": "paving"},
         {"x": 47, "z": -16, "w": 10, "d": 7, "kind": "paving"},
         {"x": -16, "z": -55, "w": 44, "d": 3, "kind": "paving"},
@@ -124,3 +123,90 @@ LAYOUT = {
                [88, -30], [90, -62], [72, -70], [-88, -40], [-86, -6]],
     "forest": [[-92, -84, 92, -76], [86, -84, 92, 74], [-92, -84, -86, 74]],
 }
+
+# Keadaan sebelum masjid diperbarui, hanya untuk mengacak letak pohon yang sama seperti dulu (build.py).
+LAMA = {
+    "roads": [
+        {"w": 6, "pts": [[0, 84], [0, 60], [-6, 50], [-28, 48]]}, {"w": 5, "pts": [[0, 60], [14, 56], [26, 50]]},
+        {"w": 5, "pts": [[-28, 48], [-28, 12], [24, 12], [24, 34], [26, 44]]},
+    ] + LAYOUT["roads"][3:],
+    "plaza": {"x": 26, "z": 44, "w": 6, "d": 18, "kind": "paving"},
+}
+
+
+def _halaman():
+    """Halaman masjid dari video 26 Des 2026. u = ke kanan (dilihat dari halaman menghadap pintu depan) dan n = menjauhi masjid,
+    dihitung dari tengah masjid. Dinding depan di n = 11,2 dan teras sampai n = 13,1."""
+    out, nomor = [], {}
+
+    def taruh(jenis, nama, u, n, w, d, h, putar=0, **lain):
+        nomor[jenis] = nomor.get(jenis, 0) + 1
+        out.append({"id": "hm_%s_%d" % (jenis, nomor[jenis]), "name": nama, "type": jenis, "x": round(39.2 - n, 2), "z": round(44 + u, 2),
+                    "w": w, "d": d, "h": h, "rot": (90 + putar) % 360, "label": False, "sure": True, **lain})
+
+    def tanam(kind, nama, u, n, w, h, putar=0, **lain):
+        taruh("tanaman", nama, u, n, w, w, h, putar, kind=kind, **lain)
+
+    lantai = {"solid": False}
+    # paving balok di muka, di kanan, dan di kiri masjid, lalu jalan batu berkerikil yang lurus ke pintu
+    taruh("pavingblok", "Paving Depan Masjid", 0, 14.4, 27, 6.4, 0.1, **lantai)
+    taruh("pavingblok", "Paving Kanan Masjid", 12.7, 0.2, 5.4, 22, 0.1, **lantai)
+    taruh("pavingblok", "Paving Kiri Masjid", -12.2, 0.2, 4.4, 22, 0.1, **lantai)
+    taruh("pavingblok", "Jalan Paving ke Asrama Putra", -21.9, 14.4, 16.8, 3.6, 0.1, **lantai)
+    taruh("jalanbatu", "Jalan Batu Masjid", 0, 23.6, 5.4, 12, 0.1, **lantai)
+    # bak tanaman menempel di dinding masjid
+    for s, isi in ((1, "bunga"), (-1, "campur")):
+        taruh("bak", "Bak Bunga Depan", s * 6.65, 11.95, 6.6, 1, 0.5, kind=isi)
+        taruh("bak", "Bak Bunga Samping", s * 10.7, 7.75, 6.4, 0.95, 0.5, 90, kind="bunga" if s < 0 else "campur")
+        taruh("bak", "Bak Tanaman Samping", s * 10.7, -5.35, 6.4, 0.95, 0.5, 90, kind="semak")
+    # bak dan tanaman di kanan jalan batu
+    taruh("bak", "Bak Batu", 4.3, 18.8, 1.7, 1.7, 0.55, kind="tanah")
+    tanam("kerucut", "Beringin Kerucut", 4.3, 18.8, 1.5, 3.4)
+    taruh("bak", "Bak Batu", 7.4, 19.4, 1.7, 1.7, 0.5, kind="tanah")
+    tanam("sikas", "Sikas", 7.4, 19.4, 1.9, 1.7)
+    taruh("bak", "Bak Batu", 4.3, 21.5, 1.7, 2.4, 0.5, kind="semak")
+    tanam("yucca", "Yucca", 4.3, 21.6, 1.8, 3.6)
+    taruh("bak", "Bak Panjang", 3.65, 26.6, 6.6, 1.1, 0.55, 90, kind="semak")
+    tanam("andong", "Andong Merah", 3.65, 24.4, 1.3, 1.9)
+    tanam("kembangsepatu", "Kembang Sepatu", 4.9, 26, 2.2, 2.4)
+    taruh("bak", "Bak Panjang", 6.4, 29.5, 4.4, 1, 0.5, kind="campur")
+    tanam("varigata", "Beringin Varigata", 7.6, 23.6, 1.7, 2.7)
+    # bak dan tanaman di kiri jalan batu
+    taruh("bak", "Bak Batu", -4.2, 18.8, 1.8, 1.8, 0.55, kind="tanah")
+    tanam("varigata", "Beringin Varigata", -4.2, 18.8, 1.8, 2.8)
+    taruh("bak", "Bak Panjang", -3.65, 25.6, 8.2, 1.1, 0.55, 90, kind="semak")
+    tanam("rambat", "Tanaman Rambat", -4.9, 23.2, 2, 1.3)
+    tanam("semak", "Semak Hijau", -4.8, 27.6, 1.6, 1.5)
+    tanam("kelapa", "Kelapa Kecil", -7, 20.4, 3.2, 2.9)
+    tanam("rindang", "Mangga Bulat", -10.4, 22.4, 4, 3.7)
+    # ujung kiri paving: dua bak batu, dan pohon di rumput
+    taruh("bak", "Bak Batu", -12.4, 18.2, 2.8, 1.1, 0.5, kind="semak")
+    taruh("bak", "Bak Batu", -14.4, 17.4, 1.5, 1.5, 0.5, kind="tanah")
+    tanam("sikas", "Sikas", -14.4, 17.4, 1.7, 1.5)
+    tanam("rindang", "Mangga Bulat", -16.8, 21.5, 3.6, 3.4)
+    # ujung kanan paving: kelapa, semak bunga, papan tegak, dan kursi di dekat dinding
+    tanam("kelapa", "Kelapa Kecil", 10.4, 21.6, 2.8, 2.5)
+    tanam("kembangsepatu", "Kembang Sepatu", 14.2, 17.2, 2, 2.1)
+    taruh("bak", "Bak Batu", 12.2, 18.1, 2.6, 1.1, 0.5, kind="bunga")
+    taruh("papantegak", "Papan Tegak", 14.6, 20.2, 0.9, 0.3, 4.6, style={"text": "NURUL HAYAH 4"})
+    taruh("kursi", "Kursi", 8.9, 13.2, 0.46, 0.48, 0.9, -25)
+    # sisi kanan: meja air minum di dekat pintu samping, tangga, dan semak di depan tempat wudhu
+    taruh("mejaair", "Meja Air Minum", 14.6, -2.4, 1.3, 0.6, 0.8, 90)
+    taruh("tangga", "Tangga", 11.0, -1.9 - 0.55, 0.6, 0.9, 3.4, 90)
+    tanam("tapakdara", "Tapak Dara", 16.1, 3.4, 1.3, 0.9)
+    tanam("tapakdara", "Tapak Dara", 16.1, 5, 1.2, 0.8)
+    tanam("kembangsepatu", "Kembang Sepatu", 16.4, 7.6, 2, 2.1)
+    # sisi kiri dan belakang: tempat sampah, pucuk merah, dan tanaman rambat di dinding belakang
+    taruh("tongsampah", "Tempat Sampah", -14.1, 13.2, 0.6, 0.7, 1.05, 180)
+    tanam("pucukmerah", "Pucuk Merah", -15.4, 9.5, 1.3, 2.6)
+    tanam("pucukmerah", "Pucuk Merah", -15.4, 6, 1.3, 2.4)
+    for u in (-8.2, -5.2, 5.4, 8.4):
+        tanam("rambat", "Tanaman Rambat", u, -10, 2.4 if abs(u) < 7 else 2, 1.7)
+    # sandal di depan ketiga teras
+    taruh("sandal", "Sandal", 1.6, 13.95, 2.2, 0.9, 0.1, **lantai)
+    taruh("sandal", "Sandal", 13.1, 2, 1.8, 0.9, 0.1, -90, **lantai)
+    taruh("sandal", "Sandal", -12.75, 0.6, 1.6, 0.9, 0.1, 90, **lantai)
+    return out
+
+
+LAYOUT["halaman"] = _halaman()

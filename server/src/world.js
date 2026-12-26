@@ -6,7 +6,8 @@ import { join } from 'node:path';
 
 const KEYS = ['title', 'game', 'version', 'status', 'note', 'world', 'spawn', 'buildings', 'roads', 'fences', 'trees', 'plazas', 'banana', 'streets', 'rev'];
 const LIMIT = { buildings: 600, roads: 400, fences: 400, trees: 4000 };
-export const PROPOSABLE = ['gedung', 'rumah', 'mushola', 'pos', 'gudang', 'gazebo', 'tandon', 'papan', 'taman', 'area', 'parkir', 'kolam', 'proyek', 'bendera', 'lampu', 'bangku', 'koperasi', 'ruangmakan'];
+export const PROPOSABLE = ['gedung', 'rumah', 'mushola', 'pos', 'gudang', 'gazebo', 'tandon', 'papan', 'taman', 'area', 'parkir', 'kolam', 'proyek', 'bendera', 'lampu', 'bangku', 'koperasi', 'ruangmakan',
+  'jalanbatu', 'pavingblok', 'bak', 'tanaman', 'tongsampah', 'kursi', 'mejaair', 'tangga', 'sandal', 'papantegak'];
 const MAX_ADD = 12, MAX_LAYOUT = 1_500_000;
 
 const fail = code => { throw Object.assign(new Error(code), { status: 400, code }); };
@@ -100,6 +101,20 @@ export function validAdditions(add, layout) {
   });
 }
 
+const JALAN_LAMA = [[[0, 60], [14, 56], [26, 50]], [[-28, 48], [-28, 12], [24, 12], [24, 34], [26, 44]]];
+/** Memindahkan masjid baru, jalan di depannya, dan aset halaman dari peta di repo ke peta resmi yang sudah tersimpan. */
+function pasangHalamanMasjid(peta, m, repo) {
+  const baru = repo.buildings.find(b => b.id === 'masjid'), sama = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const k of ['x', 'z', 'w', 'd', 'h', 'desc', 'src']) m[k] = baru[k];
+  peta.buildings = peta.buildings.filter(b => !(b.id === 'area_0' && b.x === 26 && b.z === 44 && b.w === 6 && b.d === 18));
+  JALAN_LAMA.forEach(lama => { const r = (peta.roads || []).find(j => sama(j.pts, lama)), g = repo.roads.find(j => sama(j.pts[0], lama[0]) && sama(j.pts[1], lama[1])) || repo.roads.find(j => sama(j.pts[0], lama[0]) && j.w === r?.w); if (r && g) r.pts = g.pts; });
+  // Aset yang jatuh di atas bangunan buatan Mudir dilewati, begitu juga bila peta sudah hampir penuh.
+  const ada = new Set(peta.buildings.map(b => b.id)), padat = peta.buildings.filter(b => b !== m && b.solid !== false && (b.w || 4) * (b.d || 4) > 6), kena = (b, x, z, jarak) => inside({ ...b, w: (b.w || 4) + jarak * 2, d: (b.d || 4) + jarak * 2 }, x, z);
+  const aset = repo.buildings.filter(b => b.id.startsWith('hm_') && !ada.has(b.id) && !padat.some(p => p.type !== 'lapangan' && kena(p, b.x, b.z, 0))).slice(0, Math.max(0, LIMIT.buildings - peta.buildings.length));
+  peta.buildings.push(...aset);
+  peta.trees = (peta.trees || []).filter(t => ![m, ...aset].some(b => kena(b, t[0], t[1], ['masjid', 'bak', 'tanaman'].includes(b.type) ? 2.6 : 1.2)));
+}
+
 export function createWorld(db, root) {
   const sql = db.raw;
   sql.exec(`
@@ -131,6 +146,15 @@ export function createWorld(db, root) {
     const CAT = 'Gedung Multimedia diperluas', r = q.latest.get(), peta = JSON.parse(r.layout), g = (peta.buildings || []).find(b => b && b.id === 'multimedia');
     if (g && g.x === -38 && g.z === 40 && g.w === 18 && g.d === 9 && g.rot === 270 && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)) {
       Object.assign(g, { x: -40, z: 43, w: 24, d: 13 }); q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
+    }
+  }
+  // Masjid dibuat ulang sesuai video 26 Des 2026: ukuran baru, jalan di depannya, dan aset halaman (id berawalan hm_). Dipasang sekali
+  // dengan cara yang sama; bila masjidnya sudah diubah Mudir, tidak ada yang disentuh.
+  {
+    const CAT = 'Masjid dan halamannya diperbarui sesuai video', r = q.latest.get(), peta = JSON.parse(r.layout), m = (peta.buildings || []).find(b => b && b.id === 'masjid');
+    if (m && m.x === 38 && m.z === 44 && m.w === 22 && m.d === 16 && m.rot === 90 && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)) {
+      pasangHalamanMasjid(peta, m, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')));
+      q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
     }
   }
 

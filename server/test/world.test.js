@@ -129,3 +129,26 @@ test('peta resmi lama di server: Gedung Multimedia diperluas sekali saja, dan ge
   assert.equal(createWorld(a.d, root).current().rev, rev);                      // server dinyalakan ulang: tidak ada versi baru lagi
   const b = lama({ x: -30 }), w2 = createWorld(b.d, root); assert.equal(gedung(w2).w, 18); assert.equal(gedung(w2).x, -30);
 });
+
+test('peta resmi lama di server: masjid baru dan aset halamannya dipasang sekali saja, tanpa menyentuh yang sudah diubah Mudir', async () => {
+  const { createWorld, validLayout } = await import('../src/world.js'), { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('../../', import.meta.url)), masjid = w => w.current().layout.buildings.find(b => b.id === 'masjid'), aset = w => w.current().layout.buildings.filter(b => b.id.startsWith('hm_'));
+  const jalan = [[[0, 60], [14, 56], [26, 50]], [[-28, 48], [-28, 12], [24, 12], [24, 34], [26, 44]]];
+  const lama = ubah => {
+    const d = openDb(':memory:'), w = createWorld(d, root), L = w.current().layout, baru = JSON.parse(JSON.stringify(L));
+    L.buildings = L.buildings.filter(b => !b.id.startsWith('hm_')); L.buildings.push({ id: 'area_0', type: 'area', kind: 'paving', x: 26, z: 44, w: 6, d: 18, rot: 0, solid: false, label: false }, { id: 'buatan_mudir', type: 'rumah', name: 'Buatan Mudir', x: 25, z: 30, w: 5, d: 5, rot: 0 });
+    Object.assign(L.buildings.find(b => b.id === 'masjid'), { x: 38, z: 44, w: 22, d: 16, h: 5.5, style: { trim: '#123456' } }, ubah);
+    L.roads.find(r => r.pts[0][0] === 0 && r.pts[0][1] === 60).pts = jalan[0]; L.roads.find(r => r.pts[1][0] === -28 && r.pts[1][1] === 12 && r.pts.length === 3).pts = jalan[1]; L.trees.push([24, 44, 1, 0], [-80, 60, 1, 0]);
+    d.raw.prepare('INSERT INTO layouts (layout, by_player, note, at) VALUES (?, ?, ?, ?)').run(JSON.stringify(L), null, 'lama', 1);
+    return { d, L, baru };
+  };
+  const a = lama({}), w1 = createWorld(a.d, root), rev = w1.current().rev, L1 = w1.current().layout;
+  assert.deepEqual([masjid(w1).x, masjid(w1).z, masjid(w1).w, masjid(w1).d, masjid(w1).style.trim], [39.2, 44, 20, 22.4, '#123456']);
+  const n = a.baru.buildings.filter(b => b.id.startsWith('hm_')).length; assert.ok(n > 50 && aset(w1).length < n && aset(w1).length > n - 6, 'aset halaman terpasang, kecuali yang tertimpa bangunan Mudir: ' + aset(w1).length + ' dari ' + n);
+  assert.ok(L1.buildings.some(b => b.id === 'buatan_mudir') && !L1.buildings.some(b => b.id === 'area_0'));
+  assert.deepEqual(L1.roads.map(r => r.pts), a.baru.roads.map(r => r.pts));                         // jalan sama dengan peta di repo
+  assert.ok(!L1.trees.some(t => t[0] === 24 && t[1] === 44) && L1.trees.some(t => t[0] === -80 && t[1] === 60));   // hanya pohon di halaman baru yang hilang
+  validLayout(L1);
+  assert.equal(createWorld(a.d, root).current().rev, rev);                      // server dinyalakan ulang: tidak ada versi baru lagi
+  const b = lama({ x: 35 }), w2 = createWorld(b.d, root); assert.equal(masjid(w2).w, 22); assert.equal(aset(w2).length, 0);
+});
