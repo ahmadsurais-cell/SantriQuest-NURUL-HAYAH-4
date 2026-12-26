@@ -96,7 +96,8 @@ export function createRealtime(config, db) {
 
   // Status, XP, Koin, Tas, kunci benda, dan alas kaki (Tahap 1 aturan game, lihat pondok.js).
   const pondok = buatPondok({ simpan: simpanPondok(db.raw), kirim: (c, obj) => c.send(obj), siar: (w, obj) => everyone(w, obj), pemain: w => worlds[w].values(),
-    bolehMain: role => can(role, 'main'), atur: role => can(role, 'buat_misi'), hariSekolah: config.hariSekolah });
+    bolehMain: role => can(role, 'main'), atur: role => can(role, 'buat_misi'), motor: role => (role === 'santri' || role === 'ospen' ? 'izin' : can(role, 'main') ? 'bebas' : null),
+    semua: () => WORLDS.flatMap(w => [...worlds[w].values()]), hariSekolah: config.hariSekolah });
   const pondokTimer = setInterval(() => { try { pondok.detak(); } catch (err) { console.error(err); } }, 1000);
   pondokTimer.unref?.();
 
