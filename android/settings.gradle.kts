@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "SantriQuest"
 include(":app")
+include(":carios")
