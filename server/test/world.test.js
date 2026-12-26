@@ -113,3 +113,19 @@ test('usulan ditolak dengan alasan, atau gagal bila tempatnya sudah terpakai', a
   assert.equal(back.body.rev, 5);
   assert.ok((await get('/api/peta')).body.layout.buildings.some(x => x.id === 'kosong_utara'));
 });
+
+test('peta resmi lama di server: Gedung Multimedia diperluas sekali saja, dan gedung yang sudah diubah Mudir dibiarkan', async () => {
+  const { createWorld } = await import('../src/world.js'), { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('../../', import.meta.url)), gedung = w => w.current().layout.buildings.find(b => b.id === 'multimedia');
+  const lama = ubah => {
+    const d = openDb(':memory:'), sql = d.raw, w = createWorld(d, root), L = w.current().layout;
+    Object.assign(L.buildings.find(b => b.id === 'multimedia'), { x: -38, z: 40, w: 18, d: 9 }, ubah); L.buildings.find(b => b.id === 'gerbang').x += 1;
+    sql.prepare('INSERT INTO layouts (layout, by_player, note, at) VALUES (?, ?, ?, ?)').run(JSON.stringify(L), null, 'lama', 1);
+    return { d, sql, L };
+  };
+  const a = lama({}), w1 = createWorld(a.d, root), rev = w1.current().rev;
+  assert.deepEqual([gedung(w1).x, gedung(w1).z, gedung(w1).w, gedung(w1).d], [-40, 43, 24, 13]);
+  assert.equal(w1.current().layout.buildings.find(b => b.id === 'gerbang').x, a.L.buildings.find(b => b.id === 'gerbang').x);   // perubahan Mudir lainnya tetap ada
+  assert.equal(createWorld(a.d, root).current().rev, rev);                      // server dinyalakan ulang: tidak ada versi baru lagi
+  const b = lama({ x: -30 }), w2 = createWorld(b.d, root); assert.equal(gedung(w2).w, 18); assert.equal(gedung(w2).x, -30);
+});

@@ -147,10 +147,10 @@
    "type": "multimedia",
    "sure": true,
    "src": "foto Data Center 1 dan 2",
-   "x": -38,
-   "z": 40,
-   "w": 18,
-   "d": 9,
+   "x": -40,
+   "z": 43,
+   "w": 24,
+   "d": 13,
    "h": 4.2,
    "rot": 270,
    "desc": "Gedung krem berlist biru, kanopi datar ditopang dua pasang pipa biru berdasar batik; papan Workshop Keluarga Multimedia.",
@@ -1018,12 +1018,6 @@
    0
   ],
   [
-   -36.0,
-   54.2,
-   1.05,
-   0
-  ],
-  [
    -45.1,
    63.4,
    1.16,
@@ -1256,12 +1250,6 @@
    68.8,
    1.11,
    1
-  ],
-  [
-   -47.2,
-   47.8,
-   1.19,
-   0
   ],
   [
    -62.2,

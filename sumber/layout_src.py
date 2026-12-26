@@ -38,7 +38,7 @@ LAYOUT = {
          "x": -2, "z": 30, "w": 46, "d": 32, "h": 0.1, "rot": 0, "solid": False, "lines": False, "flag": False,
          "desc": "Lapangan rumput luas antara gerbang, masjid dan Gedung Multimedia."},
         {"id": "multimedia", "name": "Gedung Multimedia & Data Center", "type": "multimedia", "sure": True, "src": "foto Data Center 1 dan 2",
-         "x": -38, "z": 40, "w": 18, "d": 9, "h": 4.2, "rot": 270,
+         "x": -40, "z": 43, "w": 24, "d": 13, "h": 4.2, "rot": 270,
          "desc": "Gedung krem berlist biru, kanopi datar ditopang dua pasang pipa biru berdasar batik; papan Workshop Keluarga Multimedia."},
         {"id": "robiah", "name": "Marhalah Robiah Adawiyah", "type": "gedung", "sure": True, "group": "putri", "src": "foto Robiah Adawiyah + bagian belakang",
          "x": -56, "z": 12, "w": 32, "d": 9, "h": 4.2, "rot": 180, "floors": 1,

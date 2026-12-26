@@ -130,7 +130,14 @@ def gen_trees():
     return trees
 
 
+# Letak pohon diacak dengan tapak lama Gedung Multimedia (18 x 9 m), supaya pohon lain tidak ikut berpindah saat gedungnya
+# diperluas; pohon yang tertimpa gedung baru lalu dibuang.
+_mm = next(b for b in L["buildings"] if b["id"] == "multimedia")
+_baru = {k: _mm[k] for k in ("x", "z", "w", "d")}
+_mm.update(x=-38, z=40, w=18, d=9)
 L["trees"] = gen_trees()
+_mm.update(_baru)
+L["trees"] = [t for t in L["trees"] if abs(t[0] - _mm["x"]) > _mm["d"] / 2 + 2.5 or abs(t[1] - _mm["z"]) > _mm["w"] / 2 + 2.5]
 
 # ---------- ubah ke format versi 4 (semua aset bisa diedit) ----------
 MAPCOL0 = {

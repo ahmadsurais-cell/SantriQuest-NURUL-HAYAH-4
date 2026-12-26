@@ -515,12 +515,16 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   check(Q.didalam === 'multimedia' && Q.ruang === 'Aula Masuk' && A2.$('#info-name').textContent === 'Aula Masuk', 'tombol membawa pemain ke aula: ' + Q.ruang);
   check(luarTampak() === 0 && grup().userData.dalam.visible && tombol.textContent === 'Keluar gedung', 'di dalam, ruangan yang tampil, bukan dinding luar');
   check(Q.nearest()?.id === 'multimedia', 'misi gedung tetap bisa dibuka dari dalam');
-  ke(4.6, -2.7); await sleep(400);
+  ke(5.85, -2.2); await sleep(400);
   check(Q.ruang === 'Lab Komputer' && Math.abs(Q.charObj.position.y - 0.35) < 0.05, 'pemain berdiri di lantai lab: ' + [Q.ruang, Q.charObj.position.y]);
   await sleep(300); const j2 = await lewat(); check(j2 > 0.01 && j2 < 1.2, 'keluar dari lab dengan berjalan lewat pintu-pintunya: ' + j2.toFixed(2)); await sleep(700);
   check(!Q.didalam && luarTampak() === grup().userData.luar.children.length && !grup().userData.dalam.visible, 'tombol keluar membawa pemain ke depan gedung');
   // Semua ruangan tercapai dari teras dengan berjalan kaki, juga bila gedungnya diperkecil atau diperbesar Mudir.
-  for (const k of [0.85, 1, 1.25]) {
+  {
+    const n = {}; D.isi(new Proxy({}, { get: (t, k) => () => { n[k] = (n[k] || 0) + 1; } }));
+    check(n.mejaKomputer === 15 && n.bangku === 15 && n.server === 1 && n.wc === 1 && n.bak === 1, 'lab: 15 komputer dengan kursinya dan satu PC Server; kamar mandi: WC dan bak');
+  }
+  for (const k of [0.75, 1, 1.25]) {
     const g = { ...b, w: D.w * k, d: D.d * k }, H = R.halangan(g), s = 0.1, bebas = (x, z) => H.every(h => Math.abs(x - h.dx) >= h.w / 2 + h.r || Math.abs(z - h.dz) >= h.d / 2 + h.r);
     const awal = [0, Math.round((g.d / 2 + 1) / s)], lihat = new Set([awal.join()]), antre = [awal], sampai = new Set();
     while (antre.length) {

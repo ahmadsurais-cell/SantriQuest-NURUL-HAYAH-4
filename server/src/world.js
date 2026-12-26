@@ -125,6 +125,14 @@ export function createWorld(db, root) {
     decide: sql.prepare('UPDATE proposals SET status = ?, decided_by = ?, decided_at = ?, reason = ?, applied_rev = ? WHERE id = ?')
   };
   if (!q.latest.get()) q.insert.get(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8'), null, 'Peta awal dari repo', Date.now());
+  // Gedung Multimedia diperluas dari 18 x 9 m menjadi 24 x 13 m supaya ruangannya lega (muka gedung tetap di tempatnya). Peta resmi yang
+  // sudah tersimpan di server diperbarui sekali, sebagai versi baru di riwayat; gedung yang sudah diubah Mudir dibiarkan.
+  {
+    const CAT = 'Gedung Multimedia diperluas', r = q.latest.get(), peta = JSON.parse(r.layout), g = (peta.buildings || []).find(b => b && b.id === 'multimedia');
+    if (g && g.x === -38 && g.z === 40 && g.w === 18 && g.d === 9 && g.rot === 270 && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)) {
+      Object.assign(g, { x: -40, z: 43, w: 24, d: 13 }); q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
+    }
+  }
 
   const current = () => { const r = q.latest.get(); return { rev: r.rev, layout: JSON.parse(r.layout), at: r.at }; };
   const conflict = () => { throw Object.assign(new Error('versi'), { status: 409, code: 'versi' }); };
