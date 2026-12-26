@@ -119,18 +119,60 @@ const DENAH = {
   }
 };
 
+/* Dua gedung kamar mandi dan tempat wudhu di selatan masjid. Bentuknya kembar; `s` = sisi pintu dilihat dari depan (1 = kanan, -1 = kiri),
+   dan deret empat bilik WC ada di sisi seberangnya. */
+function kamarMandi(s, G) {
+  const balik = r => (s > 0 ? r : r.map(([a, b, ...k]) => [-b, -a, ...k])), X = x => s * x, dd = ([x0, z0, x1, z1, ...k]) => (s > 0 ? [x0, z0, x1, z1, ...k] : x0 === x1 ? [-x0, z0, -x1, z1, ...k] : [-x1, z0, -x0, z1, ...k]);
+  const bilik = [-3.65, -1.95, -0.25, 1.45], lorong = G.wudhu ? 'Tempat Wudhu' : 'Lorong Kamar Mandi';
+  return {
+    w: 7.6, d: 9, tinggi: 3, luarTinggi: 3, lantai: 0.18, pintu: { x: X(3.8), z: 3.2, nx: s, nz: 0 }, pintuTinggi: 2.24, warna: '#f4ead6', kusen: '#17181b', lis: G.lis, puncak: '#d9cfba', keluar: 1.7, min: 0.88,
+    tepi: { x: 3.8, z0: 1.4, z1: 2.2 }, alas: balik([[-3.95, 3.95, -4.65, 4.65, 0.18], [3.7, 4.85, 2.25, 4.15, 0.18]]), keramik: G.keramik,
+    ruang: bilik.map((z, i) => ['Kamar Mandi ' + (i + 1), ...(s > 0 ? [-3.8, -1.9] : [1.9, 3.8]), z - 0.85, z + 0.85]).concat([[lorong, -3.8, 3.8, -4.5, 4.5]]),
+    dinding: [
+      [-3.8, -4.5, 3.8, -4.5, [], 1], [-3.8, 4.5, 3.8, 4.5, [], 1],
+      [-3.8, -4.5, -3.8, 4.5, bilik.map(z => [z - 0.4, z + 0.4, 'roster']), 1],
+      [3.8, -4.5, 3.8, 4.5, [[-3.7, -2.7, 'roster'], [-1.9, -0.9, 'roster'], [2.6, 3.8, 'utama']], 1],
+      [-1.9, -4.5, -1.9, 2.3, bilik.map((z, i) => [z - 0.47, z + 0.47, 'bilik', 1.15 + (i * 7 % 4) * 0.11])],
+      ...[-2.8, -1.1, 0.6, 2.3].map(z => [-3.8, z, -1.9, z, []])
+    ].map(dd),
+    /** Lantai keramik petak-petak kecil tiga warna; sedikit lebih gelap di bawah deretan keran karena basah. */
+    gambar(g, X0, Z0, S, petak) {
+      petak(-3.8, -4.5, 3.8, 4.5, G.ubin[0], 'rgba(60,54,48,.45)', 0.3); let n = 0;
+      for (let i = 0; i < 26; i++) for (let j = 0; j < 30; j++) { const x = -3.8 + i * 0.3, z = -4.5 + j * 0.3; n = (i * 7 + j * 5 + ((i * j) % 3)) % 6; if (n > 3) continue; g.fillStyle = G.ubin[1 + n % 3]; g.fillRect(X0(x) + S * 0.01, Z0(z) + S * 0.01, S * 0.28, S * 0.28); }
+      const b = s > 0 ? [3, 3.8] : [-3.8, -3]; g.fillStyle = 'rgba(38,48,56,.2)'; g.fillRect(X0(b[0]), Z0(-4.5), 0.8 * S, 6.7 * S);
+    },
+    isi(T) {
+      bilik.forEach((z, i) => T.bilikWC(X(-2.85), z, s, G, i));
+      if (G.wudhu) { // deretan keran wudhu di dinding pintu dan di dinding belakang, dan tong air berpenutup di pojok depan
+        T.keran(X(3.71), -1.1, -s * Math.PI / 2, 6.5, 8, G); T.keran(X(0.72), -4.41, 0, 4.9, 6, G);
+        T.tong(X(-3.35), 4.05, '#1f4a35', 1); T.tong(X(-2.72), 4.12, '#1f4a35', 0.86); T.sikat(X(-2.1), 4.36);
+      } else { // tatakan berkeran dan sabun, tong hitam, dan ember
+        T.keran(X(3.71), -1.7, -s * Math.PI / 2, 3.2, 3, G, 1); T.tong(X(3.35), 1.3, '#1c1e21', 1); T.tong(X(-3.35), 4.05, '#1c1e21', 1); T.ember(X(0.4), -4.1, '#2f7fd0'); T.ember(X(-0.15), -4.15, '#d9534f'); T.sikat(X(-2.4), 4.36);
+      }
+    }
+  };
+}
+DENAH.kamarmandi = kamarMandi(1, { wudhu: 1, lis: '#8d7f6f', keramik: { h: 2.6, warna: '#f8f9f8' }, ubin: ['#a08a70', '#7d6650', '#cdbb9b', '#8493a0'], undak: '#e9ebea', pintu: '#1b1c1f' });
+DENAH.kamarmandi_kiri = kamarMandi(-1, { lis: '#8d9294', keramik: { h: 1.45, warna: '#dfe3e4' }, ubin: ['#b9bfc1', '#9aa2a6', '#d3d8da', '#878f94'], undak: '#d5d9da', pintu: '#1b1c1f' });
+
+// Marhalah Al Ghozaly: dua lantai dengan tangga yang bisa dinaiki; denahnya di sumber/ghozaly.js
+DENAH.ghozaly = root.GHOZALY.BAWAH;
+// Pos Security: satu ruangan jaga; denah dan perabotnya di sumber/pos.js
+DENAH.pos = root.POS_SECURITY.DENAH;
+
 root.buatRuangan = function (THREE, A) {
   const C = new THREE.Color(), DEG = Math.PI / 180, POTONG = 0.95, KUSEN = '#4a3026', DINDING = '#fdfcf8', R_LUAR = 0.42, R_DALAM = 0.3, R_ISI = 0.24;
   /** Semua pintu masuk dalam koordinat denah: letak di dinding dan arah keluarnya. */
-  const pintuOf = D => D._pintu || (D._pintu = [{ x: D.pintu.x, z: D.d / 2, nx: 0, nz: 1 }].concat(D.pintuLain || []));
+  const pintuOf = D => D._pintu || (D._pintu = [D.pintu.nx != null ? D.pintu : { x: D.pintu.x, z: D.d / 2, nx: 0, nz: 1 }].concat(D.pintuLain || []));
   const bentukOf = D => D.bentuk || [[-D.w / 2, D.w / 2, -D.d / 2, D.d / 2]];
   const didalamDenah = (D, q, lega) => bentukOf(D).some(([x0, x1, z0, z1]) => q.x > x0 - lega && q.x < x1 + lega && q.z > z0 - lega && q.z < z1 + lega);
   /** Bidang rebah sesuai bentuk denah, menghadap ke atas; gambarnya membentang di seluruh ukuran denah. */
   function bidangDenah(D, y) {
-    const p = [], n = [], u = [], i = []; bentukOf(D).forEach(([x0, x1, z0, z1]) => { const b = p.length / 3; for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]) { p.push(x, y, z); n.push(0, 1, 0); u.push(x / D.w + 0.5, 0.5 - z / D.d); } i.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+    const zb = D.belakang || 0, p = [], n = [], u = [], i = []; bentukOf(D).forEach(([x0, x1, z0, z1]) => { const b = p.length / 3; for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]) { p.push(x, y, z); n.push(0, 1, 0); u.push(x / D.w + 0.5, 1 - (z + D.d / 2 + zb) / (D.d + zb)); } i.push(b, b + 1, b + 2, b, b + 2, b + 3); });
     const g = new THREE.BufferGeometry(); [['position', p, 3], ['normal', n, 3], ['uv', u, 2]].forEach(([k, a, m]) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), m))); g.setIndex(i); return g;
   }
-  const denahOf = b => { const D = b && DENAH[b.type]; return D && b.w > D.w * 0.68 && b.w < D.w * 1.6 && b.d > D.d * 0.68 && b.d < D.d * 1.6 ? D : null; };
+  /** Denah menurut jenis gedung, atau menurut jenis dan ragamnya (`kind`), misalnya kamar mandi yang pintunya di kiri. */
+  const isiDenah = b => DENAH[b.type + '_' + b.kind] || DENAH[b.type], denahOf = b => { const D = b && isiDenah(b); return D && b.w > D.w * (D.min || 0.68) && b.w < D.w * 1.6 && b.d > D.d * (D.min || 0.68) && b.d < D.d * 1.6 ? D : null; };
 
   const Kumpul = root.buatKumpul(THREE);
 
@@ -167,7 +209,7 @@ root.buatRuangan = function (THREE, A) {
 
   /** Lantai keramik putih dengan nat, bayangan lembut di kaki dinding dan perabot, dan pantulan cahaya jendela. */
   function gambarLantai(D, benda) {
-    const S = Math.min(A.ringan ? 56 : 96, D.rapat || 96), c = kanvas(D.w * S, D.d * S), g = c.getContext('2d'), X = x => (x + D.w / 2) * S, Z = z => (z + D.d / 2) * S;
+    const S = Math.min(A.ringan ? 56 : 96, D.rapat || 96), zb = D.belakang || 0, c = kanvas(D.w * S, (D.d + zb) * S), g = c.getContext('2d'), X = x => (x + D.w / 2) * S, Z = z => (z + D.d / 2 + zb) * S;
     const petak = (x0, z0, x1, z1, dasar, garis, s) => {
       g.save(); g.beginPath(); g.rect(X(x0), Z(z0), (x1 - x0) * S, (z1 - z0) * S); g.clip(); g.fillStyle = dasar; g.fillRect(X(x0), Z(z0), (x1 - x0) * S, (z1 - z0) * S);
       for (let i = 0, x = x0; x < x1; x += s, i++) for (let j = 0, z = z0; z < z1; z += s, j++) { g.fillStyle = `rgba(${(i * 7 + j * 13) % 5 < 2 ? '255,255,255' : '90,110,120'},${(0.03 + ((i * 5 + j * 11) % 4) * 0.012) * (D.gambar ? 0.45 : 1)})`; g.fillRect(X(x), Z(z), s * S, s * S); }
@@ -201,14 +243,16 @@ root.buatRuangan = function (THREE, A) {
     D.dinding.forEach(([x0, z0, x1, z1, lb, luar], di) => {
       const mendatar = z0 === z1, t = luar ? 0.18 : 0.13, a0 = mendatar ? x0 : z0, a1 = mendatar ? x1 : z1, k = mendatar ? z0 : x0;
       let a = a0; const tambah = (p, q) => { if (q - p > 0.01) out.push({ di, luar, x: mendatar ? (p + q) / 2 : k, z: mendatar ? k : (p + q) / 2, w: mendatar ? q - p : t, d: mendatar ? t : q - p }); };
-      lb.filter(l => l[2] === 'pintu' || l[2] === 'utama' || l[2] === 'mihrab').sort((p, q) => p[0] - q[0]).forEach(l => { tambah(a, l[0]); a = l[1]; });
+      lb.filter(l => l[2] === 'pintu' || l[2] === 'utama' || l[2] === 'mihrab' || l[2] === 'bilik' || l[2] === 'khusus' || l[2] === 'triplek').sort((p, q) => p[0] - q[0]).forEach(l => { tambah(a, l[0]); if (l[2] === 'khusus') { tambah(l[0], l[1]); out[out.length - 1].khusus = l[3]; } a = l[1]; });
       tambah(a, a1);
     });
     return out;
   }
 
   // ---------- perabot ----------
-  function perabot(K, layar, teralis, cermin, papan, y0) {
+  /** Warna yang sama dibuat lebih gelap (k < 1) atau lebih terang (k > 1). */
+  const campurkan = (c, k) => { C.set(c); C.r = Math.min(1, C.r * k); C.g = Math.min(1, C.g * k); C.b = Math.min(1, C.b * k); return '#' + C.getHexString(); };
+  function perabot(K, layar, teralis, cermin, papan, y0, lembar) {
     const benda = [], halang = (x, z, w, d) => benda.push({ x, z, w, d }), putar = (x, z, a, dx, dz) => [x + dx * Math.cos(a) + dz * Math.sin(a), z - dx * Math.sin(a) + dz * Math.cos(a)];
     // Ukuran perabot 1,1 kali ukuran asli, sebanding dengan tinggi tokoh.
     const T = {
@@ -345,34 +389,69 @@ root.buatRuangan = function (THREE, A) {
         for (let i = 0; i < 6; i++) kt(-0.25 + i * 0.03, h + i * 0.03, 0, 0.32, 0.03, 0.24, wb[i], (i % 3 - 1) * 0.2); for (let i = 0; i < 4; i++) kt(0.1, 0.09 + i * 0.035, 0.02, 0.6, 0.033, 0.26, wb[(i + 3) % 6], (i % 2 - 0.5) * 0.12);
         const m = Math.abs(Math.sin(a)) > 0.7; halang(x, z, m ? d : w, m ? w : d);
       },
+      /** Bilik WC: undakan keramik, WC jongkok, keran, dan ember bergayung. `s` = arah pintu biliknya (+x atau -x). */
+      bilikWC(x, z, s, G, i) {
+        const u = x - s * 0.42, y = y0 + 0.17, p = '#fbfcfc'; K.kotak(u, y0, z, 1.02, 0.17, 1.56, campurkan(G.undak, 0.86), 0, G.undak); K.kotak(u + s * 0.512, y0 + 0.15, z, 0.02, 0.022, 1.56, '#a9afb1');
+        K.gumpal(u, y + 0.015, z, 0.36, 0.05, 0.19, p, 20, 6); K.kotak(u, y + 0.03, z, 0.5, 0.034, 0.27, p, 0, null, 1); K.gumpal(u + s * 0.02, y + 0.062, z, 0.235, 0.008, 0.095, '#b4c0c7', 16, 4); K.tabung(u - s * 0.16, y + 0.064, z, 0.055, 0.055, 0.007, '#3f4a51', 14); K.gumpal(u + s * 0.27, y + 0.07, z, 0.075, 0.075, 0.12, p, 12, 6);
+        for (const t of [-1, 1]) for (let k = 0; k < 4; k++) K.kotak(u - 0.12 + k * 0.08, y + 0.062, z + t * 0.165, 0.045, 0.012, 0.075, '#dfe5e8', 0, null, 1);
+        const w = x - s * 0.88, t = i % 2 ? -1 : 1; K.batang([w, y0 + 0.78, z + t * 0.5], [w + s * 0.16, y0 + 0.78, z + t * 0.5], 0.017, 0.017, '#aeb6bc', 8); K.batang([w + s * 0.15, y0 + 0.78, z + t * 0.5], [w + s * 0.15, y0 + 0.69, z + t * 0.5], 0.015, 0.015, '#aeb6bc', 8); K.kotak(w + s * 0.09, y0 + 0.8, z + t * 0.5, 0.03, 0.03, 0.09, '#c23b3b');
+        const ex = w + s * 0.2, ez = z + t * 0.52, c = ['#2f7fd0', '#3a8f5a', '#c9483f', '#5a4fa0'][i % 4]; K.tabung(ex, y, ez, 0.13, 0.17, 0.3, c, 18); K.tabung(ex, y + 0.262, ez, 0.158, 0.158, 0.041, '#8fd0ea', 18); K.tabung(ex + 0.03, y + 0.27, ez, 0.065, 0.085, 0.1, '#ee4f7f', 14); K.batang([ex + 0.03, y + 0.36, ez], [ex + s * 0.3, y + 0.37, ez - t * 0.05], 0.013, 0.013, '#ee4f7f', 6);
+        halang(u, z, 1.02, 1.56);
+      },
+      /** Tatakan cokelat setinggi pinggang dengan deretan keran di bawahnya, dan pembatas rendah tempat air mengalir. a = arah ke dalam ruangan. */
+      keran(x, z, a, p, n, G, sabun) {
+        const kt = (u, y, d, w, h, t, c, r) => { const [px, pz] = putar(x, z, a, u, d); K.kotak(px, y0 + y, pz, w, h, t, c, a, null, r); }, P = (u, y, d) => { const [px, pz] = putar(x, z, a, u, d); return [px, y0 + y, pz]; }, baja = '#b7bfc5';
+        kt(0, 1.02, 0.17, p, 0.07, 0.34, '#8a5a3c', 1); kt(0, 0.985, 0.33, p, 0.04, 0.03, '#6f452c', 1); K.batang(P(-p / 2 + 0.05, 0.8, 0.03), P(p / 2 - 0.05, 0.8, 0.03), 0.018, 0.018, '#dfe3e5', 7);
+        for (let i = 0; i < n; i++) { const u = -p / 2 + (i + 0.5) * p / n; K.batang(P(u, 0.8, 0.02), P(u, 0.8, 0.17), 0.017, 0.017, baja, 8); K.batang(P(u, 0.805, 0.165), P(u, 0.7, 0.18), 0.015, 0.013, baja, 8); K.batang(P(u, 0.8, 0.1), P(u, 0.86, 0.1), 0.012, 0.012, baja, 6); kt(u, 0.855, 0.1, 0.085, 0.018, 0.024, i % 3 === 1 ? '#c23b3b' : '#e6ebee', 1); }
+        kt(0, 0, 0.78, p, 0.09, 0.09, G.lis, 1); for (let i = 0; i < Math.round(p / 1.6); i++) { const q = P(-p / 2 + 0.8 + i * 1.6, 0.003, 0.5); K.tabung(q[0], q[1], q[2], 0.06, 0.06, 0.006, '#4a5257', 12); }
+        if (sabun) [['#e9b23a', -0.9], ['#5fb0d8', -0.62], ['#e87fa5', 0.35], ['#f4f4f0', 1.05]].forEach(([c, u], i) => { const q = P(u, 1.09, 0.15); if (i % 2) { K.tabung(q[0], q[1], q[2], 0.035, 0.035, 0.16, c, 10); K.tabung(q[0], q[1] + 0.16, q[2], 0.014, 0.014, 0.05, '#f2f4f5', 8); } else K.kotak(q[0], q[1], q[2], 0.1, 0.035, 0.065, c, a + 0.3, null, 1); });
+        const [px, pz] = putar(x, z, a, 0, 0.17), m = Math.abs(Math.sin(a)) > 0.7; halang(px, pz, m ? 0.34 : p, m ? p : 0.34);
+      },
+      /** Tong air berpenutup. */
+      tong(x, z, warna, k) { const r = 0.29 * k, h = 0.82 * k; K.tabung(x, y0, z, r * 0.86, r, h * 0.55, warna, 22); K.tabung(x, y0 + h * 0.55, z, r, r * 0.9, h * 0.38, warna, 22); for (const t of [0.12, 0.52, 0.86]) K.tabung(x, y0 + h * t, z, r * 1.02, r * 1.02, 0.03, campurkan(warna, 0.7), 22); K.tabung(x, y0 + h * 0.93, z, r * 0.98, r * 0.94, 0.06, campurkan(warna, 1.35), 22); K.kotak(x, y0 + h * 0.93 + 0.06, z, 0.13, 0.03, 0.035, campurkan(warna, 0.8)); halang(x, z, r * 2, r * 2); },
+      ember(x, z, warna) { K.tabung(x, y0, z, 0.13, 0.17, 0.29, warna, 18); K.tabung(x, y0 + 0.291, z, 0.155, 0.155, 0.003, '#8fd0ea', 18); halang(x, z, 0.32, 0.32); },
+      /** Sikat dan serok lantai yang bersandar. */
+      sikat(x, z) { K.batang([x, y0 + 0.05, z - 0.2], [x + 0.05, y0 + 1.35, z + 0.08], 0.013, 0.013, '#c8a85c', 6); K.kotak(x, y0, z - 0.2, 0.32, 0.06, 0.07, '#2f7fd0'); K.batang([x + 0.35, y0 + 0.05, z - 0.18], [x + 0.32, y0 + 1.3, z + 0.08], 0.013, 0.013, '#d9dde0', 6); K.kotak(x + 0.35, y0, z - 0.18, 0.38, 0.05, 0.04, '#26282d'); },
       kerucut(x, z, warna) { K.kotak(x, y0, z, 0.22, 0.02, 0.22, warna); K.tabung(x, y0 + 0.02, z, 0.09, 0.015, 0.26, warna, 14); }
     });
+    if (lembar) Object.assign(T, root.GHOZALY.perabot({ K, layar, lembar, cermin, y0, halang, putar, campur: campurkan }));
+    Object.assign(T, root.POS_SECURITY.perabot({ K, y0, halang }));
     return { T, benda };
   }
 
   // ---------- merakit satu gedung ----------
   function rakit(D) {
     const M = bahan(), y0 = D.lantai + 0.02, H = D.tinggi, G = new THREE.Group(); G.name = 'dalam';
-    const bawah = new Kumpul(), kacaB = new Kumpul(), layar = new Kumpul(), teralis = new Kumpul(), cermin = new Kumpul(), papan = new Kumpul();
-    const { T, benda } = perabot(bawah, layar, teralis, cermin, papan, y0); D.isi(T);
-    const naik = [], DD = D.warna || DINDING, KS = D.kusen || KUSEN, LS = D.lis || '#d8cbb0', PC = D.puncak || '#d9c9a8', gb = D.tempel ? root.gambarBersama(THREE) : null, lembarB = new Kumpul();
+    const bawah = new Kumpul(), kacaB = new Kumpul(), layar = new Kumpul(), teralis = new Kumpul(), cermin = new Kumpul(), papan = new Kumpul(), GZ = D.lt == null ? null : root.GHOZALY.gambar(THREE), lembarP = new Kumpul(), daun = [];
+    const { T, benda } = perabot(bawah, layar, teralis, cermin, papan, y0, GZ && lembarP); D.isi(T);
+    const naik = [], DD = D.warna || DINDING, KS = D.kusen || KUSEN, LS = D.lis || '#d8cbb0', PC = D.puncak || '#d9c9a8', gb = D.tempel || D.keramik || GZ ? root.gambarBersama(THREE) : null, lembarB = new Kumpul(), kerB = new Kumpul();
     /** Batas bawah dan atas tiap jenis lubang dinding. */
-    const LUBANG = { pintu: [0, 2.5], utama: [0, D.pintuTinggi || 2.5], mihrab: [0, 3.75], tinggi: [2.1, 2.65], besar: [POTONG, 3.1], jangkung: [POTONG, 4.2] };
-    D.dinding.forEach(([x0, z0, x1, z1, lb, luar], di) => {
-      const mendatar = z0 === z1, t = luar ? 0.18 : 0.13, k = mendatar ? z0 : x0, a0 = (mendatar ? x0 : z0) - t / 2, a1 = (mendatar ? x1 : z1) + t / 2, g = new THREE.Group(); g.position.y = y0 + POTONG; G.add(g);
-      const atas = new Kumpul(y0 + POTONG), kaca = new Kumpul(y0 + POTONG), ter = new Kumpul(y0 + POTONG), tir = new Kumpul(y0 + POTONG);
+    const LUBANG = { pintu: [0, 2.5], utama: [0, D.pintuTinggi || 2.5], mihrab: [0, 3.75], bilik: [0, 2.1], tinggi: [2.1, 2.65], besar: [POTONG, 3.1], jangkung: [POTONG, 4.2], kecil: [1.35, 2.5], khusus: [0, 2.05], tutup: [0, 2.5], ...root.POS_SECURITY.LUBANG };
+    D.dinding.forEach(([x0, z0, x1, z1, lb, luar, krm, tgi], di) => {
+      const H = tgi || D.tinggi, KR = krm === undefined ? D.keramik : krm, mendatar = z0 === z1, t = luar ? 0.18 : 0.13, k = mendatar ? z0 : x0, a0 = (mendatar ? x0 : z0) - t / 2, a1 = (mendatar ? x1 : z1) + t / 2, g = new THREE.Group(); g.position.y = y0 + POTONG; G.add(g);
+      const atas = new Kumpul(y0 + POTONG), kaca = new Kumpul(y0 + POTONG), ter = new Kumpul(y0 + POTONG), tir = new Kumpul(y0 + POTONG), ker = new Kumpul(y0 + POTONG), ros = new Kumpul(y0 + POTONG);
       /** Potongan dinding dari p sampai q, tinggi ya sampai yb; dipisah di garis potong supaya bagian atasnya bisa turun. */
       const isi = (p, q, ya, yb, warna, tb, geser, tutup) => {
         const e = warna === DD ? 0.03 : 0; // sedikit bertumpuk supaya cahaya tidak bocor di sambungan
         const pasang = (Q, y, h, w2) => mendatar ? Q.kotak((p + q) / 2, y0 + y, k + (geser || 0), q - p + e, h, tb || t, warna, 0, w2, y < 0.01 ? 0.84 : 1) : Q.kotak(k + (geser || 0), y0 + y, (p + q) / 2, tb || t, h, q - p + e, warna, 0, w2, y < 0.01 ? 0.84 : 1);
         if (ya < POTONG) pasang(bawah, ya, Math.min(yb, POTONG) - ya, yb > POTONG || tutup ? PC : null);
         if (yb > POTONG) pasang(atas, Math.max(ya, POTONG), yb - Math.max(ya, POTONG), yb >= H - 0.01 ? PC : null);
+        if (KR && warna === DD) for (const m of [1, -1]) { // keramik dinding; sisi luar gedung tetap bercat
+          if ((luar && m * k > 0) || (KR.sisi && KR.sisi !== m)) continue; for (const [Q, y1, y2] of [[kerB, ya, Math.min(yb, POTONG, KR.h)], [ker, Math.max(ya, POTONG), Math.min(yb, KR.h)]]) {
+            if (y2 - y1 < 0.01) continue; const o = k + m * (t / 2 + 0.008), q4 = [[p, y1], [q, y1], [q, y2], [p, y2]], uv = q4.map(([c, y]) => [c / 1.2, y / 1.2]), v = q4.map(([c, y]) => (mendatar ? [c, y0 + y, o] : [o, y0 + y, c])), b = mendatar ? m < 0 : m > 0;
+            Q.segi(b ? [v[1], v[0], v[3], v[2]] : v, KR.warna, b ? [uv[1], uv[0], uv[3], uv[2]] : uv);
+          }
+        }
       };
       const bid = (Q, p, q, ya, yb, ru, rv) => { const w = q - p; mendatar ? Q.bidang((p + q) / 2, y0 + ya, k, w, yb - ya, 0, ru, rv) : Q.bidang(k, y0 + ya, (p + q) / 2, w, yb - ya, Math.PI / 2, ru, rv); };
       let a = a0;
-      lb.slice().sort((p, q) => p[0] - q[0]).concat([[a1, a1, 'akhir']]).forEach(([p, q, jenis]) => {
+      lb.slice().sort((p, q) => p[0] - q[0]).concat([[a1, a1, 'akhir']]).forEach(([p, q, jenis, buka]) => {
         if (p - a > 0.005) { isi(a, p, 0, H, DD); isi(a, p, 0, 0.16, LS, t + (mendatar ? 0.03 : 0.036)); }
         a = q; if (jenis === 'akhir') return;
+        if (jenis === 'roster') { // lubang angin roster di atas; dindingnya utuh, polanya tampak dari kedua sisi
+          isi(p, q, 0, H, DD); isi(p, q, 0, 0.16, LS, t + (mendatar ? 0.03 : 0.036));
+          for (const m of [1, -1]) mendatar ? ros.bidang((p + q) / 2, y0 + 2.03, k + m * (t / 2 + 0.014), q - p, 0.5, m > 0 ? 0 : Math.PI, (q - p) * 4, 2) : ros.bidang(k + m * (t / 2 + 0.014), y0 + 2.03, (p + q) / 2, q - p, 0.5, m * Math.PI / 2, (q - p) * 4, 2); return;
+        }
         const [ya, yb] = LUBANG[jenis] || [POTONG, 2.65], pintu = ya === 0, tb = t + 0.05, f = 0.08;
         if (ya > 0) { isi(p, q, 0, ya, DD); isi(p, q, 0, 0.16, LS, t + (mendatar ? 0.03 : 0.036)); isi(p - 0.03, q + 0.03, ya - 0.05, ya, KS, tb + 0.05, 0, true); }
         isi(p, q, yb, H, DD); if (jenis === 'mihrab') return;
@@ -386,6 +465,18 @@ root.buatRuangan = function (THREE, A) {
               for (const [Q, y1, y2] of [[kacaB, 0.2, 0.92], [kaca, 1.04, tg - 0.12]]) mendatar ? Q.bidang(s, y0 + y1, c, L - 0.2, y2 - y1, Math.PI / 2) : Q.bidang(c, y0 + y1, s, L - 0.2, y2 - y1, 0);
             }
           }
+          if (jenis === 'bilik') { // daun pintu hitam berkisi, terbuka ke dalam bilik
+            const L = q - p - 0.18, arah = Math.sign(k) || 1, m = buka || 1.2, hz = p + 0.1, bl = (r, w, ya2, yb2, tb2, wr) => { for (const [Q, y1, y2] of [[bawah, ya2, Math.min(yb2, POTONG)], [atas, Math.max(ya2, POTONG), yb2]]) if (y2 > y1) Q.kotak(k + arah * (0.06 + Math.sin(m) * r), y0 + y1, hz + Math.cos(m) * r, tb2, y2 - y1, w, wr, arah * m, null, 1); };
+            bl(L / 2, L, 0.05, yb - 0.1, 0.03, '#1d1e21'); for (const r of [0.04, L - 0.04]) bl(r, 0.08, 0.05, yb - 0.1, 0.045, '#121315'); for (let y = 0.16; y < yb - 0.24; y += 0.1) bl(L / 2, L - 0.18, y, y + 0.05, 0.046, '#34363b'); bl(L - 0.1, 0.05, 0.98, 1.1, 0.09, '#c9ced2');
+          }
+          if (jenis === 'tutup') { // pintu kaca hitam yang selalu tertutup
+            const w = q - p - f * 2, m = (p + q) / 2, bl = (u, lb2, ya2, yb2, tb2, wr) => { for (const [Q, y1, y2] of [[bawah, ya2, Math.min(yb2, POTONG)], [atas, Math.max(ya2, POTONG), yb2]]) if (y2 > y1) mendatar ? Q.kotak(m + u, y0 + y1, k, lb2, y2 - y1, tb2, wr, 0, null, 1) : Q.kotak(k, y0 + y1, m + u, tb2, y2 - y1, lb2, wr, 0, null, 1); };
+            bl(0, w, 0.02, yb - f, 0.05, '#202226'); for (const [a, b] of [[0.2, 0.95], [1.05, 1.55], [1.65, yb - 0.22]]) bl(0, w - 0.22, a, b, 0.056, '#39424a'); bl(w / 2 - 0.12, 0.05, 1, 1.14, 0.12, '#c9ced2');
+          }
+          if (jenis === 'khusus') { // pintu ruangan pribadi: daunnya hanya terbuka untuk peran yang boleh masuk
+            const L = q - p - 0.18, dn = new THREE.Group(), K = new Kumpul(), tl = new Kumpul(), k2 = '#5b3420'; K.kotak(L / 2, 0.02, 0, L, yb - 0.12, 0.045, '#7a4a2c', 0, null, 0.95); for (const [a, b] of [[0.14, 0.86], [1, yb - 0.24]]) { K.kotak(L / 2, a, 0, L - 0.2, b - a, 0.056, k2, 0, null, 1); K.kotak(L / 2, a + 0.05, 0, L - 0.3, b - a - 0.1, 0.066, '#8a5836', 0, null, 1); }
+            for (const s of [-1, 1]) { K.kotak(L - 0.08, 0.93, s * 0.045, 0.05, 0.14, 0.03, '#d8b45c'); K.kotak(L - 0.12, 0.98, s * 0.07, 0.13, 0.025, 0.02, '#d8b45c'); } tl.potret(L / 2, 1.5, 0.04, 0.56, 0.17, 0, GZ[buka]); K.jadi(M.padat, dn, true); tl.jadi(GZ.mat, dn); const [px, pz] = mendatar ? [p + 0.09, k] : [k, p + 0.09], c = (p + q) / 2, dasar = mendatar ? 0 : -Math.PI / 2; dn.position.set(px, y0, pz); dn.rotation.y = dasar; G.add(dn); daun.push({ g: dn, s: 0, jenis: buka, x: mendatar ? c : k, z: mendatar ? k : c, arah: 1.45, dasar });
+          }
           if (jenis === 'pintu') { // daun pintu kaca berbingkai cokelat, terbuka menempel ke arah dalam ruangan
             const L = q - p - 0.16, arah = mendatar ? -1 : (x0 < 0 ? -1 : 1), hx = mendatar ? p + 0.1 : k + arah * (L / 2 + 0.05), hz = mendatar ? k + arah * (L / 2 + 0.05) : p + 0.1;
             const balok = (off, w, ys, ye) => { for (const [Q, y1, y2] of [[bawah, ys, Math.min(ye, POTONG)], [atas, Math.max(ys, POTONG), ye]]) if (y2 > y1) mendatar ? Q.kotak(hx, y0 + y1, hz + off, 0.05, y2 - y1, w, KS) : Q.kotak(hx + off, y0 + y1, hz, w, y2 - y1, 0.05, KS); };
@@ -398,6 +489,7 @@ root.buatRuangan = function (THREE, A) {
         for (const y of jenis === 'besar' ? [2.45] : jenis === 'jangkung' ? [1.55, 2.2, 2.85, 3.5] : []) isi(p, q, y - 0.035, y + 0.035, KS, tb - 0.03);
         bid(kaca, p, q, ya, yb); if (jenis === 'teralis') bid(ter, p, q, ya, yb, (q - p) * 2.4, (yb - ya) * 2.4); if (jenis === 'tirai') { const s = t / 2 + 0.03; tir.bidang(k + s, y0 + ya - 0.0, (p + q) / 2, q - p, yb - ya, Math.PI / 2); }
       });
+      if (D.tempelan) { const Q = new Kumpul(y0 + POTONG); D.tempelan.forEach(([i, x, y, z, w, h, a, n]) => { if (i === di) Q.potret(x, y0 + y, z, w, h, a, GZ[n]); }); Q.jadi(GZ.mat, g); }
       if (D.tempel) {
         const lembar = new Kumpul(y0 + POTONG), pola = new Kumpul(y0 + POTONG);
         D.tempel(di, { atas, bawah, lembar, lembarB, pola, y0, R: gb, gapura: root.gapuraRuncing,
@@ -408,57 +500,84 @@ root.buatRuangan = function (THREE, A) {
             for (let i = 0; i < 3; i++) { const t = i * 2.094 + 0.4, [qx, qz] = P(Math.cos(t) * 0.13, 0.3); atas.gumpal(qx, y + 0.17 + Math.sin(t) * 0.13, qz, 0.09, 0.09, 0.09 * 0.9, '#b9c6d0', 8, 4); }
           },
           pengeras(x, y, z, a) { atas.kotak(x, y, z, 0.3, 0.44, 0.24, '#26262a', a); const s = Math.sin(a), c = Math.cos(a); atas.kotak(x + s * 0.122, y + 0.03, z + c * 0.122, 0.25, 0.38, 0.01, '#3b3c42', a); } });
-        lembar.jadi(gb.lembar, g); pola.jadi(gb.pola, g);
+        lembar.jadi(D.bahanLembar ? D.bahanLembar(THREE) : gb.lembar, g); pola.jadi(gb.pola, g);
       }
-      atas.jadi(M.padat, g, true); kaca.jadi(M.kaca, g); ter.jadi(M.teralis, g); tir.jadi(M.tirai, g);
+      atas.jadi(M.padat, g, true); kaca.jadi(M.kaca, g); ter.jadi(M.teralis, g); tir.jadi(M.tirai, g); if (gb) { ker.jadi(gb.keramik, g); ros.jadi(gb.roster, g); }
       naik.push({ g, mendatar, k, s: 1 });
     });
-    bawah.jadi(M.padat, G, true); kacaB.jadi(M.kaca, G); layar.jadi(M.layar, G); teralis.jadi(M.teralis, G); cermin.jadi(M.cermin, G); papan.jadi(M.papan, G); if (gb) lembarB.jadi(gb.lembar, G);
+    bawah.jadi(M.padat, G, true); kacaB.jadi(M.kaca, G); layar.jadi(M.layar, G); teralis.jadi(M.teralis, G); cermin.jadi(M.cermin, G); papan.jadi(M.papan, G); if (GZ) lembarP.jadi(GZ.mat, G); if (gb) { lembarB.jadi(gb.lembar, G); kerB.jadi(gb.keramik, G); }
     const lantai = new THREE.Mesh(bidangDenah(D, y0), new THREE.MeshLambertMaterial({ map: gambarLantai(D, benda) })); lantai.receiveShadow = true; G.add(lantai);
     // plafon dan lampu, hanya untuk POV Mata
     const pl = new THREE.Group(); pl.visible = false; G.add(pl);
     const lampu = new Kumpul();
     if (D.plafon) { const K = new Kumpul(), kayu = new Kumpul(); D.plafon(K, kayu, lampu, y0 + H); K.jadi(M.padat, pl); kayu.jadi(gb.kayu, pl); }
+    else if (D.langit) { const K = new Kumpul(), y = y0 + H; D.langit.forEach(([x0, x1, z0, z1]) => K.segi([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], '#ffffff')); K.jadi(M.plafon, pl); }
     else { const p = new THREE.Mesh(new THREE.PlaneGeometry(D.w, D.d), M.plafon); p.rotation.x = Math.PI / 2; p.position.y = y0 + H; pl.add(p); }
-    if (!D.plafon) D.ruang.forEach(([, x0, x1, z0, z1]) => { const n = Math.max(1, Math.round((x1 - x0) / 4)); for (let i = 0; i < n; i++) lampu.kotak(x0 + (i + 0.5) * (x1 - x0) / n, y0 + H - 0.07, (z0 + z1) / 2, 1.1, 0.06, 0.16, '#ffffff'); }); lampu.jadi(M.lampu, pl);
+    if (!D.plafon) D.ruang.forEach(([nr, x0, x1, z0, z1]) => { if (D.lt != null && /^(Tangga|Teras|Balkon|Bawah)/.test(nr)) return; const n = Math.max(1, Math.round((x1 - x0) / 4)); for (let i = 0; i < n; i++) lampu.kotak(x0 + (i + 0.5) * (x1 - x0) / n, y0 + H - 0.07, (z0 + z1) / 2, 1.1, 0.06, 0.16, '#ffffff'); }); lampu.jadi(M.lampu, pl);
     const lis = new Kumpul(), hl = (D.luarTinggi || H) - H; if (hl > 0) { for (const s of [-1, 1]) { lis.kotak(0, y0 + H, s * D.d / 2, D.w + 0.18, hl, 0.18, '#f4ecd4', 0, null, 1); lis.kotak(s * D.w / 2, y0 + H, 0, 0.18, hl, D.d, '#f4ecd4', 0, null, 1); } lis.jadi(M.padat, pl); }
     // tanda keluar di depan setiap pintu
-    const tanda = pintuOf(D).map(p => { const t = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 28), M.penanda); t.rotation.x = -Math.PI / 2; t.position.set(p.x - p.nx * 0.75, y0 + 0.015, p.z - p.nz * 0.75); G.add(t); return t; });
-    G.userData = { naik, pl, lantai, tanda };
+    const tanda = (D.lt ? [] : pintuOf(D)).filter(p => !p.polos).map(p => { const t = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 28), M.penanda); t.rotation.x = -Math.PI / 2; t.position.set(p.x - p.nx * 0.75, y0 + 0.015, p.z - p.nz * 0.75); G.add(t); return t; });
+    if (D.sekat) { const K = new Kumpul(), dn = new THREE.Group(), q = D.sekat; q.isi(perabot(K, K, K, K, K, 0, K).T); K.jadi(M.padat, dn, true); dn.position.set(q.x, y0, q.z); G.add(dn); daun.push({ g: dn, s: 0, jenis: q.jenis, x: q.x - 0.85, z: q.z, arah: -1.5 }); }
+    // isi ruangan pribadi tidak diperlihatkan kepada pemain lain: ruangnya tampak sebagai kotak tertutup
+    let tutup = null; if (D.rahasia) { const K = new Kumpul(), [x0, x1, z0, z1, h] = D.rahasia.kotak; K.kotak((x0 + x1) / 2, y0 + 0.02, (z0 + z1) / 2 - 0.04, x1 - x0 - 0.16, h, z1 - z0 - 0.12, '#d8ccb4', 0, '#cdbfa5'); tutup = K.jadi(M.padat, G, false); tutup.userData.jenis = D.rahasia.jenis; }
+    G.userData = { naik, pl, lantai, tanda, daun, tutup };
     return G;
   }
 
   // ---------- keadaan ----------
-  let di = null, ruang = null, waktu = 0, terbuka = 0;
+  let di = null, ruang = null, waktu = 0, terbuka = 0, lt = 0, diingatkan = false, ditahan = false;   // lt = tingkat pemain: 0 lantai bawah, 1 lantai atas, 2 di tangga
+  /** Kelompok bagian luar menurut tandanya: dinding bawah, balok dan balkon, dinding atas, atap, lalu tiga bagian tangga. */
+  const NAUNG = { muka: 0, tengah: 1, muka2: 2, atap: 3, tangga: 4, dindingtangga: 5, naiktangga: 6 }, bertingkat = () => A.L().buildings.find(b => { const D = denahOf(b); if (!D || !D.atas || terlarang(b)) return false; const q = lokal(b, A.player.x, A.player.z); return Math.abs(q.x) < D.w / 2 + 0.2 && Math.abs(q.z) < D.d / 2 + 0.12; });
+  /** Boleh tidaknya peran pemain membuka ruangan pribadi itu ('mudir' atau 'ustadz'). */
+  const izin = jenis => !!(A.boleh && A.boleh(jenis));
+  /** Pintu gedung yang bisa dilewati pemain ini; pintu belakang apartemen hanya dihitung untuk Mudir. */
+  const pintuBoleh = D => pintuOf(D).filter(k => !k.khusus || izin(k.khusus));
   const lokal = (b, x, z) => { const D = denahOf(b), r = (b.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r), dx = x - b.x, dz = z - b.z; return { x: (dx * c + dz * s) * D.w / b.w, z: (-dx * s + dz * c) * D.d / b.d }; };
   const dunia = (b, x, z) => { const D = denahOf(b), r = (b.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r), lx = x * b.w / D.w, lz = z * b.d / D.d; return { x: b.x + lx * c - lz * s, z: b.z + lx * s + lz * c }; };
-  const bisa = () => A.L().buildings.filter(denahOf);
+  /** Marhalah putra hanya bisa dimasuki pemain putra di dunia putra, dan marhalah putri hanya pemain putri di dunia putri. */
+  const terlarang = b => !!(b && b.group && A.marhalah && !A.marhalah(b.group));
+  const berdenah = () => A.L().buildings.filter(denahOf), bisa = () => berdenah().filter(b => !terlarang(b));
 
   const API = {
-    DENAH, get di() { return di; }, get ruang() { return ruang; }, /** Seberapa terbuka gedung di dekat pemain: 0 = tampak luar, 1 = ruangannya tampak penuh. */ get buka() { return terbuka; }, bisa: b => !!denahOf(b),
+    DENAH, get di() { return di; }, get ruang() { return ruang; }, /** Seberapa terbuka gedung di dekat pemain: 0 = tampak luar, 1 = ruangannya tampak penuh. */ get buka() { return terbuka; }, bisa: b => !!denahOf(b) && !terlarang(b),
+    /** Gedung yang tertutup bagi pemain ini menjadi padat sesuai bentuk denahnya, terasnya juga. */
+    padat(b) { const D = terlarang(b) && denahOf(b); return D ? bentukOf(D).map(([x0, x1, z0, z1]) => ({ dx: (x0 + x1) / 2 * b.w / D.w, dz: (z0 + z1) / 2 * b.d / D.d, w: (x1 - x0) * b.w / D.w, d: (z1 - z0) * b.d / D.d })) : null; },
     /** Dipanggil setiap gedung selesai dibangun. Tampilan luar memakai bahan sendiri supaya bisa memudar pelan saat pemain mendekati pintu:
         `muka` = dinding depan dan sekelilingnya, `atap` = pelat atap, kanopi, dan tiang. Alas dan teras (`tetap`) selalu tampak. */
     pisah(b, g) {
-      if (!denahOf(b)) return;
-      const luar = new THREE.Group(), salin = [new Map(), new Map()], bahanLuar = [[], []]; luar.name = 'luar';
+      if (!denahOf(b)) { // gedung tanpa denah tetapi berteras luas: lantai atas atau atapnya memudar saat pemain ada di bawahnya
+        if (!A.kompleks || !A.kompleks.teduh(b)) return;
+        const N = { bahan: [[], []], benda: [[], []], pudar: [1, 1] }, salin = new Map();
+        g.children.forEach(o => { const k = o.userData.naung === 'muka' ? 0 : o.userData.naung === 'atap' ? 1 : -1; if (k < 0) return; const q = k + o.material.uuid; let c = salin.get(q); if (!c) { c = o.material.clone(); c.transparent = true; salin.set(q, c); N.bahan[k].push(c); } o.material = c; N.benda[k].push(o); });
+        g.userData.naungan = N; return;
+      }
+      const luar = new THREE.Group(), bahanLuar = [0, 1, 2, 3, 4, 5, 6].map(() => []), salin = bahanLuar.map(() => new Map()); luar.name = 'luar';
       const ganti = (m, k) => { let c = salin[k].get(m); if (!c) { c = m.clone(); c.transparent = true; salin[k].set(m, c); bahanLuar[k].push(c); } return c; };
       g.children.slice(1).forEach(o => {
         if (o.userData.tetap) return;
-        const k = o.userData.muka ? 0 : 1; o.traverse(x => { if (x.isMesh) x.material = Array.isArray(x.material) ? x.material.map(m => ganti(m, k)) : ganti(x.material, k); }); luar.add(o);
+        const k = o.userData.naung ? NAUNG[o.userData.naung] : o.userData.muka ? 0 : 3; o.userData.kel = k; o.traverse(x => { if (x.isMesh) x.material = Array.isArray(x.material) ? x.material.map(m => ganti(m, k)) : ganti(x.material, k); }); luar.add(o);
       });
-      g.add(luar); Object.assign(g.userData, { luar, bahanLuar, dalam: null, buka: 0, pudar: [1, 1] });
+      g.add(luar); Object.assign(g.userData, { luar, bahanLuar, dalam: null, buka: 0, pudar: [1, 1, 1, 1, 1, 1, 1] });
     },
     /** Penghalang jalan di dalam gedung, dalam koordinat gedung; r = jarak badan pemain dari benda itu. */
     halangan(b) {
-      const D = denahOf(b), sx = b.w / D.w, sz = b.d / D.d, K = new Kumpul(), { T, benda } = perabot(K, K, K, K, K, 0); D.isi(T);
-      return pecahan(D).concat((D.halang || []).map(p => ({ ...p, luar: 1 }))).map(p => ({ dx: p.x * sx, dz: p.z * sz, w: p.w * sx, d: p.d * sz, r: p.luar ? R_LUAR : R_DALAM })).concat(benda.map(p => ({ dx: p.x * sx, dz: p.z * sz, w: p.w * sx, d: p.d * sz, r: R_ISI })));
+      const D0 = denahOf(b), sx = b.w / D0.w, sz = b.d / D0.d, ke = (p, r, l) => ({ dx: p.x * sx, dz: p.z * sz, w: p.w * sx, d: p.d * sz, r, ...(l == null ? {} : { lt: l }), ...(p.khusus ? { khusus: p.khusus } : {}) });
+      const satu = D => { const K = new Kumpul(), { T, benda } = perabot(K, K, K, K, K, 0, D.lt == null ? null : K); D.isi(T); return pecahan(D).concat((D.halang || []).map(p => ({ ...p, luar: 1 }))).map(p => ke(p, p.r || (p.luar ? R_LUAR : R_DALAM), D.lt)).concat(benda.map(p => ke(p, R_ISI, D.lt))); };
+      return D0.atas ? satu(D0).concat(satu(D0.atas), D0.halangTangga.map(p => ke(p, p.r, 2))) : satu(D0);
     },
-    /** Tinggi lantai di titik itu: teras dan ruangan gedung yang bisa dimasuki sedikit lebih tinggi dari tanah. */
-    tinggi(x, z) {
+    /** Tingkat pemain sekarang: 0 lantai bawah (atau di luar), 1 lantai atas, 2 di tangga. */ get tingkat() { return lt; },
+    /** Dipanggil setiap langkah: pindah tingkat mengikuti tempat pemain di tangga, tanpa jeda. */
+    langkah() { const b = bertingkat(); if (!b) { lt = 0; return; } const q = lokal(b, A.player.x, A.player.z); lt = denahOf(b).pindahTingkat(lt, q.x, q.z); },
+    /** Naik atau turun tangga dari tempat pemain, atau null bila tangganya jauh. */
+    tangga() { const b = bertingkat(); if (!b) return null; const D = denahOf(b), q = lokal(b, A.player.x, A.player.z), t = lt === 1 ? D.dekatTurun : D.dekatNaik; return lt === 2 || Math.hypot(q.x - t.x, q.z - t.z) < 3.3 ? { b, naik: lt === 0 || (lt === 2 && q.x < D.tangga.xm) } : null; },
+    lewatTangga(t) { const D = denahOf(t.b); return t.naik ? API.jalur(t.b, D.dekatTurun.x, D.dekatTurun.z + 0.2, 1) : API.jalur(t.b, D.dekatNaik.x, D.dekatNaik.z + 0.5, 0); },
+    /** Tinggi lantai di titik itu: teras dan ruangan gedung yang bisa dimasuki sedikit lebih tinggi dari tanah. `l` = tingkat (lantai atas atau tangga). */
+    tinggi(x, z, l) {
+      if (l) for (const b of A.L().buildings) { const D = denahOf(b); if (!D || !D.atas) continue; const q = lokal(b, x, z); if (Math.abs(q.x) < D.w / 2 + 0.3 && Math.abs(q.z) < D.d / 2 + 0.3) return D.tinggiTingkat(q.x, q.z, l); }
       for (const b of A.L().buildings) {
-        const D = DENAH[b.type]; if (!D || Math.abs(b.x - x) > b.w + b.d || Math.abs(b.z - z) > b.w + b.d || !denahOf(b)) continue;
-        const r = (b.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r), dx = x - b.x, dz = z - b.z, lx = dx * c + dz * s, lz = -dx * s + dz * c, sx = b.w / D.w, sz = b.d / D.d;
-        const alas = D.alas ? D.alas.map(a => [a[0] * sx, a[1] * sx, a[2] * sz, a[3] * sz, a[4]]) : [[-b.w / 2 - 1.5, b.w / 2 + 1.5, -b.d / 2 - 1.2, b.d / 2 + 3.4, D.lantai]]; let y = 0;
+        if (!isiDenah(b) && !(A.kompleks && A.kompleks.alas(b))) continue; const D = denahOf(b), teras = D ? null : A.kompleks && A.kompleks.alas(b); if ((!D && !teras) || Math.abs(b.x - x) > b.w + b.d || Math.abs(b.z - z) > b.w + b.d) continue;
+        const r = (b.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r), dx = x - b.x, dz = z - b.z, lx = dx * c + dz * s, lz = -dx * s + dz * c, sx = D ? b.w / D.w : 1, sz = D ? b.d / D.d : 1;
+        const alas = teras || (D.alas ? D.alas.map(a => [a[0] * sx, a[1] * sx, a[2] * sz, a[3] * sz, a[4]]) : [[-b.w / 2 - 1.5, b.w / 2 + 1.5, -b.d / 2 - 1.2, b.d / 2 + 3.4, D.lantai]]); let y = 0;
         for (const [x0, x1, z0, z1, t] of alas) { const j = Math.min(lx - x0, x1 - lx, lz - z0, z1 - lz); if (j > -0.45) y = Math.max(y, t * Math.min(1, (j + 0.45) / 0.45)); } if (y > 0) return y;
       }
       return 0;
@@ -466,27 +585,32 @@ root.buatRuangan = function (THREE, A) {
     /** Pintu yang bisa ditekan dari posisi pemain: { b, masuk } atau null. */
     pintu() {
       const p = A.player; if (di) { const b = A.L().buildings.find(x => x.id === di); return b ? { b, masuk: false } : null; }
-      let hasil = null, jd = 6; for (const b of bisa()) for (const k of pintuOf(denahOf(b))) { const q = dunia(b, k.x + k.nx * 0.6, k.z + k.nz * 0.6), j = Math.hypot(p.x - q.x, p.z - q.z); if (j < jd) { jd = j; hasil = { b, masuk: true }; } } return hasil;
+      let hasil = null, jd = 6; for (const b of bisa()) for (const k of pintuBoleh(denahOf(b))) { const q = dunia(b, k.x + k.nx * 0.6, k.z + k.nz * 0.6), j = Math.hypot(p.x - q.x, p.z - q.z); if (j < jd) { jd = j; hasil = { b, masuk: true }; } } return hasil;
     },
     /** Titik-titik jalan kaki dari pemain ke satu titik (koordinat denah) lewat pintu-pintu, atau null bila tidak ada jalan.
         Pemain harus berada di dalam gedung atau di dekatnya. */
-    jalur(b, x, z) {
+    jalur(b, x, z, tuju) {
       const D = denahOf(b); if (!D) return null;
-      const H = D._H || (D._H = API.halangan({ ...b, w: D.w, d: D.d })), s = 0.2, tp = D.tepi || { x: 1.4, z0: 1.2, z1: 5.2 }, X0 = -D.w / 2 - tp.x, Z0 = -D.d / 2 - tp.z0, nx = Math.round((D.w + tp.x * 2) / s), nz = Math.round((D.d + tp.z0 + tp.z1) / s), q = lokal(b, A.player.x, A.player.z);
-      const kosong = (u, v) => H.every(h => Math.abs(u - h.dx) >= h.w / 2 + h.r + 0.03 || Math.abs(v - h.dz) >= h.d / 2 + h.r + 0.03), sel = D._sel || (D._sel = new Int8Array(nx * nz)), X = i => X0 + (i % nx) * s, Z = i => Z0 + Math.floor(i / nx) * s;
-      const bebas = i => { if (!sel[i]) sel[i] = kosong(X(i), Z(i)) ? 1 : 2; return sel[i] === 1; };
-      const petak = (u, v) => { // petak kosong terdekat dari titik itu
+      const s = 0.2, tp = D.tepi || { x: 1.4, z0: 1.2, z1: 5.2 }, X0 = -D.w / 2 - tp.x, Z0 = -D.d / 2 - tp.z0, nx = Math.round((D.w + tp.x * 2) / s), nz = Math.round((D.d + tp.z0 + tp.z1) / s), N = nx * nz, q = lokal(b, A.player.x, A.player.z), nl = D.atas ? 3 : 1, l0 = D.atas ? lt : 0, l1 = D.atas ? tuju || 0 : 0;
+      const kunci = '_H' + ['mudir', 'ustadz'].filter(izin).join(), S = D[kunci] || (D[kunci] = { H: (h => Array.from({ length: nl }, (_, l) => h.filter(p => (p.lt || 0) === l && !(p.khusus && izin(p.khusus)))))(API.halangan({ ...b, w: D.w, d: D.d })), sel: new Int8Array(N * nl) });
+      const kosong = (u, v, l) => (!D.atas || D.sah(l, u, v)) && S.H[l].every(h => Math.abs(u - h.dx) >= h.w / 2 + h.r + 0.03 || Math.abs(v - h.dz) >= h.d / 2 + h.r + 0.03), sel = S.sel, X = i => X0 + (i % N % nx) * s, Z = i => Z0 + Math.floor(i % N / nx) * s, L = i => Math.floor(i / N);
+      const bebas = i => { if (!sel[i]) sel[i] = kosong(X(i), Z(i), L(i)) ? 1 : 2; return sel[i] === 1; };
+      const petak = (u, v, l) => { // petak kosong terdekat dari titik itu
         const a = Math.max(0, Math.min(nx - 1, Math.round((u - X0) / s))), c = Math.max(0, Math.min(nz - 1, Math.round((v - Z0) / s)));
-        let best = -1, jd = 1e9; for (let i = Math.max(0, a - 6); i <= Math.min(nx - 1, a + 6); i++) for (let j = Math.max(0, c - 6); j <= Math.min(nz - 1, c + 6); j++) { const k = j * nx + i, d = Math.hypot(X(k) - u, Z(k) - v); if (d < jd && bebas(k)) { jd = d; best = k; } } return best;
+        let best = -1, jd = 1e9; for (let i = Math.max(0, a - 6); i <= Math.min(nx - 1, a + 6); i++) for (let j = Math.max(0, c - 6); j <= Math.min(nz - 1, c + 6); j++) { const k = l * N + j * nx + i, d = Math.hypot(X(k) - u, Z(k) - v); if (d < jd && bebas(k)) { jd = d; best = k; } } return best;
       };
-      const awal = petak(q.x, q.z), akhir = petak(x, z); if (awal < 0 || akhir < 0) return null;
-      const dari = new Int32Array(nx * nz).fill(-1), antre = [akhir]; dari[akhir] = akhir; // dicari dari tujuan, jadi rantainya langsung urut dari pemain
-      for (let h = 0; h < antre.length && dari[awal] < 0; h++) { const k = antre[h], i = k % nx, j = (k - i) / nx; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const m = i + a, n = j + c, e = n * nx + m; if (m < 0 || n < 0 || m >= nx || n >= nz || dari[e] >= 0 || !bebas(e) || (a && c && !(bebas(j * nx + m) && bebas(n * nx + i)))) continue; dari[e] = k; antre.push(e); } }
+      const awal = petak(q.x, q.z, l0), akhir = petak(x, z, l1); if (awal < 0 || akhir < 0) return null;
+      const dari = new Int32Array(N * nl).fill(-1), antre = [akhir]; dari[akhir] = akhir; // dicari dari tujuan, jadi rantainya langsung urut dari pemain
+      for (let h = 0; h < antre.length && dari[awal] < 0; h++) {
+        const k = antre[h], l = L(k), o = l * N, i = (k - o) % nx, j = (k - o - i) / nx;
+        for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const m = i + a, n = j + c, e = o + n * nx + m; if (m < 0 || n < 0 || m >= nx || n >= nz || dari[e] >= 0 || !bebas(e) || (a && c && !(bebas(o + j * nx + m) && bebas(o + n * nx + i)))) continue; dari[e] = k; antre.push(e); }
+        if (nl > 1) for (let m = 0; m < nl; m++) { const e = m * N + k - o; if (m !== l && dari[e] < 0 && D.sambung(l, m, X(k), Z(k)) && bebas(e)) { dari[e] = k; antre.push(e); } }
+      }
       if (dari[awal] < 0) return null;
-      const titik = [[q.x, q.z]]; for (let k = awal; ; k = dari[k]) { titik.push([X(k), Z(k)]); if (k === akhir) break; }
-      if (kosong(x, z)) titik.push([x, z]);
-      const lurus = (p, t) => { const n = Math.ceil(Math.hypot(t[0] - p[0], t[1] - p[1]) / 0.1); for (let i = 1; i < n; i++) if (!kosong(p[0] + (t[0] - p[0]) * i / n, p[1] + (t[1] - p[1]) * i / n)) return false; return true; };
-      const hasil = []; let i = 0; while (i < titik.length - 1) { let j = titik.length - 1; while (j > i + 1 && !lurus(titik[i], titik[j])) j--; hasil.push(dunia(b, ...titik[j])); i = j; }
+      const titik = [[q.x, q.z, l0]]; for (let k = awal; ; k = dari[k]) { titik.push([X(k), Z(k), L(k)]); if (k === akhir) break; }
+      if (kosong(x, z, l1)) titik.push([x, z, l1]);
+      const lurus = (p, t) => { if (p[2] !== t[2]) return false; const n = Math.ceil(Math.hypot(t[0] - p[0], t[1] - p[1]) / 0.1); for (let i = 1; i < n; i++) if (!kosong(p[0] + (t[0] - p[0]) * i / n, p[1] + (t[1] - p[1]) * i / n, p[2])) return false; return true; };
+      const hasil = []; let i = 0; while (i < titik.length - 1) { let j = titik.length - 1; while (j > i + 1 && !lurus(titik[i], titik[j])) j--; hasil.push(dunia(b, titik[j][0], titik[j][1])); i = j; }
       return hasil;
     },
     /** Rute untuk ketukan di peta: lewat pintu bila tujuan atau pemain ada di dalam gedung; null berarti berjalan lurus seperti biasa. */
@@ -494,9 +618,9 @@ root.buatRuangan = function (THREE, A) {
       const p = A.player;
       for (const b of bisa()) {
         const D = denahOf(b), q = lokal(b, p.x, p.z), t = lokal(b, x, z), dalam = v => didalamDenah(D, v, 0);
-        if ((!dalam(q) && !dalam(t)) || Math.abs(q.x) > D.w / 2 + 8 || q.z > D.d / 2 + 10 || q.z < -D.d / 2 - 6) continue; if (dalam(t)) return API.jalur(b, t.x, t.z);
+        if ((!dalam(q) && !dalam(t)) || Math.abs(q.x) > D.w / 2 + 8 || q.z > D.d / 2 + 10 || q.z < -D.d / 2 - 6) continue; if (dalam(t)) return API.jalur(b, t.x, t.z, !D.atas ? 0 : lt === 1 ? (D.sah(1, t.x, t.z) ? 1 : 2) : D.sah(0, t.x, t.z) ? 0 : 2);
         if (dalam(q)) { // lewat pintu yang membuat jalannya paling pendek
-          const jarak = k => Math.hypot(k.x - q.x, k.z - q.z) + Math.hypot(k.x + k.nx * 2 - t.x, k.z + k.nz * 2 - t.z), k = pintuOf(D).reduce((a, c) => jarak(c) < jarak(a) ? c : a), l = D.keluar || 1.3, r = API.jalur(b, k.x + k.nx * l, k.z + k.nz * l); return r && r.concat([{ x, z }]);
+          const jarak = k => Math.hypot(k.x - q.x, k.z - q.z) + Math.hypot(k.x + k.nx * 2 - t.x, k.z + k.nz * 2 - t.z), k = pintuBoleh(D).reduce((a, c) => jarak(c) < jarak(a) ? c : a), l = D.keluar || 1.3, r = API.jalur(b, k.x + k.nx * l, k.z + k.nz * l); return r && r.concat([{ x, z }]);
         }
       }
       return null;
@@ -504,46 +628,63 @@ root.buatRuangan = function (THREE, A) {
     /** Berjalan masuk atau keluar lewat pintu yang terdekat. */
     lewat(b, masuk) {
       const D = denahOf(b); if (!D) return null;
-      const q = lokal(b, A.player.x, A.player.z), k = pintuOf(D).reduce((a, c) => Math.hypot(c.x - q.x, c.z - q.z) < Math.hypot(a.x - q.x, a.z - q.z) ? c : a), l = masuk ? -1.9 : k.nz ? D.jauh || 4.2 : 3.1;
+      const q = lokal(b, A.player.x, A.player.z), k = pintuBoleh(D).reduce((a, c) => Math.hypot(c.x - q.x, c.z - q.z) < Math.hypot(a.x - q.x, a.z - q.z) ? c : a), l = masuk ? -1.9 : k.nz ? D.jauh || 4.2 : 3.1;
       return API.jalur(b, k.x + k.nx * l, k.z + k.nz * l);
     },
     /** Dipanggil setiap bingkai. `boleh`: pemain sedang berjalan (bukan Peta Atas atau Mode Edit).
         Peralihan luar dan dalam mengikuti jarak pemain ke pintu, jadi berlangsung selama ia melangkah: tidak ada layar gelap atau lompatan. */
     bingkai(dt, boleh, mata, kamera) {
-      waktu += dt; const p = A.player, dulu = di; let kini = null; terbuka = 0;
-      for (const b of bisa()) {
+      waktu += dt; const p = A.player, dulu = di; let kini = null, tertahan = null; terbuka = 0;
+      for (const b of berdenah()) {
         const g = A.grup(b.id), U = g && g.userData; if (!U || !U.luar) continue;
         const D = denahOf(b), q = lokal(b, p.x, p.z), dekat = Math.abs(b.x - p.x) + Math.abs(b.z - p.z) < b.w * 2 + 24;
         if (dekat && !U.dalam) {
-          const dl = U.dalam = rakit(D); dl.scale.set(b.w / D.w, 1, b.d / D.d); g.add(dl);
+          const dl = U.dalam = new THREE.Group(); [D].concat(D.atas || []).forEach(d => dl.add(rakit(d))); dl.scale.set(b.w / D.w, 1, b.d / D.d); g.add(dl);
           if (A.hangatkan) A.hangatkan(g); // gambar dan shader dikirim ke layar lebih dulu, supaya tidak tersendat di pintu
           dl.visible = false;
         }
-        const lega = dulu === b.id ? 0.12 : -0.05, masuk = boleh && didalamDenah(D, q, lega); if (masuk) kini = b;
+        const lega = dulu === b.id ? 0.12 : -0.05, tutupan = terlarang(b), masuk = boleh && !tutupan && didalamDenah(D, q, lega); if (masuk) kini = b; if (boleh && tutupan && didalamDenah(D, q, 1.1)) tertahan = b;
         let mau = !boleh ? 0 : masuk ? 1 : 0; // di luar: menurut jarak ke pintu yang terdekat
-        if (boleh && !masuk) for (const k of pintuOf(D)) { const dx = q.x - k.x, dz = q.z - k.z, n = dx * k.nx + dz * k.nz, m = Math.max(0, Math.abs(dx * k.nz - dz * k.nx) - 0.5), s = Math.min(1, Math.max(0, (3.9 - Math.hypot(m, n)) / 3.1)); if (n > -0.2) mau = Math.max(mau, s * s * (3 - 2 * s)); }
+        if (boleh && !masuk && !tutupan) for (const k of pintuBoleh(D)) { const dx = q.x - k.x, dz = q.z - k.z, n = dx * k.nx + dz * k.nz, m = Math.max(0, Math.abs(dx * k.nz - dz * k.nx) - 0.5), s = Math.min(1, Math.max(0, (3.9 - Math.hypot(m, n)) / 3.1)); if (n > -0.2) mau = Math.max(mau, s * s * (3 - 2 * s)); }
         U.buka += (mau - U.buka) * (1 - Math.exp(-dt * 10)); if (Math.abs(mau - U.buka) < 0.004) U.buka = mau;
         terbuka = Math.max(terbuka, U.buka);
-        // dinding luar memudar; atap ikut memudar kecuali di POV Mata, supaya dari dalam tetap beratap
-        [1 - U.buka, mata ? 1 : 1 - U.buka].forEach((v, k) => {
-          const t = k ? U.pudar[1] + (v - U.pudar[1]) * (1 - Math.exp(-dt * 12)) : v, n = Math.abs(t - v) < 0.004 ? v : t; if (n === U.pudar[k] && U.siap) return;
+        // dinding luar memudar; atap ikut memudar kecuali di POV Mata, supaya dari dalam tetap beratap.
+        // Di lantai atas, lantai bawah kembali tampak dari luar dan yang memudar hanya dinding atas dan atapnya.
+        const atas = !!D.atas && masuk && (lt === 1 || (lt === 2 && D.tinggiTingkat(q.x, q.z, 2) > D.tangga.y + 0.35)), o = 1 - U.buka, k = lokal(b, kamera.x, kamera.z), sela = !!D.atas && masuk && !mata, kolong = sela && lt === 0 && D.dibawahTangga(q);
+        const mauP = [atas ? 1 : o, atas || mata ? 1 : o, atas || !mata ? o : 1, mata ? 1 : o, kolong ? 0.05 : 1, kolong || (sela && (k.z < D.tangga.z2 || k.x < D.tangga.x0)) ? 0.05 : 1, kolong && (q.z < D.tangga.z1 || q.x < D.tangga.xm) ? 0.05 : 1];
+        if (A.menyunting && A.kompleks && A.kompleks.teduh(b)) for (const i of [1, 2, 3]) mauP[i] = Math.min(mauP[i], 0.3);
+        mauP.forEach((v, k) => {
+          const t = k || D.atas ? U.pudar[k] + (v - U.pudar[k]) * (1 - Math.exp(-dt * 12)) : v, n = Math.abs(t - v) < 0.004 ? v : t; if (n === U.pudar[k] && U.siap) return;
           U.pudar[k] = n; U.bahanLuar[k].forEach(m => { m.opacity = n; m.depthWrite = n > 0.5; });
-          U.luar.children.forEach(o => { if (!!o.userData.muka !== !k) return; o.visible = n > 0.004; o.traverse(x => { if (x.isMesh) { if (x.userData.bayang == null) x.userData.bayang = x.castShadow; x.castShadow = x.userData.bayang && n > 0.6; } }); });
+          U.luar.children.forEach(o => { if (o.userData.kel !== k) return; o.visible = n > 0.004; o.traverse(x => { if (x.isMesh) { if (x.userData.bayang == null) x.userData.bayang = x.castShadow; x.castShadow = x.userData.bayang && n > 0.6; } }); });
         }); U.siap = true;
         const dl = U.dalam; if (!dl) continue; dl.visible = U.buka > 0.002; if (!dl.visible) continue;
-        const V = dl.userData, k = lokal(b, kamera.x, kamera.z), h = 1 - Math.exp(-dt * 8), px = Math.max(-D.w / 2 + 0.4, Math.min(D.w / 2 - 0.4, q.x)), pz = Math.max(-D.d / 2 + 0.4, Math.min(D.d / 2 - 0.4, q.z)), vx = k.x - px, vz = k.z - pz, l = Math.hypot(vx, vz) || 1;
+        dl.children[0].visible = !atas || U.pudar[0] < 0.9; if (dl.children[1]) dl.children[1].visible = atas;
+        const V = dl.children[atas ? 1 : 0].userData, h = 1 - Math.exp(-dt * 8), px = Math.max(-D.w / 2 + 0.4, Math.min(D.w / 2 - 0.4, q.x)), pz = Math.max(-D.d / 2 + 0.4 - (didalamDenah(D, q, 0) ? D.belakang || 0 : 0), Math.min(D.d / 2 - 0.4, q.z)), vx = k.x - px, vz = k.z - pz, l = Math.hypot(vx, vz) || 1;
         for (const w of V.naik) {
           const turun = !mata && Math.abs(w.mendatar ? vz : vx) / l > 0.3 && ((w.mendatar ? k.z : k.x) - w.k) * ((w.mendatar ? pz : px) - w.k) < 0;
           w.s += ((turun ? 0.001 : 1) - w.s) * h; w.g.scale.y = Math.max(0.001, w.s); w.g.visible = w.s > 0.02;
         }
-        V.pl.visible = mata; V.tanda.forEach(t => t.scale.setScalar(1 + Math.sin(waktu * 4) * 0.06));
+        dl.children.forEach(c => { const t = c.userData.tutup; if (t) t.visible = !izin(t.userData.jenis); });
+        if (D.khusus) { // pintu ruangan pribadi terbuka sendiri bila pemain yang boleh masuk mendekat; pemain lain mendapat pesan
+          dl.children.forEach((c, i) => c.userData.daun.forEach(p => { const j = lt === i && boleh ? Math.hypot(q.x - p.x, q.z - p.z) : 99; p.s += ((j < 2.2 && izin(p.jenis) ? p.arah : 0) - p.s) * (1 - Math.exp(-dt * 6)); p.g.rotation.y = (p.dasar || 0) + p.s; }));
+          const k = masuk && D.khusus.filter(p => p.lt === lt && !izin(p.jenis) && (p.barat ? q.x < p.x : q.z > p.z)).map(p => [Math.hypot(q.x - p.x, q.z - p.z), p]).sort((a, c) => a[0] - c[0])[0]; if (k && k[0] < 1.15) { if (!diingatkan && A.pesan) A.pesan(D.pesanKhusus[k[1].jenis]); diingatkan = true; } else if (!k || k[0] > 2) diingatkan = false;
+        }
+        dl.children.forEach((c, i) => { c.userData.pl.visible = mata && i === (atas ? 1 : 0); }); V.tanda.forEach(t => t.scale.setScalar(1 + Math.sin(waktu * 4) * 0.06));
       }
+      if (A.kompleks) for (const b of A.L().buildings) {
+        const t = A.kompleks.teduh(b), g = t && A.grup(b.id), N = g && g.userData.naungan; if (!N) continue;
+        const r = (b.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r), L = (x, z) => [(x - b.x) * c + (z - b.z) * s, -(x - b.x) * s + (z - b.z) * c], [px, pz] = L(p.x, p.z), kz = L(kamera.x, kamera.z)[1];
+        const di2 = boleh && !mata && px > t[0] && px < t[1] && pz > t[2] && pz < t[3];
+        [di2 && kz < pz ? 0.06 : 1, di2 ? 0 : A.menyunting ? 0.3 : 1].forEach((v, k) => { let n = N.pudar[k] + (v - N.pudar[k]) * (1 - Math.exp(-dt * 7)); if (Math.abs(v - n) < 0.004) n = v; if (n === N.pudar[k]) return; N.pudar[k] = n; N.bahan[k].forEach(m => { m.opacity = n; m.depthWrite = n > 0.5; }); N.benda[k].forEach(o => { o.visible = n > 0.004; if (o.userData.bayang == null) o.userData.bayang = o.castShadow; o.castShadow = o.userData.bayang && n > 0.6; }); });
+      }
+      if (tertahan && !ditahan && A.pesan) A.pesan(`Marhalah ${tertahan.group} hanya bisa dimasuki pemain ${tertahan.group}.`); ditahan = !!tertahan;
       di = kini ? kini.id : null; ruang = null;
-      if (kini) { const D = denahOf(kini), q = lokal(kini, p.x, p.z), r = D.ruang.find(([, x0, x1, z0, z1]) => q.x >= x0 && q.x < x1 && q.z >= z0 && q.z < z1); ruang = r ? r[0] : D.ruang[D.ruang.length - 1][0]; }
+      if (kini) { const D0 = denahOf(kini), D = lt === 1 && D0.atas ? D0.atas : D0, q = lokal(kini, p.x, p.z), r = lt === 2 ? D.ruang.find(([n]) => n.startsWith('Tangga')) : D.ruang.find(([, x0, x1, z0, z1]) => q.x >= x0 && q.x < x1 && q.z >= z0 && q.z < z1); ruang = r ? r[0] : D.ruang[D.ruang.length - 1][0]; }
       return di !== dulu;
     },
     /** Geometri dan gambar lantai milik satu gedung dibuang bersama gedungnya saat dibangun ulang. */
-    buang(g) { const d = g.userData.dalam; if (d) { const m = d.userData.lantai.material; m.map.dispose(); m.dispose(); } (g.userData.bahanLuar || []).flat().forEach(m => m.dispose()); }
+    buang(g) { const d = g.userData.dalam; if (d) d.children.forEach(c => { const m = c.userData.lantai.material; m.map.dispose(); m.dispose(); }); (g.userData.bahanLuar || []).concat(g.userData.naungan ? g.userData.naungan.bahan : []).flat().forEach(m => m.dispose()); }
   };
   return API;
 };

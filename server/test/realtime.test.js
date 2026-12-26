@@ -57,6 +57,9 @@ test('dua santri putra saling melihat dan bergerak', async () => {
   wa.say({ t: 'gerak', x: 12.345, z: -999, d: 1, m: 1 });
   const pos = await wb.next('posisi');
   assert.deepEqual(pos.d[0], [a.id, 12.35, -150, 1, 1]);
+  // Tingkat di gedung bertangga ikut dikirim hanya bila pemain tidak di lantai bawah; nilai lain dianggap lantai bawah.
+  wa.say({ t: 'gerak', x: 56, z: 17, d: 0, m: 0, l: 1 }); assert.deepEqual((await wb.next('posisi')).d[0], [a.id, 56, 17, 0, 0, 1]);
+  wa.say({ t: 'gerak', x: 56, z: 18, d: 0, m: 0, l: 9 }); assert.deepEqual((await wb.next('posisi')).d[0], [a.id, 56, 18, 0, 0]);
   wb.close(); assert.equal((await wa.next('keluar')).id, b.id);
   wa.close();
 });

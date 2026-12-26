@@ -181,6 +181,7 @@
       installed = true;
       btnHere = btn('Misi di sini', () => { const b = nearest(); if (b) listAt(b); }, 'gold'); btnHere.hidden = true;
       btnAch = btn('Prestasi', () => achievements(me.worlds.includes(me.side) ? me.side : me.worlds[0]));
+      btnAch.id = 'mq-prestasi'; // tampil saat Menu dibuka
       bar.append(btnHere, btnAch);
       setInterval(loop, 400);
     }

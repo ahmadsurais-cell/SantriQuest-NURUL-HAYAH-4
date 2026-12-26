@@ -152,3 +152,44 @@ test('peta resmi lama di server: masjid baru dan aset halamannya dipasang sekali
   assert.equal(createWorld(a.d, root).current().rev, rev);                      // server dinyalakan ulang: tidak ada versi baru lagi
   const b = lama({ x: 35 }), w2 = createWorld(b.d, root); assert.equal(masjid(w2).w, 22); assert.equal(aset(w2).length, 0);
 });
+
+test('peta resmi lama di server: gazebo, Al-Ghozaly, dan kedua kamar mandi dibuat ulang sekali saja, tanpa menyentuh yang sudah diubah Mudir', async () => {
+  const { createWorld, validLayout } = await import('../src/world.js'), { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('../../', import.meta.url)), cari = (w, id) => w.current().layout.buildings.find(b => b.id === id), aset = (w, selatan) => w.current().layout.buildings.filter(b => b.id.startsWith('gz_') && (b.z >= 50) === selatan).length;
+  const TAPAK = { ghozaly: ['gedung', 62, 8, 34, 11, 90], gazebo: ['gazebo', 47, -16, 10, 7, 90], km_masjid: ['rumah', 21, 64, 8, 6.5, 90], wudhu: ['rumah', 31, 64, 9, 6, 180] };
+  const lama = (ubah = {}) => {
+    const d = openDb(':memory:'), w = createWorld(d, root), L = w.current().layout, baru = JSON.parse(JSON.stringify(L));
+    L.buildings = L.buildings.filter(b => !b.id.startsWith('gz_'));
+    for (const [id, [type, x, z, bw, bd, rot]] of Object.entries(TAPAK)) { const b = L.buildings.find(q => q.id === id); delete b.kind; Object.assign(b, { type, x, z, w: bw, d: bd, rot, style: { trim: '#e0902a' }, floors: 1 }, ubah[id]); }
+    Object.assign(L.buildings.find(b => b.id === 'hm_mejaair_1'), { x: 41.6, z: 58.6 });
+    L.buildings.push({ id: 'area_2', type: 'area', kind: 'paving', x: 47, z: -16, w: 10, d: 7, rot: 0, solid: false }, { id: 'buatan_mudir', type: 'rumah', name: 'Buatan Mudir', x: 65, z: 34, w: 6, d: 6, rot: 0 });
+    L.roads.find(r => r.pts[0][0] === 24).pts = [[24, 12], [51, 12]]; L.roads.find(r => r.pts.at(-1)[0] === 33).pts = [[51, 30], [51, -21.5], [33, -21.5]];
+    L.fences = L.fences.filter(f => !(f.kind === 'seng' && f.pts[0][0] > 0)); L.trees.push([56, 17, 1, 0], [-80, 60, 1, 0]);
+    d.raw.prepare('INSERT INTO layouts (layout, by_player, note, at) VALUES (?, ?, ?, ?)').run(JSON.stringify(L), null, 'lama', 1);
+    return { d, baru };
+  };
+  const a = lama(), w1 = createWorld(a.d, root), rev = w1.current().rev, L1 = w1.current().layout, n = s => a.baru.buildings.filter(b => b.id.startsWith('gz_') && (b.z >= 50) === s).length;
+  for (const id of Object.keys(TAPAK)) assert.deepEqual(cari(w1, id), a.baru.buildings.find(b => b.id === id));
+  assert.ok(n(false) > 20 && aset(w1, false) === n(false) - 1 && aset(w1, true) === n(true), 'aset terpasang, kecuali pisang yang tertimpa bangunan Mudir');
+  assert.ok(L1.buildings.some(b => b.id === 'buatan_mudir') && !L1.buildings.some(b => b.type === 'area' && b.x === 47));
+  assert.deepEqual(L1.roads, a.baru.roads); assert.deepEqual(L1.fences, a.baru.fences); assert.equal(cari(w1, 'hm_mejaair_1').x, a.baru.buildings.find(b => b.id === 'hm_mejaair_1').x);
+  assert.ok(!L1.trees.some(t => t[0] === 56 && t[1] === 17) && L1.trees.some(t => t[0] === -80 && t[1] === 60));
+  validLayout(L1);
+  assert.equal(createWorld(a.d, root).current().rev, rev);                      // server dinyalakan ulang: tidak ada versi baru lagi
+  // Gazebo yang sudah digeser Mudir: bagian Al-Ghozaly tidak disentuh, kamar mandi tetap diperbarui.
+  const b = lama({ gazebo: { x: 40 } }), w2 = createWorld(b.d, root); assert.deepEqual([cari(w2, 'gazebo').x, cari(w2, 'ghozaly').type, cari(w2, 'ghozaly').x, aset(w2, false)], [40, 'gedung', 62, 0]); assert.equal(cari(w2, 'wudhu').type, 'kamarmandi'); assert.equal(aset(w2, true), n(true));
+  const c = lama({ gazebo: { x: 40 }, wudhu: { rot: 0 } }), r3 = c.d.raw.prepare('SELECT MAX(rev) AS r FROM layouts').get().r; assert.equal(createWorld(c.d, root).current().rev, r3);
+});
+
+test('peta resmi lama di server: keterangan dan aset Pos Security dipasang sekali saja, kecuali posnya sudah dipindah Mudir', async () => {
+  const { createWorld, validLayout } = await import('../src/world.js'), { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('../../', import.meta.url)), pos = w => w.current().layout.buildings.find(b => b.id === 'pos'), aset = w => w.current().layout.buildings.filter(b => b.id.startsWith('ps_')).length;
+  const lama = ubah => {
+    const d = openDb(':memory:'), w = createWorld(d, root), L = w.current().layout, n = aset(w); L.buildings = L.buildings.filter(b => !b.id.startsWith('ps_'));
+    Object.assign(L.buildings.find(b => b.id === 'pos'), { desc: 'Pos jaga lama.', src: 'foto', style: { wall: '#ddeeff' } }, ubah);
+    d.raw.prepare('INSERT INTO layouts (layout, by_player, note, at) VALUES (?, ?, ?, ?)').run(JSON.stringify(L), null, 'lama', 1); return { d, n };
+  };
+  const a = lama({}), w1 = createWorld(a.d, root), rev = w1.current().rev; assert.ok(a.n >= 5); assert.equal(aset(w1), a.n); assert.match(pos(w1).desc, /panel/); assert.equal(pos(w1).style.wall, '#ddeeff'); validLayout(w1.current().layout);
+  assert.equal(createWorld(a.d, root).current().rev, rev);
+  const b = lama({ x: 14 }), w2 = createWorld(b.d, root); assert.equal(aset(w2), 0); assert.equal(pos(w2).desc, 'Pos jaga lama.');
+});

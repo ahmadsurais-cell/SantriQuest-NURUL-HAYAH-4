@@ -23,6 +23,37 @@ Yang tidak boleh berubah:
 
 Penjaganya: `server/test/kunci-carios.test.js` (nama ujinya diawali KUNCI) dan `server/test-peramban/masuk.mjs` (Chrome sungguhan). Jangan mengubah, melonggarkan, atau melewati uji ini supaya sebuah pembaruan lolos. Hanya Ahmad yang boleh memutuskan cara masuk berubah.
 
+## Aturan game
+
+Draf konsep Ahmad Surais, 26 Desember 2026, ada di `aturan/Aturan dan Konsep SantriQuest.md`. Baca sebelum menambah fitur; setiap pembaruan mengikutinya. Angka, harga, dan waktunya masih usulan untuk diuji bersama santri. Bila ada yang bertentangan dengan bagian PATEN di atas, PATEN yang berlaku.
+
+Tiga belas aturan dasarnya, dan keadaannya di kode per 26 Desember 2026:
+
+| Aturan | Keadaan |
+|---|---|
+| 1. Masuk hanya lewat Carios | Berlaku, dijaga uji KUNCI |
+| 2. Dunia putra dan putri terpisah | Berlaku. Marhalah putra hanya terbuka untuk pemain putra di dunia putra, marhalah putri sebaliknya (`group` gedung, `marhalah` di `sumber/ruangan.js`) |
+| 3. Jeda Shalat pada lima waktu | Belum dibuat (Tahap 3) |
+| 4. Game melatih ibadah, bukan menilainya | Pegangan untuk Tahap 3 |
+| 5. Belajar selalu terbuka | Kuis dan misi yang ada tidak memakai Tenaga atau Koin |
+| 6. Tanpa uang sungguhan dan hadiah acak | Berlaku; Koin belum dibuat (Tahap 1) |
+| 7. Tanpa pertarungan | Berlaku |
+| 8. Satu benda, satu pemegang | Belum dibuat (Tahap 1) |
+| 9. Hadiah dihitung server | Berlaku untuk Poin |
+| 10. Aurat dan adab dijaga | Pegangan untuk mandi dan ganti pakaian (Tahap 4) |
+| 11. Isi agama diperiksa Asatidz | Pegangan untuk setiap isi baru |
+| 12. Data secukupnya | Berlaku |
+| 13. Tokoh nyata perlu izin | Kode memakai nama tugas, misalnya Ruang Ustadz, bukan nama orang |
+
+Urutan pengerjaannya: 1 Pondasi, 2 Lab Komputer, 3 Masjid, 4 Asrama dan Kedai Santri, 5 RPG lengkap. Tahap berikutnya baru dimulai setelah tahap sebelumnya lulus uji.
+
+Catatan untuk draf itu:
+
+- Draf menyebut dua gedung yang bisa dimasuki. Sejak 26 Desember 2026 bertambah Marhalah Al-Ghozaly, Pos Security, Gazebo, serta dua kamar mandi dan tempat wudhu.
+- Draf meminta bagian dalam kamar asrama memakai rancangan umum. Al-Ghozaly mengikuti video pengelola atas permintaan Ahmad; ukuran dan isinya perkiraan. Marhalah lain memakai rancangan umum sampai Ahmad memutuskan lain.
+- Saat bermain, keterangan nama tempat (label di atas gedung dan kartu tempat) tidak ditampilkan. Keduanya hanya ada di Mode Edit; papan nama di gedung tetap ada, dan tombol pintu hanya bertulis "Masuk".
+- Layar bermain dibuat sederhana: pilihan peta (Peta Atas, Daftar Tempat, POV, putar kamera, Lobi, Prestasi, Usulan) dilipat di satu tombol Menu. Yang selalu tampil hanya jam, status dunia, Obrolan, peta kecil, joystick, Lari, dan tombol pintu. Tombol baru masuk ke Menu, kecuali dipakai terus saat berjalan.
+
 ## Sebelum mendorong ke `main`
 
 ```bash

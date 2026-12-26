@@ -2,6 +2,13 @@
 
 Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru adalah editor, POV 360, dan perbaikan.
 
+## Baru 26 Desember 2026: gedung yang bisa dimasuki dan aturan game
+- Gazebo, dua kamar mandi dan tempat wudhu, Pos Security, serta kedua lantai Marhalah Al-Ghozaly dibuat dari video pengelola. Isi ruang Mudir dan ruang Ustadz hanya perkiraan.
+- Marhalah putra hanya terbuka untuk pemain putra di dunia putra, begitu juga sebaliknya.
+- Keterangan nama tempat di layar bermain dihapus; labelnya hanya ada di Mode Edit.
+- Menu layar disederhanakan: pilihan peta dilipat di satu tombol Menu di kanan bawah.
+- Aturan dan konsep SantriQuest ada di folder `aturan/`.
+
 ## Baru 24 Desember 2026: karakter 3D
 - Semua peran memakai karakter 3D bergaya anime RPG yang bisa berjalan, berlari, melambai saat mengobrol, dan berkedip.
 - Santri memilih satu dari lima busana di lobi, termasuk gamis; santriwati juga bisa memilih gamis hitam dan cadar.

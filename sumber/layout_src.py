@@ -17,20 +17,18 @@ LAYOUT = {
         {"id": "gerbang", "name": "Gerbang Utama", "type": "gerbang", "sure": True, "src": "Video 1 0:00, Video 3 0:00",
          "x": 0, "z": 74, "w": 9, "d": 1.5, "h": 2.6, "rot": 0, "solid": False,
          "desc": "Gerbang besi hitam bermotif belah ketupat, menghadap Jl. Prabu Siliwangi."},
-        {"id": "pos", "name": "Pos Security", "type": "pos", "sure": True, "src": "foto Pos Security",
+        {"id": "pos", "name": "Pos Security", "type": "pos", "sure": True, "src": "video Pos Security 26 Des 2026",
          "x": 10, "z": 68, "w": 5, "d": 4.5, "h": 3.2, "rot": 90,
-         "desc": "Pos jaga putih berdinding bawah biru tua, ada bangku di depannya."},
+         "desc": "Pos jaga panel bergaris, atas putih dan bawah biru kelabu, beratap seng. Kaca loketnya bertulisan POS SECURITY, pintunya di sisi utara."},
         {"id": "papan", "name": "Papan Nama NURUL HAYAH 4", "type": "papan", "sure": True, "src": "Video 3 0:12",
          "x": 15, "z": 71, "w": 3.2, "d": 0.4, "h": 3, "rot": 0,
          "desc": "Papan hijau berisi SMP, SMA, TPQ dan Madin NURUL HAYAH 4."},
-        {"id": "km_masjid", "name": "Kamar Mandi Masjid", "type": "rumah", "sure": True, "src": "foto Kamar Mandi Masjid",
-         "x": 21, "z": 64, "w": 8, "d": 6.5, "h": 3.2, "rot": 90,
-         "style": {"roofColor": "#d9736e", "trim": "#e0902a", "roster": True},
-         "desc": "Dua bangunan kecil beratap genteng merah muda dengan lubang angin roster."},
-        {"id": "wudhu", "name": "Tempat Wudhu", "type": "rumah", "sure": True, "src": "foto Tempat Wudhu",
-         "x": 31, "z": 64, "w": 9, "d": 6, "h": 3.2, "rot": 180,
-         "style": {"roofColor": "#d9736e", "trim": "#e0902a", "open": True},
-         "desc": "Tempat wudhu terbuka berlantai keramik dengan keran berderet."},
+        {"id": "km_masjid", "name": "Kamar Mandi Masjid", "type": "kamarmandi", "kind": "kiri", "sure": True, "src": "video kamar mandi dan tempat wudhu 26 Des 2026",
+         "x": 31, "z": 66, "w": 7.6, "d": 9, "h": 3, "rot": 180,
+         "desc": "Gedung kamar mandi di sisi timur: empat bilik WC berpintu hitam, tatakan berkeran, dan tong air. Pintunya di sisi timur."},
+        {"id": "wudhu", "name": "Tempat Wudhu dan Kamar Mandi", "type": "kamarmandi", "kind": "kanan", "sure": True, "src": "video kamar mandi dan tempat wudhu 26 Des 2026",
+         "x": 20.6, "z": 66, "w": 7.6, "d": 9, "h": 3, "rot": 180,
+         "desc": "Gedung kembarannya di sisi barat: deretan keran wudhu di bawah tatakan cokelat dan empat bilik WC. Pintunya di sisi barat."},
         {"id": "masjid", "name": "Masjid NURUL HAYAH 4", "type": "masjid", "sure": True, "src": "video masjid 26 Des 2026",
          "x": 39.2, "z": 44, "w": 20, "d": 22.4, "h": 5.2, "rot": 90,
          "desc": "Masjid krem bertiang jingga dengan tiga pintu kaca berteras, roster bintang, atap genteng merah tua, dan kubah kecil di puncak."},
@@ -58,13 +56,12 @@ LAYOUT = {
          "x": -82, "z": -18, "w": 10, "d": 8, "h": 3.4, "rot": 270,
          "style": {"roofColor": "#8a5a42", "trim": "#e0902a", "banner": "KEDAI SANTRI"},
          "desc": "Kedai 1 lantai beratap genteng coklat dengan spanduk Kedai Santri dan pagar seng biru di depannya."},
-        {"id": "ghozaly", "name": "Marhalah Al-Ghozaly", "type": "gedung", "sure": True, "group": "putra", "src": "foto Al-Ghozaly 1 dan 2, Video 1 0:52-1:32",
-         "x": 62, "z": 8, "w": 34, "d": 11, "h": 7.4, "rot": 90, "floors": 2,
-         "style": {"wall": "#f6f0e2", "trim": "#e0902a", "roof": "gable", "roofColor": "#8a5a4a", "arch": True, "balcony": True, "pillars": True},
-         "desc": "Asrama Putra 2 lantai, tiang oranye, lengkung, balkon roster, tangga di tengah; kebun pisang di sampingnya."},
-        {"id": "gazebo", "name": "Gazebo", "type": "gazebo", "sure": True, "src": "foto Gazebo, Video 3 4:12",
-         "x": 47, "z": -16, "w": 10, "d": 7, "h": 3, "rot": 90, "solid": False,
-         "desc": "Kanopi baja putih berlantai keramik, dipakai untuk duduk dan parkir motor."},
+        {"id": "ghozaly", "name": "Marhalah Al-Ghozaly", "type": "ghozaly", "sure": True, "group": "putra", "src": "video Marhalah Al Ghozaly 26 Des 2026",
+         "x": 56, "z": 17, "w": 30, "d": 11, "h": 7.4, "rot": 0,
+         "desc": "Asrama Putra 2 lantai bertiang jingga: teras keramik putih, balok bersudut, balkon roster cokelat, dan tangga berpegangan baja."},
+        {"id": "gazebo", "name": "Gazebo", "type": "gazebo", "kind": "besar", "sure": True, "src": "video Gazebo 26 Des 2026",
+         "x": 33.9, "z": 17, "w": 13, "d": 11, "h": 3.4, "rot": 0, "solid": False,
+         "desc": "Atap logam lebar di atas rangka baja putih, di ujung barat Al-Ghozaly: panggung keramik untuk duduk dan lantai semen untuk parkir motor."},
         {"id": "lap_sekolah", "name": "Lapangan Sekolah SMP-SMA", "type": "lapangan", "sure": True, "src": "foto Lapangan Sekolah, Video 3 4:36",
          "x": -14, "z": -32, "w": 30, "d": 22, "h": 0.1, "rot": 0, "solid": False, "lines": False, "flag": False, "mango": True,
          "desc": "Lapangan rumput dengan deretan pohon mangga di depan gedung sekolah."},
@@ -99,8 +96,8 @@ LAYOUT = {
         {"w": 6, "kind": "tanah", "pts": [[0, 84], [0, 60], [-6, 50], [-28, 48]]},
         {"w": 5, "kind": "tanah", "pts": [[0, 60], [5, 54], [7, 47], [7, 30], [4, 12]]},
         {"w": 5, "kind": "tanah", "pts": [[-28, 48], [-28, 12], [24, 12]]},
-        {"w": 4, "kind": "paving", "pts": [[24, 12], [51, 12]]},
-        {"w": 4, "kind": "paving", "pts": [[51, 30], [51, -21.5], [33, -21.5]]},
+        {"w": 4, "kind": "paving", "pts": [[24, 12], [28, 5.5], [51, 5.5]]},
+        {"w": 4, "kind": "paving", "pts": [[51, 5.5], [51, -21.5], [33, -21.5]]},
         {"w": 3, "kind": "paving", "pts": [[2, 12], [2, -52]]},
         {"w": 5, "kind": "tanah", "pts": [[-28, 12], [-38, 6], [-40, -4]]},
         {"w": 5, "kind": "tanah", "pts": [[-90, 22], [-40, 22], [-28, 30]]},
@@ -111,10 +108,11 @@ LAYOUT = {
     "fences": [
         {"h": 2.2, "kind": "tembok", "pts": [[5, 74], [92, 74], [92, -82], [-92, -82], [-92, 74], [-5, 74]]},
         {"h": 2.0, "kind": "seng", "pts": [[-75, -24], [-75, -12]]},
+        {"h": 1.9, "kind": "seng", "pts": [[40.6, 61], [40.6, 73.5]]},
     ],
     "plazas": [
         {"x": 33.5, "z": -36, "w": 4, "d": 22, "kind": "paving"},
-        {"x": 47, "z": -16, "w": 10, "d": 7, "kind": "paving"},
+        {"x": 47, "z": -16, "w": 10, "d": 7, "kind": "paving", "lama": True},  # tapak gazebo lama, tidak dipasang lagi
         {"x": -16, "z": -55, "w": 44, "d": 3, "kind": "paving"},
         {"x": 40, "z": -61.5, "w": 22, "d": 3, "kind": "paving"},
         {"x": 15, "z": -58.5, "w": 12, "d": 3, "kind": "paving"},
@@ -124,13 +122,21 @@ LAYOUT = {
     "forest": [[-92, -84, 92, -76], [86, -84, 92, 74], [-92, -84, -86, 74]],
 }
 
-# Keadaan sebelum masjid diperbarui, hanya untuk mengacak letak pohon yang sama seperti dulu (build.py).
+# Keadaan sebelum masjid, kamar mandi, Al-Ghozaly, dan gazebo diperbarui (26 Des 2026), hanya untuk mengacak letak pohon
+# yang sama seperti dulu (build.py).
 LAMA = {
     "roads": [
         {"w": 6, "pts": [[0, 84], [0, 60], [-6, 50], [-28, 48]]}, {"w": 5, "pts": [[0, 60], [14, 56], [26, 50]]},
         {"w": 5, "pts": [[-28, 48], [-28, 12], [24, 12], [24, 34], [26, 44]]},
-    ] + LAYOUT["roads"][3:],
+        {"w": 4, "pts": [[24, 12], [51, 12]]}, {"w": 4, "pts": [[51, 30], [51, -21.5], [33, -21.5]]},
+    ] + LAYOUT["roads"][5:],
+    "fences": LAYOUT["fences"][:2],
     "plaza": {"x": 26, "z": 44, "w": 6, "d": 18, "kind": "paving"},
+    "gedung": {
+        "km_masjid": {"x": 21, "z": 64, "w": 8, "d": 6.5, "rot": 90}, "wudhu": {"x": 31, "z": 64, "w": 9, "d": 6, "rot": 180},
+        "ghozaly": {"x": 62, "z": 8, "w": 34, "d": 11, "rot": 90}, "gazebo": {"x": 47, "z": -16, "w": 10, "d": 7, "rot": 90},
+        "masjid": {"x": 38, "z": 44, "w": 22, "d": 16, "rot": 90}, "multimedia": {"x": -38, "z": 40, "w": 18, "d": 9, "rot": 270},
+    },
 }
 
 
@@ -191,7 +197,7 @@ def _halaman():
     taruh("papantegak", "Papan Tegak", 14.6, 20.2, 0.9, 0.3, 4.6, style={"text": "NURUL HAYAH 4"})
     taruh("kursi", "Kursi", 8.9, 13.2, 0.46, 0.48, 0.9, -25)
     # sisi kanan: meja air minum di dekat pintu samping, tangga, dan semak di depan tempat wudhu
-    taruh("mejaair", "Meja Air Minum", 14.6, -2.4, 1.3, 0.6, 0.8, 90)
+    taruh("mejaair", "Meja Air Minum", 17.2, 2.2, 1.3, 0.6, 0.8, 90)
     taruh("tangga", "Tangga", 11.0, -1.9 - 0.55, 0.6, 0.9, 3.4, 90)
     tanam("tapakdara", "Tapak Dara", 16.1, 3.4, 1.3, 0.9)
     tanam("tapakdara", "Tapak Dara", 16.1, 5, 1.2, 0.8)
@@ -209,4 +215,72 @@ def _halaman():
     return out
 
 
-LAYOUT["halaman"] = _halaman()
+def _sekitar():
+    """Aset di sekitar gazebo, Marhalah Al-Ghozaly, serta kamar mandi dan tempat wudhu, dari tiga video 26 Des 2026.
+    Yang berada di atas teras atau panggung otomatis naik setinggi lantainya."""
+    out, nomor = [], {}
+
+    def taruh(jenis, nama, x, z, w, d, h, rot=0, **lain):
+        nomor[jenis] = nomor.get(jenis, 0) + 1
+        out.append({"id": "gz_%s_%d" % (jenis, nomor[jenis]), "name": nama, "type": jenis, "x": x, "z": z, "w": w, "d": d, "h": h,
+                    "rot": rot % 360, "label": False, "sure": True, **lain})
+
+    def tanam(kind, nama, x, z, w, h, rot=0, **lain):
+        taruh("tanaman", nama, x, z, w, w, h, rot, kind=kind, **lain)
+
+    lantai = {"solid": False}
+    # Al-Ghozaly: paving gelap di depan teras, bak tanaman, pagar roster dan bugenvil di pojok barat daya
+    taruh("pavingblok", "Paving Depan Al-Ghozaly", 48.9, 25.4, 44.2, 4.2, 0.1, style={"wall": "#77736f"}, **lantai)
+    taruh("bak", "Bak Tanaman Teras", 52.3, 23.15, 6.8, 0.95, 0.4, kind="tanah", style={"wall": "#b7b3ab"})
+    tanam("pucukmerah", "Pucuk Merah", 50.6, 23.15, 1.7, 2.6)
+    tanam("palemkipas", "Palem Kipas", 53.9, 23.15, 1.9, 1.9)
+    taruh("bak", "Bak Tanaman Asrama 1", 69, 23.15, 3.4, 0.95, 0.4, kind="tanah", style={"wall": "#b7b3ab"})
+    tanam("semak", "Semak Hijau", 69, 23.15, 1.6, 1)
+    taruh("pagarroster", "Pagar Roster", 40.85, 24.2, 2.8, 0.3, 1.3, 90)
+    tanam("bugenvil", "Bugenvil", 39.7, 24.4, 2.1, 2.2)
+    taruh("tongsampah", "Tempat Sampah", 55.4, 24.1, 0.6, 0.7, 1.05, 0)
+    taruh("sandal", "Sandal", 60.4, 23.75, 2.4, 0.8, 0.1, **lantai)
+    taruh("sandal", "Sandal", 64.6, 23.75, 2.2, 0.8, 0.1, **lantai)
+    taruh("raksepatu", "Rak Sepatu", 66.0, 19.86, 1.3, 0.34, 0.8)
+    taruh("raksepatu", "Rak Sepatu", 68.4, 19.86, 1.4, 0.34, 0.8)
+    taruh("jemuran", "Jemuran", 67.0, 21.4, 1.7, 0.7, 1.4)
+    taruh("jemuran", "Jemuran", 69.4, 21.4, 1.6, 0.7, 1.4)
+    for x, z, w in ((60.5, 31.5, 3.4), (65, 34.5, 3.6), (70.5, 30.5, 3.2), (58.5, 37.5, 3.2)):
+        tanam("pisang", "Pisang", x, z, w, 3.7, int(x * 37) % 360)
+    tanam("semak", "Semak Hijau", 54.2, 30.6, 1.6, 1.1)
+    # gazebo: tiga motor di lantai semen, gerobak dan rak sepatu di panggung keramik, bambu di belakang dinding
+    taruh("motor", "Sepeda Motor", 28.7, 16.4, 0.75, 1.9, 1.1, 168, style={"wall": "#23262b"})
+    taruh("motor", "Sepeda Motor", 29.9, 16.7, 0.75, 1.9, 1.1, 175, style={"wall": "#9b2a2c"})
+    taruh("motor", "Sepeda Motor", 31.1, 16.5, 0.75, 1.9, 1.1, 170, style={"wall": "#e3e6e8"})
+    taruh("gerobak", "Gerobak Makanan", 38.4, 13.3, 1.5, 0.75, 1.95, 0)
+    taruh("raksepatu", "Rak Sepatu", 36.3, 12.35, 1.2, 0.34, 1.1)
+    taruh("raksepatu", "Rak Sepatu", 34.8, 12.35, 1.2, 0.34, 1.1)
+    tanam("bambu", "Rumpun Bambu", 30.4, 9.9, 3, 6.2)
+    tanam("bambu", "Rumpun Bambu", 34.6, 9.8, 3.2, 6.8, 120)
+    tanam("bambu", "Rumpun Bambu", 38.4, 10, 2.8, 5.8, 240)
+    # Pos Security: paving di sekelilingnya, bak tanaman bata berisi kembang sepatu dan andong, serta lembaran triplek di rumput (id ps_)
+    awal = len(out)
+    taruh("pavingblok", "Paving Pos Security", 9.2, 66.6, 9.6, 9.4, 0.1, style={"wall": "#8a8580"}, **lantai)
+    taruh("bak", "Bak Tanaman Pos Security", 9.6, 62.4, 4.6, 0.9, 0.45, kind="tanah", style={"wall": "#a8644a"})
+    tanam("kembangsepatu", "Kembang Sepatu", 8.3, 62.4, 1.6, 1.7)
+    tanam("andong", "Andong Ungu", 9.8, 62.4, 1, 1.5)
+    tanam("kembangsepatu", "Kembang Sepatu", 11.2, 62.4, 1.5, 1.5, 90)
+    for i, b in enumerate(out[awal:]):
+        nomor[b["type"]] -= 1
+        b["id"] = "ps_%s_%d" % (b["type"], i + 1)
+    # kamar mandi: jalan paving ke kedua pintu, semak bunga di muka gedung, dan toren merah di belakang di antara keduanya
+    taruh("pavingblok", "Paving Kamar Mandi", 21.4, 58.9, 13.4, 2.2, 0.1, **lantai)
+    taruh("pavingblok", "Jalan Paving Tempat Wudhu", 15.6, 63.6, 1.9, 7.2, 0.1, **lantai)
+    taruh("pavingblok", "Jalan Paving Kamar Mandi", 37.1, 64.4, 2.6, 10, 0.1, **lantai)
+    taruh("toren", "Toren Air", 25.8, 69.6, 1.8, 1.8, 2.9)
+    tanam("tapakdara", "Tapak Dara", 18.2, 60.6, 1.2, 0.9)
+    tanam("kembangsepatu", "Kembang Sepatu", 20.4, 60.6, 1.7, 1.7)
+    tanam("semak", "Semak Hijau", 22.5, 60.6, 1.4, 1)
+    tanam("tapakdara", "Tapak Dara", 28.7, 60.7, 1.3, 0.9)
+    tanam("lidahmertua", "Lidah Mertua", 25.8, 61.2, 1, 0.95)
+    taruh("kursi", "Kursi", 38.3, 60.9, 0.46, 0.48, 0.9, 150)
+    taruh("sandal", "Sandal", 15.6, 61.4, 1.3, 0.8, 0.1, **lantai)
+    return out
+
+
+LAYOUT["halaman"] = _halaman() + _sekitar()

@@ -84,7 +84,7 @@ export function createRealtime(config, db) {
   const origin = new URL(config.publicUrl).origin;
   const WORLDS = ['L', 'P'];
 
-  const card = c => ({ id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, side: c.me.side, avatar: c.me.avatar, x: c.x, z: c.z, d: c.d });
+  const card = c => ({ id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, side: c.me.side, avatar: c.me.avatar, x: c.x, z: c.z, d: c.d, ...(c.l ? { l: c.l } : {}) });
   const everyone = (w, obj, except) => { const f = frame(JSON.stringify(obj)); for (const c of worlds[w].values()) if (c !== except) c.raw(f); };
   const info = (w, teks) => everyone(w, { t: 'info', teks });
   const rankOf = role => ROLES[role]?.rank ?? 0;
@@ -138,6 +138,7 @@ export function createRealtime(config, db) {
       if (x === null || z === null || d === null) return;
       c.walked = (c.walked || 0) + Math.min(10, Math.hypot(x - c.x, z - c.z));   // lompatan jauh tidak dihitung sebagai berjalan jauh
       c.x = Math.round(x * 100) / 100; c.z = Math.round(z * 100) / 100; c.d = Math.round(d * 100) / 100; c.m = m.m ? 1 : 0;
+      c.l = m.l === 1 || m.l === 2 ? m.l : 0;   // tingkat di gedung bertangga: 0 lantai bawah, 1 lantai atas, 2 di tangga
       dirty[c.world].add(c.me.id);
     } else if (m.t === 'obrol') {
       if (!can(c.me.role, 'obrolan')) return c.send({ t: 'tolak', alasan: 'Peranmu belum bisa mengobrol.' });
@@ -205,7 +206,7 @@ export function createRealtime(config, db) {
   const tick = setInterval(() => {
     for (const w of WORLDS) {
       if (!dirty[w].size) continue;
-      const d = [...dirty[w]].map(id => worlds[w].get(id)).filter(Boolean).map(c => [c.me.id, c.x, c.z, c.d, c.m]);
+      const d = [...dirty[w]].map(id => worlds[w].get(id)).filter(Boolean).map(c => [c.me.id, c.x, c.z, c.d, c.m, ...(c.l ? [c.l] : [])]);
       dirty[w].clear();
       if (d.length) everyone(w, { t: 'posisi', d });
     }

@@ -20,12 +20,9 @@
   .lbl.sel{background:#F5B301;color:#1b1b1b}
   #hud{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px;
        background:rgba(255,255,255,.9);border-radius:14px;padding:6px 12px 6px 6px;box-shadow:0 3px 10px rgba(0,0,0,.18)}
-  #hud svg{width:38px;height:38px}
-  #hud b{display:block;font-size:15px;color:var(--hijau);letter-spacing:.3px}
-  #hud span{display:block;font-size:11.5px;color:#333}
-  #hud i+i{margin-left:4px;background:#e8f3ec;color:#0b5c3b;border-color:#b9dcc8}#hud i:empty{display:none}
-  #hud i{display:inline-block;font-style:normal;font-size:10px;background:#fff4d0;color:#7a5a00;border:1px solid #f0d27a;border-radius:6px;padding:1px 5px;margin-top:2px}
-  #mini{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:150px;height:120px;border-radius:12px;
+  #hud svg{width:28px;height:28px}
+  #hud i{font-style:normal;font-weight:700;font-size:12px;color:#0b5c3b}#hud i:empty{display:none}
+  #mini{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:112px;height:90px;border-radius:12px;
         border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.25);background:#d9e8c4}
   #btns{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
   button{font:inherit;font-weight:700;font-size:13px;border:0;border-radius:12px;padding:10px 14px;background:#fff;color:var(--gelap);box-shadow:0 3px 8px rgba(0,0,0,.22);cursor:pointer}
@@ -34,14 +31,15 @@
   button[hidden]{display:none}
   #info{pointer-events:none;position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(440px,62vw);background:rgba(255,255,255,.95);
         border-radius:14px;padding:10px 14px;box-shadow:0 4px 14px rgba(0,0,0,.25);border-left:5px solid var(--hijau);transition:opacity .2s,transform .2s}
+  #info[hidden]{display:none}
   #info.hide{opacity:0;transform:translate(-50%,20px);pointer-events:none}
   /* HP tegak: kartu tempat di atas joystick dan tombol, supaya tidak tertindih. */
   @media (max-width:600px) and (orientation:portrait){#info{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 160px);width:max-content;max-width:88vw}}
   #info b{display:block;font-size:15px;color:var(--hijau)}
   #info span{display:block;font-size:12.5px;color:#333;margin-top:2px}
   #info small{display:block;font-size:11px;color:#8a6a00;margin-top:4px}
-  #b-pintu{position:fixed;left:50%;transform:translateX(-50%);z-index:4;white-space:nowrap;padding:11px 18px;border-radius:999px;font-size:14px}
-  @media (max-height:480px){#info.ringkas small,#info.ringkas.luar span{display:none}}   /* layar pendek: kartu tempat menyisakan ruang untuk tokoh dan tombol pintu */
+  #b-pintu{position:fixed;left:50%;transform:translateX(-50%);z-index:4;white-space:nowrap;padding:11px 18px;border-radius:999px;font-size:14px;bottom:max(18px,env(safe-area-inset-bottom))}
+  @media (max-width:600px) and (orientation:portrait){#b-pintu{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 160px)}}
   #editbar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;
            background:rgba(18,51,38,.92);padding:8px;border-radius:14px;max-width:min(640px,96vw)}
   #editbar[hidden]{display:none}
@@ -60,9 +58,16 @@
   #help svg{width:52px;height:52px}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:rgba(18,51,38,.95);color:#fff;font-size:13px;padding:8px 14px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:11;max-width:90vw;text-align:center}
   #toast.on{opacity:1}
-  @media (max-height:430px){#mini{width:120px;height:96px}#hud svg{width:30px;height:30px}#hud b{font-size:13px}button{padding:8px 11px;font-size:12px}}
+  @media (max-height:430px){#mini{width:96px;height:77px}button{padding:8px 11px;font-size:12px}}
 
-  #btns .row{display:flex;gap:6px}
+  #btns .row{display:flex;gap:6px;justify-content:flex-end}
+  #menu{display:none;flex-direction:column;gap:6px;align-items:stretch;padding:8px;border-radius:14px;background:rgba(255,255,255,.55)}
+  body.menu-buka #menu{display:flex}
+  @media (max-width:600px) and (orientation:portrait){body.menu-buka #b-pintu{display:none}}
+  #menu button{box-shadow:0 1px 4px rgba(0,0,0,.18)}
+  #menu .row button{flex:1}
+  #b-menu{width:44px;height:44px;padding:0!important;font-size:20px;line-height:1}
+  @media (max-height:480px){#menu{flex-flow:row wrap;justify-content:flex-end;max-width:min(430px,60vw)}}
   #btns .row button{padding:10px 12px}
   #btns button.on{background:var(--emas);color:#1b1b1b}
   #editbar{flex-direction:column;gap:6px;max-width:min(760px,98vw)}
@@ -122,18 +127,23 @@
 <div id="labels"></div>
 <div id="hud">
   <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="29" cy="29" r="19" fill="#fff" stroke="#0E7A4F" stroke-width="9"/><circle cx="29" cy="25" r="5" fill="#F5B301"/><path d="M26 27h6l2 10h-10z" fill="#F5B301"/><path d="M41 41l15 15M51 51l4-4M46 46l4-4" stroke="#F5B301" stroke-width="6" stroke-linecap="round"/></svg>
-  <div><b>SantriQuest</b><span>Peta NURUL HAYAH 4</span><i>Disusun dari video</i><i id="waktu" title="Cahaya peta mengikuti jam pondok (WIB)"></i></div>
+  <i id="waktu" title="Cahaya peta mengikuti jam pondok (WIB)"></i>
 </div>
 <canvas id="mini" title="Ketuk untuk peta atas"></canvas>
-<div id="info" class="hide"><b id="info-name"></b><span id="info-desc"></span><small id="info-note"></small></div>
+<div id="info" class="hide" hidden><b id="info-name"></b><span id="info-desc"></span><small id="info-note"></small></div>
 <button id="b-pintu" class="gold" hidden></button>
 <div id="btns">
-  <div class="row"><button id="b-rl" title="Putar kamera ke kiri (Q)">&#8634;</button><button id="b-rr" title="Putar kamera ke kanan (E)">&#8635;</button><button id="b-pov" title="Ganti sudut pandang">POV Mata</button></div>
-  <button id="b-list">Daftar Tempat</button>
-  <button id="b-edit" class="gold" hidden>Mode Edit</button>
-  <button id="b-top" hidden>Kamera Tegak</button>
-  <button id="b-char">Ganti ke Santriwati</button>
-  <div class="row"><button id="b-lari" aria-pressed="false" title="Lari (Shift)" hidden>Lari</button><button id="b-view" class="pri">Peta Atas</button></div>
+  <!-- Isi menu hanya tampil setelah tombol Menu ditekan, supaya pandangan ke peta tidak terhalang. Di Peta Atas menu terbuka sendiri. -->
+  <div id="menu">
+    <button id="b-view" class="pri">Peta Atas</button>
+    <button id="b-list">Daftar Tempat</button>
+    <button id="b-edit" class="gold" hidden>Mode Edit</button>
+    <button id="b-top" hidden>Kamera Tegak</button>
+    <button id="b-char">Ganti ke Santriwati</button>
+    <button id="b-pov" title="Ganti sudut pandang">POV Mata</button>
+    <div class="row"><button id="b-rl" title="Putar kamera ke kiri (Q)">&#8634;</button><button id="b-rr" title="Putar kamera ke kanan (E)">&#8635;</button></div>
+  </div>
+  <div class="row"><button id="b-lari" aria-pressed="false" title="Lari (Shift)" hidden>Lari</button><button id="b-menu" aria-expanded="false" aria-controls="menu" aria-label="Menu" title="Menu">&#9776;</button></div>
 </div>
 <div id="editbar" hidden>
   <div class="tools">
@@ -171,7 +181,8 @@
       <li><b>Banyak jari sekaligus:</b> sambil berjalan, jari lain tetap bisa memutar pandangan, zoom, dan menekan tombol.</li>
       <li><b>Menuju tempat:</b> ketuk tanah di layar kanan, atau klik dengan mouse.</li>
       <li><b>Zoom:</b> cubit dua jari di layar kanan atau atas, atau roda mouse.</li>
-      <li><b>Putar 360&deg;:</b> geser jari di layar kanan atau seret mouse. Tombol &#8634; &#8635; atau Q dan E juga memutar. <b>POV Mata</b> mengganti ke pandangan orang pertama.</li>
+      <li><b>Putar 360&deg;:</b> geser jari di layar kanan atau seret mouse. Tombol Q dan E juga memutar.</li>
+      <li><b>Menu &#9776;</b> di kanan bawah: Peta Atas, Daftar Tempat, POV Mata (pandangan orang pertama), dan pilihan lain.</li>
       <li><b>Peta Atas:</b> lihat seluruh pondok, putar dengan dua jari atau klik kanan.</li>
       <li><b>Mode Edit</b> (di Peta Atas): ubah, tambah, salin, dan hapus semua aset, gambar jalan dan pagar, tanam, pindahkan, ubah, dan hapus pohon, tambah Ruang Kosong, lalu simpan sebagai file.</li>
     </ul>
@@ -587,6 +598,7 @@ function terasMat(nx, nz) {
 // ---------- gedung ----------
 const BUILD = {
   gazebo(b, g) {
+    if (b.kind === 'besar') return KOMPLEKS.gazeboBesar(b, g);
     const w = b.w, d = b.d, h = b.h, wm = mat('#f2f2f2');
     box(w, 0.4, d, mat('#e8e4dc'), 0, 0, 0, g);
     for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) cyl(0.09, 0.09, h, 6, wm, sx * (w / 2 - 0.2), 0.4, sz * (d / 2 - 0.2), g);
@@ -816,17 +828,6 @@ const BUILD = {
     sign('NURUL HAYAH 4', 1.6, 0.9, g, -4.8, 2.2, d / 2 + 3.44, 0, '#ffffff', '#1f2a5a').userData.tetap = true;
     g.userData.top = h + 3;
   },
-  pos(b, g) {
-    const w = b.w, d = b.d, h = b.h;
-    box(w + 1, 0.3, d + 2.4, mat('#cfc6b4'), 0, 0, 0.7, g);
-    const st = b.style || {};
-    facadeBox(w, h, d, 1, st.wall || '#fbfbf8', '#2f3a44', g, 0, 0.3, 0, 'big', '+z');
-    box(w + 0.06, 1.2, d + 0.06, mat('#27305c'), 0, 0.3, 0, g);
-    box(w + 1.4, 0.35, d + 2.2, mat('#2c3566'), 0, h + 0.3, 0.6, g);
-    sign(st.text || 'POS SECURITY', 3.2, 0.55, g, 0, h - 0.45, d / 2 + 0.04, 0, '#1f2a5a', '#ffffff');
-    box(2.4, 0.45, 0.6, mat('#a8a8a8'), 0, 0.3, d / 2 + 1.4, g);
-    g.userData.top = h + 3;
-  },
   gerbang(b, g) {
     const w = b.w, h = b.h;
     for (const s of [-1, 1]) {
@@ -974,7 +975,9 @@ const BUILD = {
 };
 // Masjid, tanaman, bak batu, jalan batu, dan perabot halaman: sumber/aset.js
 const ASET = window.buatAset(THREE, isTouch);
-Object.assign(BUILD, ASET.BUILD);
+// Gazebo besar, Marhalah Al Ghozaly, kamar mandi dan tempat wudhu, serta aset di sekitarnya: sumber/kompleks.js
+const KOMPLEKS = window.buatKompleks(THREE, isTouch);
+Object.assign(BUILD, ASET.BUILD, KOMPLEKS.BUILD);
 const AREA_COL = { paving: '#bdb6aa', tanah: '#b99c76', rumput: '#7fbf5a', aspal: '#6f7274', keramik: '#e6e1d6', pasir: '#e3d3a6' };
 const AREA_Y = { tanah: 0.08, rumput: 0.07, pasir: 0.08, paving: 0.1, keramik: 0.1, aspal: 0.1 };
 function flagPole(g, fx, fz) {
@@ -1059,7 +1062,9 @@ function disposeTree(o) { o.traverse(x => { if (x.geometry) x.geometry.dispose()
 function clearGroup(gr) { while (gr.children.length) { const o = gr.children.pop(); disposeTree(o); } }
 const FLAT = { lapangan: 1, area: 1, kosong: 1, parkir: 1, kolam: 1, taman: 1, jalanbatu: 1, pavingblok: 1 };
 /** Aset kecil: tidak menyembunyikan pohon di dekatnya. */
-const KECIL = { lampu: 1, bangku: 1, tanaman: 1, bak: 1, tongsampah: 1, kursi: 1, mejaair: 1, tangga: 1, sandal: 1, papantegak: 1 };
+const KECIL = { lampu: 1, bangku: 1, tanaman: 1, bak: 1, tongsampah: 1, kursi: 1, mejaair: 1, tangga: 1, sandal: 1, papantegak: 1, motor: 1, gerobak: 1, raksepatu: 1, jemuran: 1, toren: 1, pagarroster: 1 };
+/** Aset kecil yang berada di atas teras atau lantai gedung ikut naik setinggi lantainya. */
+const dasarY = b => (ruangan && KECIL[b.type] ? ruangan.tinggi(b.x, b.z) : 0);
 
 function buildOne(b) {
   const old = bGroups[b.id];
@@ -1069,7 +1074,7 @@ function buildOne(b) {
   const g = new THREE.Group();
   g.userData.id = b.id;
   try { (BUILD[b.type] || BUILD.gedung)(b, g); } catch (e) { console.error('gagal membangun', b.id, e); }
-  g.position.set(b.x, 0, b.z);
+  g.position.set(b.x, dasarY(b), b.z);
   g.rotation.y = -(b.rot || 0) * DEG;
   g.traverse(o => { if (o.isMesh) { o.userData.bid = b.id; pickMeshes.push(o); } });
   if (ruangan) ruangan.pisah(b, g);
@@ -1230,6 +1235,13 @@ marker.rotation.x = -Math.PI / 2;
 
 // ---------- tabrakan ----------
 let colliders = [], fenceSegs = [];
+/** Peran pemain diberi server saat masuk; peta tanpa server tidak punya Mudir, jadi apartemen Mudir tertutup. */
+/** Sisi (L/P) dan dunia pemain dari server; kosong bila peta dibuka tanpa server. */
+let sisiPemain = '', duniaPemain = '';
+const marhalahBoleh = grup => [sisiPemain, duniaPemain].every(s => !s || s === (grup === 'putri' ? 'P' : 'L'));
+let peran = ['mudir', 'asatidz'].includes(window.SQ_PRATINJAU) ? window.SQ_PRATINJAU : '';
+/** Ruangan pribadi: apartemen Mudir hanya untuk Mudir; ruang Ustadz untuk asatidz, dan Mudir juga bisa masuk. */
+const bolehMasuk = jenis => peran === 'mudir' || (jenis === 'ustadz' && peran === 'asatidz');
 function partsWorld(b) {
   const r = (b.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r);
   const list = (b.parts || [{ dx: 0, dz: 0, w: b.w, d: b.d }]).map(p => ({ dx: p.dx, dz: p.dz, hw: p.w / 2, hd: p.d / 2 }));
@@ -1238,8 +1250,8 @@ function partsWorld(b) {
 function rebuildColliders() {
   colliders = [];
   L.buildings.forEach(b => {
-    if (ruangan && ruangan.bisa(b)) ruangan.halangan(b).forEach(h => { const c = partsWorld({ x: b.x, z: b.z, rot: b.rot, parts: [h] })[0]; c.r = h.r; colliders.push(c); });
-    else if (b.solid !== false && !FLAT[b.type] && b.type !== 'tanaman') colliders.push(...partsWorld(b));   // tanaman: hanya batangnya yang menghalangi
+    if (ruangan && ruangan.bisa(b)) ruangan.halangan(b).forEach(h => { const c = partsWorld({ x: b.x, z: b.z, rot: b.rot, parts: [h] })[0]; c.r = h.r; c.lt = h.lt; c.khusus = h.khusus; colliders.push(c); });
+    else if (b.solid !== false && !FLAT[b.type] && b.type !== 'tanaman') { const p = ruangan && ruangan.padat(b); colliders.push(...partsWorld(p ? { x: b.x, z: b.z, rot: b.rot, parts: p } : b)); }   // tanaman: hanya batangnya yang menghalangi
     const ex = bGroups[b.id] && bGroups[b.id].userData.extra;
     if (ex) colliders.push(...partsWorld({ x: b.x, z: b.z, rot: b.rot, parts: ex.map(e => ({ dx: e.dx, dz: e.dz, w: e.hw * 2, d: e.hd * 2 })) }));
   });
@@ -1248,7 +1260,9 @@ function rebuildColliders() {
 }
 const R = 0.55;
 function collide(p) {
+  const lt = p === player ? ruangan.tingkat : 0;   // di lantai atas dan di tangga hanya penghalang tingkat itu yang berlaku
   for (const c of colliders) {
+    if ((c.lt || 0) !== lt || (c.khusus && bolehMasuk(c.khusus))) continue;
     const co = Math.cos(-c.rot), si = Math.sin(-c.rot);
     let lx = (p.x - c.cx) * co - (p.z - c.cz) * si, lz = (p.x - c.cx) * si + (p.z - c.cz) * co;
     const cr = c.r || R, ex = c.hw + cr, ez = c.hd + cr;
@@ -1287,6 +1301,7 @@ const labels = {};
 function hasLabel(b) { return b.label !== false && !!b.name; }
 function labelText(b) { return (b.no ? b.no + '. ' : '') + b.name; }
 function syncLabels() {
+  if (!editing) { Object.keys(labels).forEach(id => { labels[id].remove(); delete labels[id]; }); return; }   // saat bermain, nama tempat tidak ditulis di layar
   Object.keys(labels).forEach(id => { const b = L.buildings.find(x => x.id === id); if (!b || !hasLabel(b)) { labels[id].remove(); delete labels[id]; } });
   L.buildings.forEach(b => {
     if (!hasLabel(b)) return;
@@ -1318,10 +1333,11 @@ function updateLabels() {
 }
 
 // ---------- denah 2D (peta mini dan unduhan PNG) ----------
-const TCOL = { masjid: '#F4D35E', mushola: '#F4D35E', lapangan: '#6DBB5A', kosong: '#EADFC2', parkir: '#8A8D90', kolam: '#6FB7E6', taman: '#8CC46E', gazebo: '#E6E6E6',
+const TCOL = { masjid: '#F4D35E', mushola: '#F4D35E', lapangan: '#6DBB5A', kosong: '#EADFC2', parkir: '#8A8D90', kolam: '#6FB7E6', taman: '#8CC46E', gazebo: '#E6E6E6', kamarmandi: '#F2A79C', ghozaly: '#9FC5E8',
   pos: '#3B4A8A', gudang: '#CCCCCC', tandon: '#2F6FD1', papan: '#1F7A3A', gerbang: '#2B2B2B', multimedia: '#7FB3D5', datacenter: '#7FB3D5', rumah: '#F2A79C',
   proyek: '#E4ECF7', sekolah: '#E8917A', bendera: '#9AA3AD', lampu: '#444444', bangku: '#8A6A48', asrama: '#9FC5E8', koperasi: '#B8DB8F', ruangmakan: '#E8A56B',
-  jalanbatu: '#9C988F', pavingblok: '#B3ABA2', tanaman: '#3F8A3A', bak: '#8FA08A', tongsampah: '#1F7A4C', kursi: '#D9B68A', mejaair: '#8B6F55', tangga: '#8D9094', sandal: '#5A5A5E', papantegak: '#1F8A5B' };
+  jalanbatu: '#9C988F', pavingblok: '#B3ABA2', tanaman: '#3F8A3A', bak: '#8FA08A', tongsampah: '#1F7A4C', kursi: '#D9B68A', mejaair: '#8B6F55', tangga: '#8D9094', sandal: '#5A5A5E', papantegak: '#1F8A5B',
+  motor: '#33373D', gerobak: '#F4F4F1', raksepatu: '#C9CED2', jemuran: '#C9CED2', toren: '#C0392B', pagarroster: '#D9A77C' };
 function planColor(b) {
   if (b.mapColor) return b.mapColor;
   if (b.type === 'area') return (b.style && b.style.wall) || AREA_COL[b.kind] || AREA_COL.paving;
@@ -1491,6 +1507,7 @@ function setMode(m) {
   if (m !== mode) resetPtrs();
   mode = m;
   $('b-view').textContent = m === 'follow' ? 'Peta Atas' : 'Kembali Jalan';
+  bukaMenu(m === 'overview');
   $('b-edit').hidden = m !== 'overview';
   $('b-top').hidden = m !== 'overview';
   $('b-char').hidden = m === 'overview';
@@ -1509,21 +1526,20 @@ let rute = [], ruteUntuk = null, bukaLalu = 0, lewatT = 0;
 function jalani(titik) {
   if (!titik || !titik.length) return;
   rute = titik.slice(); player.target = ruteUntuk = rute.shift();
-  const a = titik[titik.length - 1]; marker.position.set(a.x, 0.24 + ruangan.tinggi(a.x, a.z), a.z); marker.material.opacity = 0.9;
+  const a = titik[titik.length - 1]; marker.position.set(a.x, 0.24 + (ruangan.tinggi(a.x, a.z, ruangan.tingkat) || 0), a.z); marker.material.opacity = 0.9;
 }
 /** Tombol di pintu: tokoh berjalan sendiri melewati pintu, tanpa pindah tempat mendadak. */
-function lewatPintu() { const p = ruangan.pintu(); if (p) { jalani(ruangan.lewat(p.b, p.masuk)); lewatT = pov === 'mata' ? 8 : 0; } }
+function lewatPintu() { const n = ruangan.tangga(); if (n) { jalani(ruangan.lewatTangga(n)); return; } const p = ruangan.pintu(); if (p) { jalani(ruangan.lewat(p.b, p.masuk)); lewatT = pov === 'mata' ? 8 : 0; } }
 /** Satu langkah untuk bagian dalam gedung: membuka dan menutup mengikuti langkah pemain, dinding yang turun, tombol pintu, dan nama ruangan. */
 function bingkaiRuangan(dt) {
   ruangan.bingkai(dt, mode === 'follow' && !editing, mode === 'follow' && pov === 'mata', camPos);
   if (Math.abs(ruangan.buka - bukaLalu) > 0.004 || (ruangan.buka !== bukaLalu && (ruangan.buka === 0 || ruangan.buka === 1))) { bukaLalu = ruangan.buka; kotakBayang(); applyLight(); }
-  groundPlane.constant = ruangan.di ? -0.37 : 0;
+  groundPlane.constant = ruangan.di ? -0.02 - ruangan.tinggi(player.x, player.z, ruangan.tingkat) : 0;
   if (lewatT > 0) { lewatT -= dt; if (!player.target || pov !== 'mata') lewatT = 0; else { let da = player.dir + Math.PI - camYaw; da = Math.atan2(Math.sin(da), Math.cos(da)); camYaw += da * (1 - Math.exp(-dt * 5)); } }
-  const p = mode === 'follow' && !editing ? ruangan.pintu() : null, e = $('b-pintu');
-  e.hidden = !p; info.classList.toggle('ringkas', !!p); info.classList.toggle('luar', !!p && p.masuk);
+  const p = mode === 'follow' && !editing ? ruangan.pintu() : null, n = p && ruangan.tangga(), e = $('b-pintu');
+  e.hidden = !p;
   if (p) {
-    const t = p.masuk ? 'Masuk ' + p.b.name.split(' & ')[0] : 'Keluar gedung'; if (e.textContent !== t) e.textContent = t;
-    e.style.bottom = Math.round(innerHeight - info.offsetTop + 10) + 'px';
+    const t = n ? (n.naik ? 'Naik ke lantai 2' : 'Turun ke lantai 1') : p.masuk ? 'Masuk' : 'Keluar gedung', j = !n && p.masuk ? 'Masuk ' + p.b.name.split(' & ')[0] : t; if (e.textContent !== t) e.textContent = t; if (e.title !== j) e.title = j;   // nama gedungnya cukup di keterangan tombol
   }
 }
 function setPov(p) {
@@ -1624,7 +1640,7 @@ function drawSel() {
   });
 }
 function startEdit() {
-  editing = true; document.body.classList.add('editing'); applyLight();
+  editing = true; document.body.classList.add('editing'); info.hidden = false; syncLabels(); applyLight();
   $('editbar').hidden = false; $('panel').hidden = false; $('btns').style.display = 'none';
   setTool('pilih'); histInit(); refreshPanel();
   toast('Ketuk aset, jalan, pagar, atau pohon untuk mengubahnya. Tersimpan otomatis di perangkat ini.');
@@ -1632,7 +1648,7 @@ function startEdit() {
 function endEdit() {
   if (!editing) return;
   finishDraft(); commit();
-  editing = false; sel = null; drag = null; brush = null; document.body.classList.remove('editing'); applyLight();
+  editing = false; sel = null; drag = null; brush = null; document.body.classList.remove('editing'); info.hidden = true; syncLabels(); applyLight();
   $('editbar').hidden = true; $('panel').hidden = true; $('btns').style.display = '';
   markDirty('sel');
 }
@@ -1684,6 +1700,9 @@ const PALETTE = [
   { n: 'Mushola', s: 'kubah kecil', b: { type: 'mushola', w: 10, d: 10, h: 4 } },
   { n: 'Masjid', s: 'besar dengan menara', b: { type: 'masjid', w: 20, d: 22.4, h: 5.2 } },
   { n: 'Gazebo', s: 'tempat duduk', b: { type: 'gazebo', w: 8, d: 6, h: 3, solid: false } },
+  { n: 'Gazebo Besar', s: 'panggung keramik dan parkir motor', b: { type: 'gazebo', kind: 'besar', w: 13, d: 11, h: 3.4, solid: false } },
+  { n: 'Kamar Mandi + Tempat Wudhu', s: 'bisa dimasuki, 4 bilik', b: { type: 'kamarmandi', kind: 'kanan', w: 7.6, d: 9, h: 3 } },
+  { n: 'Asrama Berteras', s: 'gaya Al Ghozaly, terasnya bisa dijelajahi', b: { type: 'ghozaly', group: 'putra', w: 30, d: 11, h: 7.4 } },
   { n: 'Pos Jaga', s: 'pos keamanan', b: { type: 'pos', w: 5, d: 4.5, h: 3.2 } },
   { n: 'Gudang', s: 'kecil', b: { type: 'gudang', w: 5, d: 4, h: 2.6 } },
   { n: 'Tandon Air', s: 'tangki biru', b: { type: 'tandon', w: 3, d: 3, h: 2.4 } },
@@ -1710,11 +1729,18 @@ const PALETTE = [
   { n: 'Tangga', s: 'aluminium', b: { type: 'tangga', w: 0.6, d: 1, h: 3.2, label: false } },
   { n: 'Sandal', s: 'di depan teras', b: { type: 'sandal', w: 2, d: 1, h: 0.1, solid: false, label: false } },
   { n: 'Papan Tegak', s: 'tulisan bisa diubah', b: { type: 'papantegak', w: 0.9, d: 0.3, h: 4.6, label: false, style: { text: 'NURUL HAYAH 4' } } },
+  { n: 'Sepeda Motor', s: 'motor bebek', b: { type: 'motor', w: 0.75, d: 1.9, h: 1.1, label: false } },
+  { n: 'Gerobak Makanan', s: 'beroda', b: { type: 'gerobak', w: 1.5, d: 0.75, h: 1.95, label: false } },
+  { n: 'Rak Sepatu', s: 'besi putih', b: { type: 'raksepatu', w: 1.2, d: 0.34, h: 1.1, label: false } },
+  { n: 'Jemuran', s: 'handuk dan sarung', b: { type: 'jemuran', w: 1.7, d: 0.7, h: 1.4, label: false } },
+  { n: 'Toren Air', s: 'tangki merah', b: { type: 'toren', w: 1.7, d: 1.7, h: 2.7, label: false } },
+  { n: 'Pagar Roster', s: 'tembok krem berlubang angin', b: { type: 'pagarroster', w: 4, d: 0.3, h: 1.25, label: false } },
 ];
 const TYPES = { gedung: 'Gedung', rumah: 'Rumah / bangunan kecil', masjid: 'Masjid', mushola: 'Mushola', multimedia: 'Multimedia', asrama: 'Asrama (gaya lama)', sekolah: 'Sekolah (gaya lama)',
   pos: 'Pos jaga', gudang: 'Gudang', gazebo: 'Gazebo', tandon: 'Tandon air', papan: 'Papan nama', gerbang: 'Gerbang', lapangan: 'Lapangan', taman: 'Taman', kosong: 'Ruang kosong',
   area: 'Area permukaan', parkir: 'Parkiran', kolam: 'Kolam', proyek: 'Proyek bangunan', bendera: 'Tiang bendera', lampu: 'Lampu taman', bangku: 'Bangku', datacenter: 'Data center', koperasi: 'Koperasi', ruangmakan: 'Ruang makan',
-  jalanbatu: 'Jalan batu kerikil', pavingblok: 'Paving balok', bak: 'Bak tanaman', tanaman: 'Tanaman hias', tongsampah: 'Tempat sampah', kursi: 'Kursi', mejaair: 'Meja air minum', tangga: 'Tangga', sandal: 'Sandal', papantegak: 'Papan tegak' };
+  jalanbatu: 'Jalan batu kerikil', pavingblok: 'Paving balok', bak: 'Bak tanaman', tanaman: 'Tanaman hias', tongsampah: 'Tempat sampah', kursi: 'Kursi', mejaair: 'Meja air minum', tangga: 'Tangga', sandal: 'Sandal', papantegak: 'Papan tegak',
+  ghozaly: 'Asrama berteras', kamarmandi: 'Kamar mandi dan wudhu', motor: 'Sepeda motor', gerobak: 'Gerobak', raksepatu: 'Rak sepatu', jemuran: 'Jemuran', toren: 'Toren air', pagarroster: 'Pagar roster' };
 function addAsset(p) {
   const b = Object.assign(clone(p.b), { id: newId(p.b.type), name: p.n, x: snap(ov.x), z: snap(ov.z), rot: 0, sure: true });
   b.style = b.style || {};
@@ -1773,12 +1799,14 @@ function fBtns(list) { return el('div', { class: 'bt' }, list.map(([t, f, cls]) 
 function sec(t) { return el('div', { class: 'sec', text: t }); }
 function hint(t) { return el('div', { class: 'hint', text: t }); }
 const HAS_FLOORS = { gedung: 1, asrama: 1, sekolah: 1, datacenter: 1 };
-const HAS_ROOF = { gedung: 1, rumah: 1, asrama: 1, masjid: 1, mushola: 1, multimedia: 1 };
-const HAS_TRIM = { gedung: 1, rumah: 1, asrama: 1, masjid: 1, mushola: 1, multimedia: 1 };
-const TEXT_KEY = { papan: 'text', kosong: 'text', gedung: 'text', rumah: 'banner', mushola: 'text', pos: 'text', multimedia: 'text', asrama: 'text', papantegak: 'text' };
+const HAS_ROOF = { gedung: 1, rumah: 1, asrama: 1, masjid: 1, mushola: 1, multimedia: 1, ghozaly: 1, kamarmandi: 1 };
+const HAS_TRIM = { gedung: 1, rumah: 1, asrama: 1, masjid: 1, mushola: 1, multimedia: 1, ghozaly: 1, kamarmandi: 1, pagarroster: 1 };
+const TEXT_KEY = { papan: 'text', ghozaly: 'text', kosong: 'text', gedung: 'text', rumah: 'banner', mushola: 'text', pos: 'text', multimedia: 'text', asrama: 'text', papantegak: 'text' };
 /** Warna utama aset kecil di panel: [nama isian, warna asal]. */
-const WARNA = { tanaman: ['Warna daun', '#44783c'], bak: ['Warna batu', '#a9a8a5'], jalanbatu: ['Warna permukaan', '#ffffff'], pavingblok: ['Warna permukaan', '#a89f97'], tongsampah: ['Warna', '#1f7a4c'], kursi: ['Warna', '#d9b68a'], mejaair: ['Warna', '#8b6f55'], tangga: ['Warna', '#8d9094'], papantegak: ['Warna papan', '#1f8a5b'], masjid: ['Warna dinding', '#f3ead9'] };
-const BERBUNGA = { tapakdara: '#ec6ba8', kembangsepatu: '#d8342f' };
+const WARNA = { tanaman: ['Warna daun', '#44783c'], bak: ['Warna batu', '#a9a8a5'], jalanbatu: ['Warna permukaan', '#ffffff'], pavingblok: ['Warna permukaan', '#a89f97'], tongsampah: ['Warna', '#1f7a4c'], kursi: ['Warna', '#d9b68a'], mejaair: ['Warna', '#8b6f55'], tangga: ['Warna', '#8d9094'], papantegak: ['Warna papan', '#1f8a5b'], masjid: ['Warna dinding', '#f3ead9'],
+  ghozaly: ['Warna dinding', '#f6ecd6'], kamarmandi: ['Warna dinding', '#f4e9d2'], motor: ['Warna motor', '#23262b'], gerobak: ['Warna', '#f4f4f1'], raksepatu: ['Warna rangka', '#eceeee'], jemuran: ['Warna rangka', '#eef0f0'], toren: ['Warna tangki', '#c0392b'], pagarroster: ['Warna dinding', '#f4e9d2'] };
+const BERBUNGA = { tapakdara: '#ec6ba8', kembangsepatu: '#d8342f', bugenvil: '#e2559a' };
+const ATAP_ASAL = { masjid: '#7a3440', ghozaly: '#8a5a4a', kamarmandi: '#7d2f35' }, AKSEN_ASAL = { masjid: '#e8973a', ghozaly: '#e58a2e', kamarmandi: '#e58a2e', pagarroster: '#a5683f' };
 const GEDUNG_STYLE = [['pillars', 'Teras bertiang'], ['arch', 'Lengkung teras'], ['balcony', 'Balkon roster'], ['windowArch', 'Jendela lengkung'], ['porch', 'Kanopi pintu'], ['backWindows', 'Jendela belakang'], ['whiteDoor', 'Pintu putih'], ['pediment', 'Segitiga depan'], ['bigWindows', 'Jendela besar'], ['highWindows', 'Jendela tinggi']];
 let treeWipeArm = 0;
 /** Tombol untuk membersihkan pohon: yang tersembunyi, atau semuanya (tekan dua kali). */
@@ -1875,13 +1903,15 @@ function refreshPanel() {
     add(sec('Tampilan'));
     if (b.type === 'area') add(fSel('Permukaan', { paving: 'Paving', tanah: 'Tanah', rumput: 'Rumput', aspal: 'Aspal', keramik: 'Keramik', pasir: 'Pasir' }, () => b.kind || 'paving', v => b.kind = v));
     if (b.type === 'tanaman') add(fSel('Jenis tanaman', ASET.TANAMAN, () => ASET.TANAMAN[b.kind] ? b.kind : 'semak', v => { b.kind = v; b.w = b.d = ASET.UKURAN[v][0]; b.h = ASET.UKURAN[v][1]; delete st.wall; delete st.trim; if (b.label === false) b.name = ASET.TANAMAN[v]; }));
+    if (b.type === 'gazebo') add(fSel('Model', { kecil: 'Kecil', besar: 'Besar, ada parkir motor' }, () => b.kind === 'besar' ? 'besar' : 'kecil', v => { if (v === 'besar') { b.kind = v; if (b.w < 10) Object.assign(b, { w: 13, d: 11, h: 3.4 }); } else delete b.kind; }));
+    if (b.type === 'kamarmandi') add(fSel('Letak pintu', { kanan: 'Kanan (ada tempat wudhu)', kiri: 'Kiri' }, () => b.kind === 'kiri' ? 'kiri' : 'kanan', v => { b.kind = v; }));
     if (b.type === 'bak') add(fSel('Isi bak', ASET.ISI_BAK, () => ASET.ISI_BAK[b.kind] ? b.kind : 'campur', v => b.kind = v));
     const [namaW, asalW] = WARNA[b.type] || [FLAT[b.type] ? 'Warna permukaan' : 'Warna dinding', '#f6efdc'];
     if (b.type !== 'sandal') add(fColor(namaW, () => st.wall, v => { if (v) st.wall = v; else delete st.wall; }, asalW));
     if (b.type === 'bak') add(fColor('Warna daun', () => st.daun, v => { if (v) st.daun = v; else delete st.daun; }, '#44783c'));
     if ((b.type === 'tanaman' && BERBUNGA[b.kind]) || (b.type === 'bak' && (b.kind === 'bunga' || b.kind === 'campur'))) add(fColor('Warna bunga', () => st.trim, v => { if (v) st.trim = v; else delete st.trim; }, BERBUNGA[b.kind] || '#ea6aa6'));
-    if (HAS_TRIM[b.type]) add(fColor('Warna aksen', () => st.trim, v => { if (v) st.trim = v; else delete st.trim; }, b.type === 'masjid' ? '#e8973a' : '#e0902a'));
-    if (HAS_ROOF[b.type]) add(fColor(b.type === 'multimedia' ? 'Warna pelat atap' : 'Warna atap', () => st.roofColor, v => { if (v) st.roofColor = v; else delete st.roofColor; }, b.type === 'masjid' ? '#7a3440' : '#b5452f'));
+    if (HAS_TRIM[b.type]) add(fColor('Warna aksen', () => st.trim, v => { if (v) st.trim = v; else delete st.trim; }, AKSEN_ASAL[b.type] || '#e0902a'));
+    if (HAS_ROOF[b.type]) add(fColor(b.type === 'multimedia' ? 'Warna pelat atap' : 'Warna atap', () => st.roofColor, v => { if (v) st.roofColor = v; else delete st.roofColor; }, ATAP_ASAL[b.type] || '#b5452f'));
     if (b.type === 'gedung') {
       add(fSel('Model atap', { flat: 'Datar', gable: 'Pelana', hip: 'Limas' }, () => st.roof || 'flat', v => st.roof = v));
       add(fChecks(GEDUNG_STYLE, st));
@@ -2058,7 +2088,13 @@ function pickBuilding(cx, cy) {
   ray.setFromCamera(ndc, camera);
   const hits = ray.intersectObjects(pickMeshes, false);
   if (!hits.length) return null;
-  const solid = hits.find(h => { const b = L.buildings.find(x => x.id === h.object.userData.bid); return b && !FLAT[b.type]; });
+  const milik = h => L.buildings.find(x => x.id === h.object.userData.bid); let solid = hits.find(h => { const b = milik(h); return b && !FLAT[b.type]; });
+  // Di Mode Edit, aset kecil di bawah atap gazebo atau di teras asrama tetap bisa dipilih: atapnya sudah dibuat tembus pandang.
+  if (editing && solid && KOMPLEKS.teduh(milik(solid))) {
+    const kecil = hits.find(h => KECIL[(milik(h) || {}).type]); if (kecil) return { id: kecil.object.userData.bid, flat: false };
+    const o = ray.ray.origin, v = ray.ray.direction; // aset yang ramping (motor, rak) cukup diketuk di dekatnya
+    const dekat = L.buildings.find(b => { if (!KECIL[b.type]) return false; const t = (dasarY(b) + Math.min(b.h * 0.4, 0.5) - o.y) / v.y; return t > 0 && distToBuilding(b, o.x + v.x * t, o.z + v.z * t) < 0.3; }); if (dekat) return { id: dekat.id, flat: false };
+  }
   return { id: (solid || hits[0]).object.userData.bid, flat: !solid };
 }
 /** Pohon terdekat yang terlihat di titik tanah itu, atau -1. */
@@ -2105,7 +2141,7 @@ addEventListener('keydown', e => {
       e.preventDefault(); const b = selObj(), st = snapStep || 0.5;
       const dx = k === 'arrowleft' ? -st : k === 'arrowright' ? st : 0, dz = k === 'arrowup' ? -st : k === 'arrowdown' ? st : 0;
       const c = Math.cos(ovYaw), s = Math.sin(ovYaw);
-      b.x = snap(b.x + dx * c + dz * s); b.z = snap(b.z - dx * s + dz * c); bGroups[b.id].position.set(b.x, 0, b.z); markDirty('coll', 'mini', 'trees'); commitSoon(); refreshPanel(); return;
+      b.x = snap(b.x + dx * c + dz * s); b.z = snap(b.z - dx * s + dz * c); bGroups[b.id].position.set(b.x, dasarY(b), b.z); markDirty('coll', 'mini', 'trees'); commitSoon(); refreshPanel(); return;
     }
   }
   keys[k] = true;
@@ -2263,7 +2299,7 @@ canvas.addEventListener('pointermove', e => {
     if (!drag.moved && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 5) return;
     const gp = groundAt(e.clientX, e.clientY, new THREE.Vector3()); if (!gp) return;
     drag.moved = true;
-    if (drag.type === 'b') { const b = drag.b; b.x = snap(gp.x - drag.ox); b.z = snap(gp.z - drag.oz); bGroups[b.id].position.set(b.x, 0, b.z); markDirty('coll', 'mini'); }
+    if (drag.type === 'b') { const b = drag.b; b.x = snap(gp.x - drag.ox); b.z = snap(gp.z - drag.oz); bGroups[b.id].position.set(b.x, dasarY(b), b.z); markDirty('coll', 'mini'); }
     else if (drag.type === 'pt') { drag.ln.pts[drag.i] = snapToPoints(gp.x, gp.z, [drag.ln, drag.i]); markDirty('lines', 'sel', 'mini'); }
     else if (drag.type === 'tree') { drag.t[0] = snap(gp.x - drag.ox); drag.t[1] = snap(gp.z - drag.oz); markDirty('trees', 'sel', 'mini'); }
     else if (drag.type === 'line') { const dx = snap(gp.x - drag.gx), dz = snap(gp.z - drag.gz); drag.ln.pts = drag.orig.map(q => [q[0] + dx, q[1] + dz]); markDirty('lines', 'sel', 'mini'); }
@@ -2298,7 +2334,7 @@ function endPtr(e) {
     const lk = look; look = null;
     if (!lk.moved && tap && mode === 'follow' && !joy) {
       const gp = groundAt(e.clientX, e.clientY, new THREE.Vector3());
-      if (gp) { const r = ruangan.rute(gp.x, gp.z); if (r) { jalani(r); return; } player.target = { x: gp.x, z: gp.z }; marker.position.set(gp.x, 0.24 + ruangan.tinggi(gp.x, gp.z), gp.z); marker.material.opacity = 0.9; }
+      if (gp) { const r = ruangan.rute(gp.x, gp.z); if (r) { jalani(r); return; } player.target = { x: gp.x, z: gp.z }; marker.position.set(gp.x, 0.24 + (ruangan.tinggi(gp.x, gp.z, ruangan.tingkat) || 0), gp.z); marker.material.opacity = 0.9; }
     }
     return;
   }
@@ -2347,12 +2383,16 @@ canvas.addEventListener('wheel', e => {
 mini.addEventListener('click', () => setMode(mode === 'follow' ? 'overview' : 'follow'));
 
 // ---------- tombol ----------
+/** Menu ringkas: di Peta Atas selalu terbuka; saat berjalan tertutup lagi begitu peta disentuh atau satu pilihan dipakai. */
+function bukaMenu(v) { document.body.classList.toggle('menu-buka', v); $('b-menu').setAttribute('aria-expanded', v); }
+$('b-menu').onclick = () => bukaMenu(!document.body.classList.contains('menu-buka'));
+canvas.addEventListener('pointerdown', () => { if (mode === 'follow') bukaMenu(false); });
 $('b-view').onclick = () => setMode(mode === 'follow' ? 'overview' : 'follow');
-$('b-char').onclick = () => setChar(!player.female);
+$('b-char').onclick = () => { setChar(!player.female); bukaMenu(false); };
 $('b-edit').onclick = startEdit;
 $('b-done').onclick = () => { endEdit(); toast('Hasil edit tersimpan di perangkat ini.'); };
-$('b-pov').onclick = () => setPov(pov === 'mata' ? 'belakang' : 'mata');
-$('b-list').onclick = openPlaces;
+$('b-pov').onclick = () => { setPov(pov === 'mata' ? 'belakang' : 'mata'); bukaMenu(false); };
+$('b-list').onclick = () => { openPlaces(); if (mode === 'follow') bukaMenu(false); };
 $('b-pintu').onclick = lewatPintu;
 let lari = false;
 $('b-lari').hidden = !isTouch;
@@ -2383,7 +2423,7 @@ function showInfo(b, pin) {
   if (!b) { if (performance.now() > infoPinned) { info.classList.add('hide'); infoId = null; } return; }
   if (ruangan.di === b.id && ruangan.ruang) {
     const k = b.id + ruangan.ruang;
-    if (infoId !== k) { infoId = k; $('info-name').textContent = ruangan.ruang; $('info-desc').textContent = 'Di dalam ' + b.name; $('info-note').textContent = 'Ruangan disusun dari video · ukuran perkiraan'; }
+    if (infoId !== k) { infoId = k; $('info-name').textContent = ruangan.ruang; $('info-desc').textContent = 'Di dalam ' + b.name; $('info-note').textContent = /Mudir|Ustadz/.test(ruangan.ruang) ? 'Ruangan khusus · isi dan ukurannya perkiraan' : 'Ruangan disusun dari video · ukuran perkiraan'; }
   } else if (infoId !== b.id) { $('info-name').textContent = labelText(b); $('info-desc').textContent = b.desc || TYPES[b.type] || ''; $('info-note').textContent = (b.sure === false ? 'Nama belum pasti' : 'Nama sudah pasti') + (b.src ? ' · Bentuk dari ' + b.src : '') + ' · jarak perkiraan'; infoId = b.id; }
   info.classList.remove('hide');
 }
@@ -2436,15 +2476,16 @@ function tick() {
     const px = player.x, pz = player.z;
     // Langkah dipecah pendek supaya pemain yang berlari tidak menembus dinding tipis.
     const n = Math.ceil(sp * dt / 0.18);
-    for (let i = 0; i < n; i++) { player.x += mx / l * sp * dt / n; player.z += mz / l * sp * dt / n; collide(player); }
+    for (let i = 0; i < n; i++) { player.x += mx / l * sp * dt / n; player.z += mz / l * sp * dt / n; collide(player); ruangan.langkah(); }
     if (player.target && Math.hypot(player.x - px, player.z - pz) < sp * dt * 0.2) player.target = null;
     const want = Math.atan2(mx, mz);
     let da = want - player.dir; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
     player.dir += da * Math.min(1, dt * 12);
     player.walk += dt * (6 + 6 * mag); player.speed = mag;
-  } else { player.speed *= 0.8; collide(player); }
+  } else { player.speed *= 0.8; collide(player); ruangan.langkah(); }
   bingkaiRuangan(dt);
-  lantaiY += (ruangan.tinggi(player.x, player.z) - lantaiY) * (1 - Math.exp(-dt * 18));
+  ruangan.langkah();
+  lantaiY += (ruangan.tinggi(player.x, player.z, ruangan.tingkat) - lantaiY) * (1 - Math.exp(-dt * 18));
   if (charObj) {
     charObj.position.set(player.x, lantaiY, player.z);
     charObj.rotation.y = player.dir;
@@ -2480,7 +2521,7 @@ function tick() {
 }
 
 // ---------- mulai ----------
-ruangan = window.buatRuangan(THREE, { L: () => L, player, grup: id => bGroups[id], ringan: isTouch,
+ruangan = window.buatRuangan(THREE, { L: () => L, player, grup: id => bGroups[id], ringan: isTouch, kompleks: KOMPLEKS, get menyunting() { return editing; }, boleh: bolehMasuk, marhalah: marhalahBoleh, pesan: t => toast(t),
   hangatkan(g) { try { g.traverse(o => { const m = o.material; if (m && m.map && renderer.initTexture) renderer.initTexture(m.map); }); if (renderer.compile) renderer.compile(g, camera, scene); } catch (e) { /* hanya persiapan */ } } });
 buildBase();
 buildAll();
@@ -2499,11 +2540,13 @@ window.SQ = Object.freeze({
   THREE, scene, camera, player, labelBox, L, TYPES, isTouch,
   get charObj() { return charObj; }, set charObj(v) { charObj = v; },
   get mode() { return mode; }, get pov() { return pov; }, get editing() { return editing; },
+  /** Peran dari server, misalnya 'mudir': menentukan pintu yang boleh dibuka. */
+  aturPeran(p, sisi, dunia) { peran = String(p || ''); if (sisi === undefined && dunia === undefined) return; if (sisi === sisiPemain && dunia === duniaPemain) return; sisiPemain = sisi || ''; duniaPemain = dunia || ''; rebuildColliders(); },
   makeChar, setChar, tokoh, addRing, mat, mesh, box, cyl, nearest, openModal, closeModal, el, toast,
   applySnapshot, rebuildEverything, fullLayout, endEdit, histInit, setMode, focusOn,
   // Untuk bangun.js: isi peta di layar sebagai teks, menyimpannya di perangkat, dan apakah peta ini dimuat dari simpanan.
   /** Tinggi lantai di satu titik (teras dan ruangan gedung lebih tinggi dari tanah), dan gedung yang sedang dimasuki pemain. */
-  tinggi: (x, z) => ruangan.tinggi(x, z), get didalam() { return ruangan.di; }, get ruang() { return ruangan.ruang; }, lewatPintu,
+  tinggi: (x, z, l) => ruangan.tinggi(x, z, l), get tingkat() { return ruangan.tingkat; }, get didalam() { return ruangan.di; }, get ruang() { return ruangan.ruang; }, lewatPintu,
   snapshot, save, get hasSaved() { return hasSaved; },
   // Bagian hari di peta: { nama, jam, lampu, kuat, langit }. `aturWaktu(ms)` memaksa jam tertentu (untuk uji); `aturWaktu(null)` kembali ke jam sekarang.
   get waktu() { return waktuNow; }, aturWaktu(ms) { clockAt = Number.isFinite(ms) ? ms : null; applyLight(); return waktuNow; }

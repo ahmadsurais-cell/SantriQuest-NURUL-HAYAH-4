@@ -130,30 +130,30 @@ def gen_trees():
     return trees
 
 
-# Letak pohon diacak dengan tapak lama Gedung Multimedia (18 x 9 m), supaya pohon lain tidak ikut berpindah saat gedungnya
-# diperluas; pohon yang tertimpa gedung baru lalu dibuang.
-_mm = next(b for b in L["buildings"] if b["id"] == "multimedia")
-_baru = {k: _mm[k] for k in ("x", "z", "w", "d")}
-_mm.update(x=-38, z=40, w=18, d=9)
-# Hal yang sama untuk masjid, halaman depannya, dan jalan di sekitarnya (diperbarui 26 Des 2026).
-_ms = next(b for b in L["buildings"] if b["id"] == "masjid")
-_ms_baru = {k: _ms[k] for k in ("x", "z", "w", "d")}
-_ms.update(x=38, z=44, w=22, d=16)
-_jalan, L["roads"] = L["roads"], copy.deepcopy(LAMA["roads"])
+# Letak pohon diacak dengan tapak lama gedung-gedung yang sudah diperbarui dari video, beserta jalan dan pagar lamanya, supaya
+# pohon lain tidak ikut berpindah; pohon yang tertimpa bangunan atau aset yang baru lalu dibuang.
+_gedung = {b["id"]: b for b in L["buildings"]}
+_baru = {k: {a: _gedung[k][a] for a in ("x", "z", "w", "d", "rot")} for k in LAMA["gedung"]}
+_garis = {k: L[k] for k in ("roads", "fences")}
+for _k, _v in LAMA["gedung"].items():
+    _gedung[_k].update(_v)
+L["roads"], L["fences"] = copy.deepcopy(LAMA["roads"]), copy.deepcopy(LAMA["fences"])
 L["plazas"].insert(0, LAMA["plaza"])
 L["trees"] = gen_trees()
 L["plazas"].pop(0)
-L["roads"] = _jalan
-_ms.update(_ms_baru)
-_mm.update(_baru)
-L["trees"] = [t for t in L["trees"] if abs(t[0] - _mm["x"]) > _mm["d"] / 2 + 2.5 or abs(t[1] - _mm["z"]) > _mm["w"] / 2 + 2.5]
-def _di_halaman(x, z):
-    """Pohon acak yang jatuh di masjid, paving, jalan batu, bak tanaman, atau tanaman halaman."""
-    return any(dist_point_rect(x, z, b["x"], b["z"], b["w"], b["d"], math.radians(b["rot"])) < (2.6 if b["type"] in ("masjid", "bak", "tanaman") else 1.2)
-               for b in [_ms] + L["halaman"])
+L.update(_garis)
+for _k, _v in _baru.items():
+    _gedung[_k].update(_v)
 
 
-L["trees"] = [t for t in L["trees"] if not _di_halaman(t[0], t[1])]
+def _tertimpa(x, z):
+    """Pohon acak yang jatuh di gedung baru, paving, jalan batu, bak tanaman, atau tanaman halaman."""
+    return any(dist_point_rect(x, z, b["x"], b["z"], b["w"], b["d"], math.radians(b["rot"])) < (1.2 if b.get("solid") is False and b["type"] != "gazebo" else 2.6)
+               for b in [_gedung[k] for k in _baru] + L["halaman"]) or any(
+        dist_point_seg(x, z, r["pts"][i], r["pts"][i + 1]) < r["w"] / 2 + 1 for r in L["roads"] for i in range(len(r["pts"]) - 1))
+
+
+L["trees"] = [t for t in L["trees"] if not _tertimpa(t[0], t[1])]
 
 # ---------- ubah ke format versi 4 (semua aset bisa diedit) ----------
 MAPCOL0 = {
@@ -169,6 +169,8 @@ for b in L["buildings"]:
     if b["id"] in MAPCOL0:
         b["mapColor"] = MAPCOL0[b["id"]]
 for i, p in enumerate(L.pop("plazas", [])):
+    if p.get("lama"):
+        continue
     L["buildings"].append({"id": "area_%d" % (i + 1), "name": "Halaman Tanah" if p["kind"] == "tanah" else "Halaman Paving",
                            "type": "area", "kind": p["kind"], "x": p["x"], "z": p["z"], "w": p["w"], "d": p["d"],
                            "h": 0.1, "rot": 0, "solid": False, "label": False, "sure": True})
@@ -432,7 +434,7 @@ print("PNG", size)
 # ---------- HTML satu file ----------
 tpl = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
 three = open(THREE, encoding="utf-8").read()
-karakter = "".join(open(os.path.join(HERE, n), encoding="utf-8").read() for n in ("karakter.js", "tokoh.js", "bentuk.js", "ruangan.js", "aset.js"))
+karakter = "".join(open(os.path.join(HERE, n), encoding="utf-8").read() for n in ("karakter.js", "tokoh.js", "bentuk.js", "ghozaly.js", "pos.js", "ruangan.js", "aset.js", "kompleks.js"))
 html = tpl.replace("/*__THREE__*/", three).replace("/*__KARAKTER__*/", karakter).replace("/*__LAYOUT__*/", json.dumps(L, ensure_ascii=False).replace("<", "\\u003c"))
 outhtml = os.path.join(OUT, "SantriQuest - NURUL HAYAH 4.html")
 # index.html (dipakai website, server game, dan APK) selalu sama persis dengan file bernama lengkap.

@@ -119,6 +119,12 @@ root.gambarBersama = function (THREE) {
   const jb = kanvas(256, 256); { const g = jb.getContext('2d'); g.fillStyle = '#8f8a80'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { const v = 130 + rnd() * 125, x = rnd() * 256, y = rnd() * 256; g.fillStyle = `rgb(${v | 0},${v * 0.96 | 0},${v * 0.88 | 0})`; g.beginPath(); g.arc(x, y, 1.2 + rnd() * 1.8, 0, 7); g.fill(); } for (const x of [0, 128]) for (const y of [0, 128]) { const v = 92 + rnd() * 26; g.fillStyle = `rgb(${v | 0},${v + 1 | 0},${v + 3 | 0})`; g.fillRect(x + 9, y + 9, 110, 110); for (let i = 0; i < 130; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '20,22,26' : '200,204,208'},${rnd() * 0.13})`; g.fillRect(x + 9 + rnd() * 104, y + 9 + rnd() * 106, 2 + rnd() * 8, 1 + rnd() * 4); } } }
   // plafon kayu: 1 ulangan = 1 m, bilah selebar 12,5 cm
   const ky = kanvas(256, 64); { const g = ky.getContext('2d'); for (let i = 0; i < 8; i++) { const v = rnd() * 22; g.fillStyle = `rgb(${134 + v | 0},${84 + v | 0},${54 + v | 0})`; g.fillRect(i * 32, 0, 32, 64); g.fillStyle = '#5b3622'; g.fillRect(i * 32, 0, 4, 64); g.fillStyle = 'rgba(255,220,180,.35)'; g.fillRect(i * 32 + 4, 0, 2, 64); } for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(70,36,18,${rnd() * 0.18})`; g.fillRect(rnd() * 256, rnd() * 64, 1, 8 + rnd() * 30); } }
+  // roster cokelat berpola bulat: 1 ulangan = 25 cm
+  const rs = kanvas(64, 64); { const g = rs.getContext('2d'); g.fillStyle = '#a5683f'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#3a2218'; for (const [x, y] of [[16, 16], [48, 16], [16, 48], [48, 48]]) { g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); } g.fillStyle = '#c48a5c'; for (const [x, y] of [[16, 16], [48, 16], [16, 48], [48, 48]]) { g.fillRect(x - 11, y - 1.5, 22, 3); g.fillRect(x - 1.5, y - 11, 3, 22); } g.strokeStyle = '#6f4227'; g.lineWidth = 2; g.strokeRect(0, 0, 64, 64); }
+  // keramik dinding dan lantai: 1 ulangan = 1,2 m, 4 x 4 petak bernat
+  const kr = kanvas(256, 256); { const g = kr.getContext('2d'); g.fillStyle = '#b9bdbd'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const v = 240 + Math.floor(rnd() * 14), x = k * 64, y = r * 64, d = g.createLinearGradient(x, y, x + 64, y + 64); d.addColorStop(0, `rgb(${v},${v},${v})`); d.addColorStop(1, `rgb(${v - 9},${v - 8},${v - 7})`); g.fillStyle = d; g.fillRect(x + 1.2, y + 1.2, 61.6, 61.6); } }
+  // atap seng bergelombang: 1 ulangan = 1 m
+  const sg = kanvas(128, 32); { const g = sg.getContext('2d'); for (let i = 0; i < 8; i++) { const d = g.createLinearGradient(i * 16, 0, i * 16 + 16, 0); d.addColorStop(0, '#b4babf'); d.addColorStop(0.45, '#f2f5f7'); d.addColorStop(1, '#a2a9ae'); g.fillStyle = d; g.fillRect(i * 16, 0, 16, 32); } }
   // satu lembar 1024 x 512: marmer hitam, dua pita kaligrafi, papan nama, jadwal, air
   const lb = kanvas(1024, 512), W = 1024, H = 512, daerah = (x, y, w, h) => [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H], g = lb.getContext('2d');
   g.fillStyle = '#19181b'; g.fillRect(0, 0, 256, 512); g.lineCap = 'round';
@@ -138,6 +144,7 @@ root.gambarBersama = function (THREE) {
   G = {
     pola: bahan(po), genteng: bahan(gt), batu: bahan(bt), paving: bahan(pv), jalanbatu: bahan(jb), kayu: new THREE.MeshLambertMaterial({ map: teks(ky, true), vertexColors: true, emissive: '#3a2216' }),
     lembar: new THREE.MeshLambertMaterial({ map: teks(lb), vertexColors: true }), padat: new THREE.MeshLambertMaterial({ vertexColors: true }), dinding: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#3a332b' }),
+    roster: bahan(rs), keramik: bahan(kr), seng: bahan(sg),
     marmer: daerah(2, 2, 252, 508), kaligrafi: [daerah(256, 0, 768, 96), daerah(256, 96, 768, 96)], papan: daerah(256, 192, 256, 192), jadwal: daerah(512, 192, 128, 192), piagam: daerah(640, 192, 192, 144)
   };
   return G;

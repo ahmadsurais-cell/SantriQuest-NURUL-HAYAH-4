@@ -427,7 +427,7 @@
       if (bar) { btnList = add(bar, btn('Usulan', proposals)); countPending(); }
     } else if (canPropose()) {
       add(tools, btn('Kirim usulan', proposeDialog, 'gold'), done);
-      if (bar) add(bar, btn('Usulanku', mine));
+      if (bar) add(bar, btn('Usulanku', mine)).id = 'bg-usulan'; // tampil saat Menu dibuka
     }
   }
   // Masuk (lagi) ke dunia dengan peran yang baru saja diubah Mudir: tombol mengikuti peran yang berlaku sekarang.

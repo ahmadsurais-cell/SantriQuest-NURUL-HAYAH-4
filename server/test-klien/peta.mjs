@@ -507,11 +507,14 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), D = R.DENAH.multimedia;
   const ke = (x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.endEdit(); Q.setMode('follow'); ke(0, b.d / 2 + 2); await sleep(400);
-  check(!tombol.hidden && tombol.textContent === 'Masuk Gedung Multimedia' && !Q.didalam, 'tombol masuk muncul di depan pintu: ' + tombol.textContent);
+  check(!tombol.hidden && tombol.textContent === 'Masuk' && tombol.title === 'Masuk Gedung Multimedia' && !Q.didalam, 'tombol masuk muncul di depan pintu: ' + tombol.textContent);
   // Menekan tombol membuat tokoh berjalan melewati pintu: posisinya menyambung, tidak pernah melompat, dan tidak ada layar penutup.
   const luarTampak = () => grup().userData.luar.children.filter(o => o.visible).length;
   const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 450; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
   const j1 = await lewat(); check(j1 > 0.01 && j1 < 1.2, 'masuk dengan berjalan, tanpa melompat: ' + j1.toFixed(2));
+  { const nama = () => A2.$$('#labels .lbl').filter(e => !e.classList.contains('mb-tag')).length, menu = () => w.document.body.classList.contains('menu-buka'); // layar bermain bersih: tanpa nama tempat, menunya terlipat
+    check(!nama() && A2.$('#info').hidden, 'keterangan nama tempat tidak tampil saat bermain: ' + nama()); check(!menu() && A2.$('#menu #b-view') && A2.$('#menu #b-list') && A2.$('#menu #b-pov'), 'tombol peta terlipat di dalam Menu');
+    A2.$('#b-menu').click(); check(menu(), 'tombol Menu membuka pilihannya'); A2.$('#b-menu').click(); check(!menu(), 'tombol Menu menutupnya lagi'); }
   check(Q.didalam === 'multimedia' && Q.ruang === 'Aula Masuk' && A2.$('#info-name').textContent === 'Aula Masuk', 'tombol membawa pemain ke aula: ' + Q.ruang);
   check(luarTampak() === 0 && grup().userData.dalam.visible && tombol.textContent === 'Keluar gedung', 'di dalam, ruangan yang tampil, bukan dinding luar');
   check(Q.nearest()?.id === 'multimedia', 'misi gedung tetap bisa dibuka dari dalam');
@@ -548,7 +551,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   Q.setMode('follow');
   const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
   for (const [nama, x, z] of [['depan', 0, 14.6], ['kanan', 13.4, 1.2], ['kiri', -13.4, 1.2]]) {
-    ke(x, z); await sleep(400); check(!tombol.hidden && tombol.textContent === 'Masuk Masjid NURUL HAYAH 4' && !Q.didalam, `tombol masuk muncul di pintu ${nama}: ` + tombol.textContent);
+    ke(x, z); await sleep(400); check(!tombol.hidden && tombol.title === 'Masuk Masjid NURUL HAYAH 4' && !Q.didalam, `tombol masuk muncul di pintu ${nama}: ` + tombol.textContent);
     const j = await lewat(); check(Q.didalam === 'masjid' && Q.ruang === 'Ruang Salat' && j < 1.2, `masuk masjid lewat pintu ${nama}: ` + [Q.didalam, Q.ruang, j.toFixed(2)]);
     await lewat(); await sleep(500); check(!Q.didalam, `keluar masjid lewat pintu ${nama}`);
   }
@@ -565,6 +568,75 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const taman = Q.L.buildings.filter(x => x.id.startsWith('hm_')); check(taman.length > 50 && taman.every(x => Q.TYPES[x.type] && Q.scene.children.some(o => o.userData.id === x.id && o.children.length)), 'semua aset halaman masjid tergambar sendiri-sendiri: ' + taman.length);
   const asal = Q.snapshot(), semak = taman.find(x => x.type === 'tanaman'), i = Q.L.buildings.indexOf(semak); semak.x += 3; semak.kind = 'yucca'; semak.style = { wall: '#aa3344' }; Q.L.buildings.splice(Q.L.buildings.findIndex(x => x.type === 'bak'), 1); Q.rebuildEverything();
   check(Q.scene.children.find(o => o.userData.id === semak.id)?.position.x === semak.x && i >= 0, 'tanaman bisa dipindah dan diganti jenisnya'); Q.applySnapshot(asal); Q.rebuildEverything(); ke(0, 20); await sleep(300);
+}
+// Kamar mandi dan tempat wudhu: dua gedung kembar berpintu samping, empat bilik tercapai. Al-Ghozaly: dua lantai dengan tangga. Gazebo: panggungnya bisa dijelajahi.
+{
+  const w = A2.w, Q = w.SQ, tombol = A2.$('#b-pintu'), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), cari = id => Q.L.buildings.find(x => x.id === id), grup = id => Q.scene.children.find(o => o.userData.id === id);
+  const ke = (b, x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
+  Q.setMode('follow');
+  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 900; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
+  for (const [id, s, lorong] of [['wudhu', 1, 'Tempat Wudhu'], ['km_masjid', -1, 'Lorong Kamar Mandi']]) {
+    const b = cari(id), D = R.DENAH[s > 0 ? 'kamarmandi' : 'kamarmandi_kiri']; ke(b, s * 5.4, 3.2); await sleep(400);
+    check(!tombol.hidden && tombol.title.startsWith('Masuk ') && !Q.didalam, `tombol masuk muncul di pintu samping ${id}: ` + tombol.textContent);
+    const j = await lewat(); check(Q.didalam === id && Q.ruang === lorong && j < 1.2, `masuk ${id} lewat pintu samping: ` + [Q.didalam, Q.ruang, j.toFixed(2)]);
+    ke(b, -s * 2.15, -1.95); await sleep(400); check(Q.ruang === 'Kamar Mandi 2' && Math.abs(Q.charObj.position.y - 0.18) < 0.05, `pemain berdiri di bilik ${id}: ` + [Q.ruang, Q.charObj.position.y]);
+    await lewat(); await sleep(500); check(!Q.didalam, 'keluar ' + id);
+    const n = {}; D.isi(new Proxy({}, { get: (t, k) => () => { n[k] = (n[k] || 0) + 1; } })); check(n.bilikWC === 4 && n.keran >= 1, `${id}: empat bilik WC dan keran`);
+    for (const k of [0.9, 1, 1.25]) {
+      const g = { ...b, w: D.w * k, d: D.d * k }, H = R.halangan(g), q = 0.05, bebas = (x, z) => H.every(h => Math.abs(x - h.dx) >= h.w / 2 + h.r || Math.abs(z - h.dz) >= h.d / 2 + h.r), awal = [Math.round(s * (g.w / 2 + 0.9) / q), Math.round(3.2 * k / q)], lihat = new Set([awal.join()]), antre = [awal], sampai = new Set();
+      while (antre.length) for (const [i, l] of [antre.pop()]) for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = [i + a, l + c], x = t[0] * q, z = t[1] * q; if (Math.abs(x) > g.w / 2 + 1 || Math.abs(z) > g.d / 2 - 0.1 || x * s < -g.w / 2 || lihat.has(t.join()) || !bebas(x, z)) continue; lihat.add(t.join()); antre.push(t); const r = D.ruang.find(([, x0, x1, z0, z1]) => x / k >= x0 && x / k < x1 && z / k >= z0 && z / k < z1); if (r) sampai.add(r[0]); }
+      check(sampai.size === 5, `${id}: lorong dan empat bilik tercapai (ukuran ${k}): ` + [...sampai].join());
+    }
+  }
+  // Marhalah Al Ghozaly: dua lantai yang tersambung tangga; apartemen Mudir hanya untuk Mudir.
+  const gh = cari('ghozaly'), gz = cari('gazebo'), atap = id => grup(id).userData.naungan.benda[1], DG = R.DENAH.ghozaly, y = () => Q.charObj.position.y, tampak = k => grup('ghozaly').userData.luar.children.some(o => o.userData.kel === k && o.visible);
+  ke(gh, 1, 4.2); await sleep(1500); check(Q.didalam === 'ghozaly' && Q.ruang === 'Teras Al-Ghozaly' && Math.abs(y() - 0.45) < 0.05 && ![0, 1, 2, 3].some(tampak), 'pemain berdiri di teras Al-Ghozaly; dinding depan, lantai dua, dan atapnya terbuka: ' + [Q.ruang, y()]);
+  for (const [nama, x, z] of [['Ruang Makan', -6.4, -0.1], ['Asrama Al-Ghozaly 1', 10.8, -1.2], ['Kamar Mandi Al-Ghozaly Bawah', -11.2, 0], ['Kamar Mandi Al-Ghozaly Bawah', -13.4, -2.4]]) { ke(gh, x, z); await sleep(250); check(Q.ruang === nama && !Q.tingkat, 'ruang lantai bawah: ' + [nama, Q.ruang]); }
+  ke(gh, 4.6, 3.4); await sleep(500); check(tombol.textContent === 'Naik ke lantai 2', 'tombol naik muncul di depan tangga: ' + tombol.textContent);
+  const naik = await lewat(); await sleep(500); check(Q.tingkat === 1 && Math.abs(y() - 3.95) < 0.05 && naik < 1.2, 'naik ke lantai atas dengan berjalan di tangga: ' + [Q.tingkat, y(), naik.toFixed(2)]);
+  check(tampak(0) && tampak(1) && !tampak(2) && !tampak(3), 'di lantai atas, lantai bawah tampak dari luar dan atapnya terbuka');
+  for (const [nama, x, z] of [['Asrama Al-Ghozaly 2', 10, -0.2], ['Asrama Al-Ghozaly 3', -6, 0.4], ['Kamar Mandi Al-Ghozaly Atas', -11.2, 0.5], ['Kamar Mandi Al-Ghozaly Atas', -13.4, -2.4], ['Balkon Al-Ghozaly', -4, 4]]) { ke(gh, x, z); await sleep(250); check(Q.ruang === nama && Q.tingkat === 1 && Math.abs(y() - 3.95) < 0.05, 'ruang lantai atas: ' + [nama, Q.ruang, y()]); }
+  // Ruangan pribadi: pintunya hanya terbuka untuk peran yang boleh masuk.
+  const cobaMasuk = async (x, z0, z1, x1 = x) => { ke(gh, x, z0); await sleep(300); Q.player.target = { x: gh.x + x1, z: gh.z + z1 }; for (let i = 0; i < 160 && Q.player.target; i++) await sleep(16); await sleep(200); return Q.ruang; }, posisiZ = () => Q.player.z - gh.z;
+  for (const [p, boleh] of [['santri', false], ['ospen', false], ['asatidz', true], ['mudir', true]]) { Q.aturPeran(p); const r = await cobaMasuk(-3.6, -1.42, -1.42, -1); check(r === (boleh ? 'Ruang Ustadz' : 'Asrama Al-Ghozaly 3'), `pintu Ruang Ustadz di dalam Asrama 3 ${boleh ? 'terbuka' : 'tertutup'} untuk ${p}: ` + r); }
+  Q.aturPeran('santri');
+  ke(gh, 6.4, 1.9); await sleep(500); check(tombol.textContent === 'Turun ke lantai 1', 'tombol turun muncul di dekat tangga: ' + tombol.textContent);
+  const turun = await lewat(); await sleep(500); check(Q.tingkat === 0 && Math.abs(y() - 0.45) < 0.05 && turun < 1.2, 'turun lagi lewat tangga: ' + [Q.tingkat, y(), turun.toFixed(2)]);
+  for (const [p, boleh] of [['santri', false], ['asatidz', false], ['mudir', true]]) { Q.aturPeran(p); const r = await cobaMasuk(6.45, 3.4, 0.3); check((r === 'Bawah Tangga Mudir') === boleh && posisiZ() > 2.35 !== boleh, `ruang di bawah tangga ${boleh ? 'terbuka' : 'tertutup'} untuk ${p}: ` + [r, posisiZ().toFixed(2)]); }
+  const khusus = await cobaMasuk(6.35, -0.3, -2); check(khusus === 'Ruang Tamu Mudir', "Mudir 'Aam bisa masuk apartemennya: " + khusus);
+  const kolong = await cobaMasuk(6.5, -0.45, -0.45, 4.4); check(kolong === 'Bawah Tangga Mudir' && !Q.tingkat && Math.abs(y() - 0.45) < 0.05 && Q.player.x - gh.x < 4.9, 'Mudir bisa masuk ke rongga di bawah tangga: ' + [kolong, Q.tingkat, (Q.player.x - gh.x).toFixed(2)]);
+  const dapur = await cobaMasuk(0.85, -7.6, -10.6); check(!Q.didalam && posisiZ() < -10, 'Mudir keluar lewat pintu belakang di kiri dapur: ' + [dapur, posisiZ().toFixed(2)]);
+  const balik = await cobaMasuk(0.85, -10.6, -7.4); check(balik === 'Dapur Mudir', 'Mudir masuk lagi lewat pintu belakang: ' + balik);
+  Q.aturPeran('santri'); await cobaMasuk(0.85, -10.6, -7.4); check(!Q.didalam && posisiZ() < -8.7 && (tombol.hidden || !/Ghozaly/.test(tombol.textContent)), 'pintu belakang tertutup untuk pemain biasa: ' + posisiZ().toFixed(2));
+  const biasa = await cobaMasuk(6.35, -0.3, -2); check(biasa !== 'Ruang Tamu Mudir' && posisiZ() > -0.95, 'pemain biasa tertahan di pintu apartemen Mudir: ' + [biasa, posisiZ().toFixed(2)]);
+  // Dunia putra dan putri terpisah: marhalah putra tertutup bagi pemain putri atau di dunia putri.
+  for (const [sisi, dunia, boleh] of [['P', 'P', false], ['P', 'L', false], ['L', 'P', false], ['L', 'L', true]]) {
+    Q.aturPeran('asatidz', sisi, dunia); ke(gh, 1, 9); await sleep(400); Q.player.target = { x: gh.x + 1, z: gh.z + 3.6 }; for (let i = 0; i < 160 && Q.player.target; i++) await sleep(16); await sleep(200);
+    check((Q.didalam === 'ghozaly') === boleh && posisiZ() > 5.5 !== boleh, `Marhalah Al-Ghozaly ${boleh ? 'terbuka' : 'tertutup'} untuk pemain ${sisi} di dunia ${dunia}: ` + [Q.didalam, posisiZ().toFixed(2)]);
+  }
+  Q.aturPeran('santri', 'L', 'L');
+  // Dua pemain: Mudir naik ke lantai atas, pemain di lantai bawah tidak melihatnya melayang; perannya dari server membuka apartemen.
+  {
+    const W = M.w.SQ, bm = W.L.buildings.find(x => x.id === 'ghozaly'), kini = () => Q.scene.children.find(o => o.userData && o.userData.role === 'mudir'), taruh = async (x, z) => { Object.assign(W.player, { x: bm.x + x, z: bm.z + z, target: null }); await sleep(700); };
+    W.endEdit(); W.setMode('follow'); ke(gh, -3, 4); await taruh(4.6, 3.2); check(kini()?.visible && Math.abs(kini().position.y - 0.45) < 0.1, 'Mudir di teras terlihat oleh pemain lain: ' + kini()?.position.y);
+    await taruh(4.6, 1); await taruh(6.5, 0.95); await taruh(0, 4); check(W.tingkat === 1 && kini() && !kini().visible, 'Mudir di lantai atas tidak tampak dari lantai bawah yang sedang dibuka: ' + W.tingkat);
+    ke(gh, 20, 9); await sleep(900); check(kini()?.visible && Math.abs(kini().position.y - 3.95) < 0.1, 'dari luar, Mudir terlihat berdiri di balkon: ' + kini()?.position.y);
+    await taruh(6.5, 0.4); await taruh(4.6, 2.9); await taruh(6.35, -0.3); W.player.target = { x: bm.x + 6.35, z: bm.z - 2.6 }; for (let i = 0; i < 120 && W.player.target; i++) await sleep(16); await sleep(200); check(W.ruang === 'Ruang Tamu Mudir', 'peran Mudir dari server membuka pintu apartemennya: ' + [W.ruang, W.tingkat]); await taruh(20, 9);
+  }
+  for (const k of [0.9, 1, 1.25]) for (const boleh of [[], ['ustadz'], ['mudir', 'ustadz']]) { // semua ruangan di kedua lantai tercapai dari teras dengan berjalan kaki
+    const g = { ...gh, w: DG.w * k, d: DG.d * k }, q = 0.1, H = [0, 1, 2].map(l => R.halangan(g).filter(h => (h.lt || 0) === l && !boleh.includes(h.khusus))), bebas = (l, x, z) => H[l].every(h => Math.abs(x - h.dx) >= h.w / 2 + h.r || Math.abs(z - h.dz) >= h.d / 2 + h.r), awal = [Math.round(5.5 * k / q), Math.round(4 * k / q), 0], lihat = new Set([awal.join()]), antre = [awal], sampai = new Set(), bilik = new Set(); let bocor = false;
+    while (antre.length) { const [i, j, l] = antre.pop(); for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = (i + a) * q, z = (j + c) * q; if (Math.abs(x) > g.w / 2 + 0.6 || z > g.d / 2 + 0.6 || z < -g.d / 2 - 3.7 * k || !bebas(l, x, z)) continue; if (l && (Math.abs(x) > g.w / 2 || Math.abs(z) > g.d / 2)) bocor = true; const m = DG.pindahTingkat(l, x / k, z / k), n = [i + a, j + c, m]; if (lihat.has(n.join())) continue; lihat.add(n.join()); antre.push(n); const r = m !== 2 && (m === 1 ? DG.atas : DG).ruang.find(([, x0, x1, z0, z1]) => x / k >= x0 && x / k < x1 && z / k >= z0 && z / k < z1); if (r) sampai.add(r[0]); if (m !== 2 && x / k < -12.9 && z / k < 2.4 && z / k > -5.3) bilik.add(m + ':' + Math.floor((z / k + 5.5) / 2.025)); } }
+    const semua = [...DG.ruang, ...DG.atas.ruang].map(r => r[0]), tertutup = n => (/Mudir/.test(n) && !boleh.includes('mudir')) || (/Ustadz/.test(n) && !boleh.includes('ustadz')), kurang = semua.filter(n => !tertutup(n) && !sampai.has(n)), tembus = semua.filter(n => tertutup(n) && sampai.has(n));
+    check(!kurang.length && !tembus.length && !bocor && bilik.size === 8, `kedua lantai Al-Ghozaly tercapai (ukuran ${k}, boleh masuk: ${boleh.join(' dan ') || 'tidak ada'}): ` + [kurang.join(), tembus.join(), bocor, bilik.size]);
+  }
+  // Pos Security: satu ruangan jaga berpintu samping.
+  { const ps = cari('pos'), DP = R.DENAH.pos; ke(ps, -4.2, -1.05); await sleep(500); check(tombol.title === 'Masuk Pos Security', 'tombol masuk muncul di pintu Pos Security: ' + tombol.textContent); const j = await lewat(); check(Q.didalam === 'pos' && Math.abs(y() - 0.16) < 0.05 && j < 1.2, 'masuk Pos Security: ' + [Q.didalam, y(), j.toFixed(2)]); await lewat(); await sleep(400); check(!Q.didalam, 'keluar Pos Security');
+    const H = R.halangan({ ...ps, w: DP.w, d: DP.d }); check([[0.4, 0], [-1.2, -0.6], [0.9, 0.9]].every(([x, z]) => H.every(h => Math.abs(x - h.dx) >= h.w / 2 + h.r || Math.abs(z - h.dz) >= h.d / 2 + h.r)), 'lantai Pos Security cukup lega untuk berjalan'); }
+  ke(gz, 3, 0); await sleep(1500); check(Math.abs(y() - 0.42) < 0.05 && atap('gazebo').every(o => !o.visible) && [0, 1, 2, 3].every(tampak), 'pemain berdiri di panggung gazebo dan atapnya memudar: ' + y());
+  const motor = Q.L.buildings.filter(x => x.type === 'motor'), sekitar = Q.L.buildings.filter(x => x.id.startsWith('gz_')); check(motor.length === 3 && motor.every(m => Math.abs(grup(m.id).position.y - 0.1) < 0.02), 'tiga motor berdiri di lantai semen gazebo');
+  check(sekitar.length > 35 && sekitar.every(x => Q.TYPES[x.type] && grup(x.id)?.children.length), 'semua aset di sekitarnya tergambar sendiri-sendiri: ' + sekitar.length);
+  const asal = Q.snapshot(); motor[0].x += 1; motor[0].style = { wall: '#2f62b5' }; cari('wudhu').kind = 'kiri'; Q.L.buildings.splice(Q.L.buildings.findIndex(x => x.type === 'gerobak'), 1); Q.rebuildEverything();
+  check(grup(motor[0].id).position.x === motor[0].x && !Q.L.buildings.some(x => x.type === 'gerobak'), 'aset gazebo bisa digeser, diwarnai, dan dihapus'); Q.applySnapshot(asal); Q.rebuildEverything(); ke(cari('masjid'), 0, 20); await sleep(300);
 }
 for (const [n, x] of [['santri', A], ['santri setelah muat ulang', A2], ['mudir', M], ['mudir kedua', U], ['ospen', O], ['santri putri', N], ['tamu', G]]) check(!x.errors.length, `tanpa galat skrip (${n}): ${x.errors.slice(0, 3).join(' | ')}`);
 console.log(`lolos ${ok}, gagal ${bad}`);

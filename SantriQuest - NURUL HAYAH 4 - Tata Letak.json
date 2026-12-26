@@ -37,14 +37,14 @@
    "name": "Pos Security",
    "type": "pos",
    "sure": true,
-   "src": "foto Pos Security",
+   "src": "video Pos Security 26 Des 2026",
    "x": 10,
    "z": 68,
    "w": 5,
    "d": 4.5,
    "h": 3.2,
    "rot": 90,
-   "desc": "Pos jaga putih berdinding bawah biru tua, ada bangku di depannya.",
+   "desc": "Pos jaga panel bergaris, atas putih dan bawah biru kelabu, beratap seng. Kaca loketnya bertulisan POS SECURITY, pintunya di sisi utara.",
    "no": 2,
    "mapColor": "#3B4A8A"
   },
@@ -67,42 +67,34 @@
   {
    "id": "km_masjid",
    "name": "Kamar Mandi Masjid",
-   "type": "rumah",
+   "type": "kamarmandi",
+   "kind": "kiri",
    "sure": true,
-   "src": "foto Kamar Mandi Masjid",
-   "x": 21,
-   "z": 64,
-   "w": 8,
-   "d": 6.5,
-   "h": 3.2,
-   "rot": 90,
-   "style": {
-    "roofColor": "#d9736e",
-    "trim": "#e0902a",
-    "roster": true
-   },
-   "desc": "Dua bangunan kecil beratap genteng merah muda dengan lubang angin roster.",
+   "src": "video kamar mandi dan tempat wudhu 26 Des 2026",
+   "x": 31,
+   "z": 66,
+   "w": 7.6,
+   "d": 9,
+   "h": 3,
+   "rot": 180,
+   "desc": "Gedung kamar mandi di sisi timur: empat bilik WC berpintu hitam, tatakan berkeran, dan tong air. Pintunya di sisi timur.",
    "no": 4,
    "mapColor": "#F2A79C"
   },
   {
    "id": "wudhu",
-   "name": "Tempat Wudhu",
-   "type": "rumah",
+   "name": "Tempat Wudhu dan Kamar Mandi",
+   "type": "kamarmandi",
+   "kind": "kanan",
    "sure": true,
-   "src": "foto Tempat Wudhu",
-   "x": 31,
-   "z": 64,
-   "w": 9,
-   "d": 6,
-   "h": 3.2,
+   "src": "video kamar mandi dan tempat wudhu 26 Des 2026",
+   "x": 20.6,
+   "z": 66,
+   "w": 7.6,
+   "d": 9,
+   "h": 3,
    "rot": 180,
-   "style": {
-    "roofColor": "#d9736e",
-    "trim": "#e0902a",
-    "open": true
-   },
-   "desc": "Tempat wudhu terbuka berlantai keramik dengan keran berderet.",
+   "desc": "Gedung kembarannya di sisi barat: deretan keran wudhu di bawah tatakan cokelat dan empat bilik WC. Pintunya di sisi barat.",
    "no": 5,
    "mapColor": "#F2A79C"
   },
@@ -269,27 +261,17 @@
   {
    "id": "ghozaly",
    "name": "Marhalah Al-Ghozaly",
-   "type": "gedung",
+   "type": "ghozaly",
    "sure": true,
    "group": "putra",
-   "src": "foto Al-Ghozaly 1 dan 2, Video 1 0:52-1:32",
-   "x": 62,
-   "z": 8,
-   "w": 34,
+   "src": "video Marhalah Al Ghozaly 26 Des 2026",
+   "x": 56,
+   "z": 17,
+   "w": 30,
    "d": 11,
    "h": 7.4,
-   "rot": 90,
-   "floors": 2,
-   "style": {
-    "wall": "#f6f0e2",
-    "trim": "#e0902a",
-    "roof": "gable",
-    "roofColor": "#8a5a4a",
-    "arch": true,
-    "balcony": true,
-    "pillars": true
-   },
-   "desc": "Asrama Putra 2 lantai, tiang oranye, lengkung, balkon roster, tangga di tengah; kebun pisang di sampingnya.",
+   "rot": 0,
+   "desc": "Asrama Putra 2 lantai bertiang jingga: teras keramik putih, balok bersudut, balkon roster cokelat, dan tangga berpegangan baja.",
    "no": 14,
    "mapColor": "#9FC5E8"
   },
@@ -297,16 +279,17 @@
    "id": "gazebo",
    "name": "Gazebo",
    "type": "gazebo",
+   "kind": "besar",
    "sure": true,
-   "src": "foto Gazebo, Video 3 4:12",
-   "x": 47,
-   "z": -16,
-   "w": 10,
-   "d": 7,
-   "h": 3,
-   "rot": 90,
+   "src": "video Gazebo 26 Des 2026",
+   "x": 33.9,
+   "z": 17,
+   "w": 13,
+   "d": 11,
+   "h": 3.4,
+   "rot": 0,
    "solid": false,
-   "desc": "Kanopi baja putih berlantai keramik, dipakai untuk duduk dan parkir motor.",
+   "desc": "Atap logam lebar di atas rangka baja putih, di ujung barat Al-Ghozaly: panggung keramik untuk duduk dan lantai semen untuk parkir motor.",
    "no": 15,
    "mapColor": "#E6E6E6"
   },
@@ -503,21 +486,6 @@
    "z": -36,
    "w": 4,
    "d": 22,
-   "h": 0.1,
-   "rot": 0,
-   "solid": false,
-   "label": false,
-   "sure": true
-  },
-  {
-   "id": "area_2",
-   "name": "Halaman Paving",
-   "type": "area",
-   "kind": "paving",
-   "x": 47,
-   "z": -16,
-   "w": 10,
-   "d": 7,
    "h": 0.1,
    "rot": 0,
    "solid": false,
@@ -1158,8 +1126,8 @@
    "id": "hm_mejaair_1",
    "name": "Meja Air Minum",
    "type": "mejaair",
-   "x": 41.6,
-   "z": 58.6,
+   "x": 37.0,
+   "z": 61.2,
    "w": 1.3,
    "d": 0.6,
    "h": 0.8,
@@ -1360,6 +1328,646 @@
    "label": false,
    "sure": true,
    "solid": false
+  },
+  {
+   "id": "gz_pavingblok_1",
+   "name": "Paving Depan Al-Ghozaly",
+   "type": "pavingblok",
+   "x": 48.9,
+   "z": 25.4,
+   "w": 44.2,
+   "d": 4.2,
+   "h": 0.1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "style": {
+    "wall": "#77736f"
+   },
+   "solid": false
+  },
+  {
+   "id": "gz_bak_1",
+   "name": "Bak Tanaman Teras",
+   "type": "bak",
+   "x": 52.3,
+   "z": 23.15,
+   "w": 6.8,
+   "d": 0.95,
+   "h": 0.4,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "tanah",
+   "style": {
+    "wall": "#b7b3ab"
+   }
+  },
+  {
+   "id": "gz_tanaman_1",
+   "name": "Pucuk Merah",
+   "type": "tanaman",
+   "x": 50.6,
+   "z": 23.15,
+   "w": 1.7,
+   "d": 1.7,
+   "h": 2.6,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "pucukmerah"
+  },
+  {
+   "id": "gz_tanaman_2",
+   "name": "Palem Kipas",
+   "type": "tanaman",
+   "x": 53.9,
+   "z": 23.15,
+   "w": 1.9,
+   "d": 1.9,
+   "h": 1.9,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "palemkipas"
+  },
+  {
+   "id": "gz_bak_2",
+   "name": "Bak Tanaman Asrama 1",
+   "type": "bak",
+   "x": 69,
+   "z": 23.15,
+   "w": 3.4,
+   "d": 0.95,
+   "h": 0.4,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "tanah",
+   "style": {
+    "wall": "#b7b3ab"
+   }
+  },
+  {
+   "id": "gz_tanaman_3",
+   "name": "Semak Hijau",
+   "type": "tanaman",
+   "x": 69,
+   "z": 23.15,
+   "w": 1.6,
+   "d": 1.6,
+   "h": 1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "semak"
+  },
+  {
+   "id": "gz_pagarroster_1",
+   "name": "Pagar Roster",
+   "type": "pagarroster",
+   "x": 40.85,
+   "z": 24.2,
+   "w": 2.8,
+   "d": 0.3,
+   "h": 1.3,
+   "rot": 90,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_tanaman_4",
+   "name": "Bugenvil",
+   "type": "tanaman",
+   "x": 39.7,
+   "z": 24.4,
+   "w": 2.1,
+   "d": 2.1,
+   "h": 2.2,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "bugenvil"
+  },
+  {
+   "id": "gz_tongsampah_1",
+   "name": "Tempat Sampah",
+   "type": "tongsampah",
+   "x": 55.4,
+   "z": 24.1,
+   "w": 0.6,
+   "d": 0.7,
+   "h": 1.05,
+   "rot": 0,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_sandal_1",
+   "name": "Sandal",
+   "type": "sandal",
+   "x": 60.4,
+   "z": 23.75,
+   "w": 2.4,
+   "d": 0.8,
+   "h": 0.1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "solid": false
+  },
+  {
+   "id": "gz_sandal_2",
+   "name": "Sandal",
+   "type": "sandal",
+   "x": 64.6,
+   "z": 23.75,
+   "w": 2.2,
+   "d": 0.8,
+   "h": 0.1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "solid": false
+  },
+  {
+   "id": "gz_raksepatu_1",
+   "name": "Rak Sepatu",
+   "type": "raksepatu",
+   "x": 66.0,
+   "z": 19.86,
+   "w": 1.3,
+   "d": 0.34,
+   "h": 0.8,
+   "rot": 0,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_raksepatu_2",
+   "name": "Rak Sepatu",
+   "type": "raksepatu",
+   "x": 68.4,
+   "z": 19.86,
+   "w": 1.4,
+   "d": 0.34,
+   "h": 0.8,
+   "rot": 0,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_jemuran_1",
+   "name": "Jemuran",
+   "type": "jemuran",
+   "x": 67.0,
+   "z": 21.4,
+   "w": 1.7,
+   "d": 0.7,
+   "h": 1.4,
+   "rot": 0,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_jemuran_2",
+   "name": "Jemuran",
+   "type": "jemuran",
+   "x": 69.4,
+   "z": 21.4,
+   "w": 1.6,
+   "d": 0.7,
+   "h": 1.4,
+   "rot": 0,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_tanaman_5",
+   "name": "Pisang",
+   "type": "tanaman",
+   "x": 60.5,
+   "z": 31.5,
+   "w": 3.4,
+   "d": 3.4,
+   "h": 3.7,
+   "rot": 78,
+   "label": false,
+   "sure": true,
+   "kind": "pisang"
+  },
+  {
+   "id": "gz_tanaman_6",
+   "name": "Pisang",
+   "type": "tanaman",
+   "x": 65,
+   "z": 34.5,
+   "w": 3.6,
+   "d": 3.6,
+   "h": 3.7,
+   "rot": 245,
+   "label": false,
+   "sure": true,
+   "kind": "pisang"
+  },
+  {
+   "id": "gz_tanaman_7",
+   "name": "Pisang",
+   "type": "tanaman",
+   "x": 70.5,
+   "z": 30.5,
+   "w": 3.2,
+   "d": 3.2,
+   "h": 3.7,
+   "rot": 88,
+   "label": false,
+   "sure": true,
+   "kind": "pisang"
+  },
+  {
+   "id": "gz_tanaman_8",
+   "name": "Pisang",
+   "type": "tanaman",
+   "x": 58.5,
+   "z": 37.5,
+   "w": 3.2,
+   "d": 3.2,
+   "h": 3.7,
+   "rot": 4,
+   "label": false,
+   "sure": true,
+   "kind": "pisang"
+  },
+  {
+   "id": "gz_tanaman_9",
+   "name": "Semak Hijau",
+   "type": "tanaman",
+   "x": 54.2,
+   "z": 30.6,
+   "w": 1.6,
+   "d": 1.6,
+   "h": 1.1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "semak"
+  },
+  {
+   "id": "gz_motor_1",
+   "name": "Sepeda Motor",
+   "type": "motor",
+   "x": 28.7,
+   "z": 16.4,
+   "w": 0.75,
+   "d": 1.9,
+   "h": 1.1,
+   "rot": 168,
+   "label": false,
+   "sure": true,
+   "style": {
+    "wall": "#23262b"
+   }
+  },
+  {
+   "id": "gz_motor_2",
+   "name": "Sepeda Motor",
+   "type": "motor",
+   "x": 29.9,
+   "z": 16.7,
+   "w": 0.75,
+   "d": 1.9,
+   "h": 1.1,
+   "rot": 175,
+   "label": false,
+   "sure": true,
+   "style": {
+    "wall": "#9b2a2c"
+   }
+  },
+  {
+   "id": "gz_motor_3",
+   "name": "Sepeda Motor",
+   "type": "motor",
+   "x": 31.1,
+   "z": 16.5,
+   "w": 0.75,
+   "d": 1.9,
+   "h": 1.1,
+   "rot": 170,
+   "label": false,
+   "sure": true,
+   "style": {
+    "wall": "#e3e6e8"
+   }
+  },
+  {
+   "id": "gz_gerobak_1",
+   "name": "Gerobak Makanan",
+   "type": "gerobak",
+   "x": 38.4,
+   "z": 13.3,
+   "w": 1.5,
+   "d": 0.75,
+   "h": 1.95,
+   "rot": 0,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_raksepatu_3",
+   "name": "Rak Sepatu",
+   "type": "raksepatu",
+   "x": 36.3,
+   "z": 12.35,
+   "w": 1.2,
+   "d": 0.34,
+   "h": 1.1,
+   "rot": 0,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_raksepatu_4",
+   "name": "Rak Sepatu",
+   "type": "raksepatu",
+   "x": 34.8,
+   "z": 12.35,
+   "w": 1.2,
+   "d": 0.34,
+   "h": 1.1,
+   "rot": 0,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_tanaman_10",
+   "name": "Rumpun Bambu",
+   "type": "tanaman",
+   "x": 30.4,
+   "z": 9.9,
+   "w": 3,
+   "d": 3,
+   "h": 6.2,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "bambu"
+  },
+  {
+   "id": "gz_tanaman_11",
+   "name": "Rumpun Bambu",
+   "type": "tanaman",
+   "x": 34.6,
+   "z": 9.8,
+   "w": 3.2,
+   "d": 3.2,
+   "h": 6.8,
+   "rot": 120,
+   "label": false,
+   "sure": true,
+   "kind": "bambu"
+  },
+  {
+   "id": "gz_tanaman_12",
+   "name": "Rumpun Bambu",
+   "type": "tanaman",
+   "x": 38.4,
+   "z": 10,
+   "w": 2.8,
+   "d": 2.8,
+   "h": 5.8,
+   "rot": 240,
+   "label": false,
+   "sure": true,
+   "kind": "bambu"
+  },
+  {
+   "id": "ps_pavingblok_1",
+   "name": "Paving Pos Security",
+   "type": "pavingblok",
+   "x": 9.2,
+   "z": 66.6,
+   "w": 9.6,
+   "d": 9.4,
+   "h": 0.1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "style": {
+    "wall": "#8a8580"
+   },
+   "solid": false
+  },
+  {
+   "id": "ps_bak_2",
+   "name": "Bak Tanaman Pos Security",
+   "type": "bak",
+   "x": 9.6,
+   "z": 62.4,
+   "w": 4.6,
+   "d": 0.9,
+   "h": 0.45,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "tanah",
+   "style": {
+    "wall": "#a8644a"
+   }
+  },
+  {
+   "id": "ps_tanaman_3",
+   "name": "Kembang Sepatu",
+   "type": "tanaman",
+   "x": 8.3,
+   "z": 62.4,
+   "w": 1.6,
+   "d": 1.6,
+   "h": 1.7,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "kembangsepatu"
+  },
+  {
+   "id": "ps_tanaman_4",
+   "name": "Andong Ungu",
+   "type": "tanaman",
+   "x": 9.8,
+   "z": 62.4,
+   "w": 1,
+   "d": 1,
+   "h": 1.5,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "andong"
+  },
+  {
+   "id": "ps_tanaman_5",
+   "name": "Kembang Sepatu",
+   "type": "tanaman",
+   "x": 11.2,
+   "z": 62.4,
+   "w": 1.5,
+   "d": 1.5,
+   "h": 1.5,
+   "rot": 90,
+   "label": false,
+   "sure": true,
+   "kind": "kembangsepatu"
+  },
+  {
+   "id": "gz_pavingblok_2",
+   "name": "Paving Kamar Mandi",
+   "type": "pavingblok",
+   "x": 21.4,
+   "z": 58.9,
+   "w": 13.4,
+   "d": 2.2,
+   "h": 0.1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "solid": false
+  },
+  {
+   "id": "gz_pavingblok_3",
+   "name": "Jalan Paving Tempat Wudhu",
+   "type": "pavingblok",
+   "x": 15.6,
+   "z": 63.6,
+   "w": 1.9,
+   "d": 7.2,
+   "h": 0.1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "solid": false
+  },
+  {
+   "id": "gz_pavingblok_4",
+   "name": "Jalan Paving Kamar Mandi",
+   "type": "pavingblok",
+   "x": 37.1,
+   "z": 64.4,
+   "w": 2.6,
+   "d": 10,
+   "h": 0.1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "solid": false
+  },
+  {
+   "id": "gz_toren_1",
+   "name": "Toren Air",
+   "type": "toren",
+   "x": 25.8,
+   "z": 69.6,
+   "w": 1.8,
+   "d": 1.8,
+   "h": 2.9,
+   "rot": 0,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_tanaman_13",
+   "name": "Tapak Dara",
+   "type": "tanaman",
+   "x": 18.2,
+   "z": 60.6,
+   "w": 1.2,
+   "d": 1.2,
+   "h": 0.9,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "tapakdara"
+  },
+  {
+   "id": "gz_tanaman_14",
+   "name": "Kembang Sepatu",
+   "type": "tanaman",
+   "x": 20.4,
+   "z": 60.6,
+   "w": 1.7,
+   "d": 1.7,
+   "h": 1.7,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "kembangsepatu"
+  },
+  {
+   "id": "gz_tanaman_15",
+   "name": "Semak Hijau",
+   "type": "tanaman",
+   "x": 22.5,
+   "z": 60.6,
+   "w": 1.4,
+   "d": 1.4,
+   "h": 1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "semak"
+  },
+  {
+   "id": "gz_tanaman_16",
+   "name": "Tapak Dara",
+   "type": "tanaman",
+   "x": 28.7,
+   "z": 60.7,
+   "w": 1.3,
+   "d": 1.3,
+   "h": 0.9,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "tapakdara"
+  },
+  {
+   "id": "gz_tanaman_17",
+   "name": "Lidah Mertua",
+   "type": "tanaman",
+   "x": 25.8,
+   "z": 61.2,
+   "w": 1,
+   "d": 1,
+   "h": 0.95,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "kind": "lidahmertua"
+  },
+  {
+   "id": "gz_kursi_1",
+   "name": "Kursi",
+   "type": "kursi",
+   "x": 38.3,
+   "z": 60.9,
+   "w": 0.46,
+   "d": 0.48,
+   "h": 0.9,
+   "rot": 150,
+   "label": false,
+   "sure": true
+  },
+  {
+   "id": "gz_sandal_3",
+   "name": "Sandal",
+   "type": "sandal",
+   "x": 15.6,
+   "z": 61.4,
+   "w": 1.3,
+   "d": 0.8,
+   "h": 0.1,
+   "rot": 0,
+   "label": false,
+   "sure": true,
+   "solid": false
   }
  ],
  "roads": [
@@ -1453,8 +2061,12 @@
      12
     ],
     [
+     28,
+     5.5
+    ],
+    [
      51,
-     12
+     5.5
     ]
    ]
   },
@@ -1464,7 +2076,7 @@
    "pts": [
     [
      51,
-     30
+     5.5
     ],
     [
      51,
@@ -1625,6 +2237,20 @@
      -12
     ]
    ]
+  },
+  {
+   "h": 1.9,
+   "kind": "seng",
+   "pts": [
+    [
+     40.6,
+     61
+    ],
+    [
+     40.6,
+     73.5
+    ]
+   ]
   }
  ],
  "trees": [
@@ -1767,12 +2393,6 @@
    0
   ],
   [
-   36.6,
-   5.1,
-   0.84,
-   0
-  ],
-  [
    -67.0,
    60.7,
    1.0,
@@ -1824,12 +2444,6 @@
    -77.3,
    5.5,
    1.27,
-   0
-  ],
-  [
-   72.1,
-   26.1,
-   0.95,
    0
   ],
   [
@@ -1902,12 +2516,6 @@
    -85.5,
    -78.4,
    0.81,
-   1
-  ],
-  [
-   70.8,
-   11.8,
-   0.92,
    1
   ],
   [
@@ -2049,12 +2657,6 @@
    1
   ],
   [
-   6.8,
-   31.1,
-   1.21,
-   0
-  ],
-  [
    -76.2,
    -74.2,
    1.02,
@@ -2064,12 +2666,6 @@
    34.3,
    -16.9,
    1.18,
-   0
-  ],
-  [
-   43.1,
-   3.6,
-   0.81,
    0
   ],
   [
@@ -2163,22 +2759,10 @@
    0
   ],
   [
-   45.8,
-   26.1,
-   1.33,
-   0
-  ],
-  [
    57.8,
    70.8,
    1.06,
    0
-  ],
-  [
-   31.7,
-   4.1,
-   1.09,
-   1
   ],
   [
    -129.8,

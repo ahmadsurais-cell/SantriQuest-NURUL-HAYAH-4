@@ -91,8 +91,8 @@ export function terrain(layout) {
   for (const b of buildings) {
     const r = (Number.isFinite(b.rot) ? b.rot : 0) * DEG, c = Math.cos(r), s = Math.sin(r), w = size(b.w), d = size(b.d);
     const parts = Array.isArray(b.parts) && b.parts.length && b.parts.every(p => p && [p.dx, p.dz, p.w, p.d].every(Number.isFinite)) ? b.parts : [{ dx: 0, dz: 0, w, d }];
-    // Masjid: karakter tidak naik ke terasnya dan tidak menginjak bak bunga di kaki dindingnya. Tanaman hias: hanya batangnya yang menghalangi.
-    const luar = b.type === 'masjid' ? 2 : 0, batas = b.type === 'tanaman' ? 0.3 : Infinity;
+    // Masjid dan Al-Ghozaly: karakter tidak naik ke terasnya dan tidak menginjak bak tanaman di kakinya. Tanaman hias: hanya batangnya yang menghalangi.
+    const luar = b.type === 'masjid' ? 2 : b.type === 'ghozaly' ? 1.9 : 0, batas = b.type === 'tanaman' ? 0.3 : Infinity;
     if (b.solid !== false && !FLAT.has(b.type)) for (const p of parts) colliders.push({ cx: b.x + p.dx * c - p.dz * s, cz: b.z + p.dx * s + p.dz * c, hw: Math.min(batas, p.w / 2 + luar), hd: Math.min(batas, p.d / 2 + luar), rot: r });
     const text = `${b.id || ''} ${typeof b.name === 'string' ? b.name : ''}`.toLowerCase();
     const place = { id: typeof b.id === 'string' && /^[^#]{1,64}$/.test(b.id) ? b.id : null, kinds: [], x: b.x, z: b.z, w, d, c, s,

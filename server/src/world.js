@@ -7,7 +7,8 @@ import { join } from 'node:path';
 const KEYS = ['title', 'game', 'version', 'status', 'note', 'world', 'spawn', 'buildings', 'roads', 'fences', 'trees', 'plazas', 'banana', 'streets', 'rev'];
 const LIMIT = { buildings: 600, roads: 400, fences: 400, trees: 4000 };
 export const PROPOSABLE = ['gedung', 'rumah', 'mushola', 'pos', 'gudang', 'gazebo', 'tandon', 'papan', 'taman', 'area', 'parkir', 'kolam', 'proyek', 'bendera', 'lampu', 'bangku', 'koperasi', 'ruangmakan',
-  'jalanbatu', 'pavingblok', 'bak', 'tanaman', 'tongsampah', 'kursi', 'mejaair', 'tangga', 'sandal', 'papantegak'];
+  'jalanbatu', 'pavingblok', 'bak', 'tanaman', 'tongsampah', 'kursi', 'mejaair', 'tangga', 'sandal', 'papantegak',
+  'kamarmandi', 'ghozaly', 'motor', 'gerobak', 'raksepatu', 'jemuran', 'toren', 'pagarroster'];
 const MAX_ADD = 12, MAX_LAYOUT = 1_500_000;
 
 const fail = code => { throw Object.assign(new Error(code), { status: 400, code }); };
@@ -115,6 +116,46 @@ function pasangHalamanMasjid(peta, m, repo) {
   peta.trees = (peta.trees || []).filter(t => ![m, ...aset].some(b => kena(b, t[0], t[1], ['masjid', 'bak', 'tanaman'].includes(b.type) ? 2.6 : 1.2)));
 }
 
+/** Letak lama gedung yang dibuat ulang dari video 26 Des 2026: [jenis, x, z, w, d, rot]. */
+const TAPAK_LAMA = { ghozaly: ['gedung', 62, 8, 34, 11, 90], gazebo: ['gazebo', 47, -16, 10, 7, 90], km_masjid: ['rumah', 21, 64, 8, 6.5, 90], wudhu: ['rumah', 31, 64, 9, 6, 180] };
+const JALAN_GHOZALY = [[[24, 12], [51, 12]], [[51, 30], [51, -21.5], [33, -21.5]]];
+/** Memasang gazebo dan Al-Ghozaly yang baru, atau kedua kamar mandi, beserta aset di sekitarnya, bila kedua gedungnya belum diubah Mudir. */
+function pasangSekitar(peta, repo) {
+  const cari = (p, id) => p.buildings.find(b => b && b.id === id), sama = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const asli = id => { const b = cari(peta, id), [t, x, z, w, d, rot] = TAPAK_LAMA[id]; return b && b.type === t && b.x === x && b.z === z && b.w === w && b.d === d && b.rot === rot; };
+  const kena = (b, x, z, jarak) => inside({ ...b, w: (b.w || 4) + jarak * 2, d: (b.d || 4) + jarak * 2 }, x, z), baru = [];
+  for (const [ids, bagian] of [[['ghozaly', 'gazebo'], b => b.z < 50], [['km_masjid', 'wudhu'], b => b.z >= 50]]) {
+    if (!ids.every(asli)) continue;
+    for (const id of ids) { const b = cari(peta, id), r = cari(repo, id); delete b.style; for (const k of ['type', 'kind', 'x', 'z', 'w', 'd', 'h', 'rot', 'desc', 'src']) b[k] = r[k]; delete b.floors; baru.push(b); }
+    if (ids[0] === 'ghozaly') {
+      peta.buildings = peta.buildings.filter(b => !(b.type === 'area' && b.x === 47 && b.z === -16 && b.w === 10 && b.d === 7));
+      JALAN_GHOZALY.forEach((lama, i) => { const r = (peta.roads || []).find(j => sama(j.pts, lama)), g = repo.roads.find(j => (i ? sama(j.pts.at(-1), lama.at(-1)) : j.w === 4 && sama(j.pts[0], lama[0]))); if (r && g) r.pts = g.pts; });
+    } else {
+      const m = cari(peta, 'hm_mejaair_1'), r = cari(repo, 'hm_mejaair_1'); if (m && r && m.x === 41.6 && m.z === 58.6) { m.x = r.x; m.z = r.z; }
+      const f = (repo.fences || []).find(p => p.kind === 'seng' && p.pts[0][0] > 0); if (f && Array.isArray(peta.fences) && peta.fences.length < LIMIT.fences) peta.fences.push(f);
+    }
+    // Aset yang jatuh di atas bangunan buatan Mudir dilewati, begitu juga bila peta sudah hampir penuh.
+    const ada = new Set(peta.buildings.map(b => b.id)), padat = peta.buildings.filter(b => !baru.includes(b) && b.solid !== false && (b.w || 4) * (b.d || 4) > 6 && b.type !== 'lapangan');
+    const aset = repo.buildings.filter(b => b.id.startsWith('gz_') && bagian(b) && !ada.has(b.id) && !padat.some(p => kena(p, b.x, b.z, 0))).slice(0, Math.max(0, LIMIT.buildings - peta.buildings.length));
+    peta.buildings.push(...aset); baru.push(...aset);
+  }
+  if (baru.length) peta.trees = (peta.trees || []).filter(t => !baru.some(b => kena(b, t[0], t[1], b.solid === false && b.type !== 'gazebo' ? 1.2 : 2.6)));
+  return baru.length > 0;
+}
+
+/** Pos Security: keterangannya diperbarui dan aset di sekitarnya (id berawalan ps_) dipasang, bila posnya belum dipindah Mudir. Bentuk barunya digambar peta sendiri. */
+function pasangPos(peta, repo) {
+  const pos = peta.buildings.find(b => b && b.id === 'pos'), r = repo.buildings.find(b => b.id === 'pos');
+  if (!pos || pos.type !== 'pos' || pos.desc === r.desc || ['x', 'z', 'w', 'd', 'rot'].some(k => pos[k] !== r[k])) return false;
+  Object.assign(pos, { desc: r.desc, src: r.src });
+  const kena = (b, x, z, jarak) => inside({ ...b, w: (b.w || 4) + jarak * 2, d: (b.d || 4) + jarak * 2 }, x, z), ada = new Set(peta.buildings.map(b => b.id));
+  const padat = peta.buildings.filter(b => b !== pos && b.solid !== false && (b.w || 4) * (b.d || 4) > 6 && b.type !== 'lapangan');
+  const aset = repo.buildings.filter(b => b.id.startsWith('ps_') && !ada.has(b.id) && !padat.some(p => kena(p, b.x, b.z, 0))).slice(0, Math.max(0, LIMIT.buildings - peta.buildings.length));
+  peta.buildings.push(...aset);
+  peta.trees = (peta.trees || []).filter(t => ![pos, ...aset].some(b => kena(b, t[0], t[1], b.solid === false ? 0.6 : 1.6)));
+  return true;
+}
+
 export function createWorld(db, root) {
   const sql = db.raw;
   sql.exec(`
@@ -156,6 +197,17 @@ export function createWorld(db, root) {
       pasangHalamanMasjid(peta, m, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')));
       q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
     }
+  }
+  // Gazebo, Marhalah Al-Ghozaly, serta kamar mandi dan tempat wudhu juga dibuat ulang sesuai videonya, dengan cara yang sama.
+  {
+    const CAT = 'Gazebo, Al-Ghozaly, dan kamar mandi diperbarui sesuai video', peta = JSON.parse(q.latest.get().layout);
+    if (Array.isArray(peta.buildings) && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)
+      && pasangSekitar(peta, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')))) q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
+  }
+  {
+    const CAT = 'Pos Security diperbarui sesuai video', peta = JSON.parse(q.latest.get().layout);
+    if (Array.isArray(peta.buildings) && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)
+      && pasangPos(peta, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')))) q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
   }
 
   const current = () => { const r = q.latest.get(); return { rev: r.rev, layout: JSON.parse(r.layout), at: r.at }; };

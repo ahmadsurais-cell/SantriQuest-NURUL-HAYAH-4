@@ -8,7 +8,7 @@
   const ROLE_COL = { mudir: '#8a5a00', asatidz: '#0E7A4F', ospen: '#2a5d8a', pegawai: '#5b5b5b', santri: '#3d7a3d', tamu: '#777' };
   const css = document.createElement('style');
   css.textContent = `
-  #mb{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 62px);width:min(300px,64vw);z-index:5;font-size:12.5px}
+  #mb{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 48px);width:min(300px,64vw);z-index:5;font-size:12.5px}
   #mb .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   #mb .pill{background:rgba(255,255,255,.92);border-radius:999px;padding:5px 10px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:600;color:#123326}
   #mb .pill a{color:#0E7A4F}
@@ -29,7 +29,8 @@
   .lbl.mb-tag{font-size:11px;padding:2px 7px;border-width:1px}
   .lbl.mb-tag.mb-bot{background:rgba(70,70,70,.55)!important;border-color:transparent;font-weight:600;font-size:10.5px}
   .mb-say{position:absolute;left:0;top:0;max-width:200px;white-space:normal;background:#fff;color:#1b1b1b;font-size:12px;padding:5px 9px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.25);transform:translate(-50%,-100%)}
-  body.mb-on #b-char{display:none!important}`;
+  body.mb-on #b-char{display:none!important}
+  body:not(.menu-buka) #mb-lobi,body:not(.menu-buka) #mb-world,body:not(.menu-buka) #mq-prestasi,body:not(.menu-buka) #bg-usulan{display:none}`;
   document.head.appendChild(css);
 
   const box = document.createElement('div');
@@ -102,7 +103,7 @@
     tag.className = p.bot ? 'lbl mb-tag mb-bot' : 'lbl mb-tag'; tag.textContent = p.bot ? '◦ ' + p.name : p.name;
     tag.style.background = ROLE_COL[p.role] || '#555'; tag.title = p.bot ? `${p.roleLabel} · sedang tidak bermain` : p.roleLabel;
     labelBox.appendChild(tag);
-    const o = { p, obj, tag, bubble: null, bubbleT: 0, x: p.x, z: p.z, d: p.d || 0, tx: p.x, tz: p.z, td: p.d || 0, m: 0, walk: 0 };
+    const o = { p, obj, tag, bubble: null, bubbleT: 0, x: p.x, z: p.z, d: p.d || 0, tx: p.x, tz: p.z, td: p.d || 0, m: 0, l: p.l || 0, walk: 0 };
     others.set(p.id, o);
     return o;
   }
@@ -157,7 +158,7 @@
       dispatchEvent(new CustomEvent('sq:pesan', { detail: m }));
       if (m.t === 'layout' || m.t === 'usulan') return;
       if (m.t === 'halo') {
-        me = m.saya; RANK = m.tingkat || {}; clearOthers(); log.textContent = '';
+        me = m.saya; S.aturPeran?.(me.role, me.side || '', world || ''); RANK = m.tingkat || {}; clearOthers(); log.textContent = '';
         if (!S.charObj || S.charObj.userData.role !== me.role) {
           if (S.charObj) { scene.remove(S.charObj); buang(S.charObj); }
           const own = build(me.role, me.side === 'P', me.avatar); own.userData.role = me.role; scene.add(own);
@@ -180,7 +181,7 @@
       else if (m.t === 'ubah') { dropOther(m.p.id); makeOther(m.p); }   // pemain yang sama masuk lagi, mungkin dengan peran atau avatar baru
       else if (m.t === 'keluar') { const o = others.get(m.id); if (o && !o.p.bot) sys(`${o.p.name} keluar.`); dropOther(m.id); }
       else if (m.t === 'posisi') {
-        for (const [id, x, z, d, mv] of m.d) { const o = others.get(id); if (o) { o.tx = x; o.tz = z; o.td = d; o.m = mv; } }
+        for (const [id, x, z, d, mv, l] of m.d) { const o = others.get(id); if (o) { o.tx = x; o.tz = z; o.td = d; o.m = mv; o.l = l || 0; } }
       } else if (m.t === 'obrol') chatLine(m);
       else if (m.t === 'hapus') { for (const p of log.querySelectorAll('p')) if (p.dataset.id == m.id && p.dataset.at == m.at) { p.textContent = '(pesan dihapus moderator)'; p.className = 'sys'; } }
       else if (m.t === 'laporan') {
@@ -267,7 +268,7 @@
   });
 
   // Kirim posisi sendiri sekitar 8 kali sedetik, hanya bila berubah.
-  let last = { x: 0, z: 0, d: 0, m: 0 }, sendT = 0, prev = performance.now();
+  let last = { x: 0, z: 0, d: 0, m: 0, l: 0 }, sendT = 0, prev = performance.now();
   const v = new THREE.Vector3();
   function place(el, x, y, z, w, h) {
     v.set(x, y, z).project(camera);
@@ -279,11 +280,11 @@
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (ws && ws.readyState === 1 && (sendT += dt) > 0.12) {
       sendT = 0;
-      const m = player.speed > 0.1 ? 1 : 0;
-      if (Math.abs(player.x - last.x) > 0.03 || Math.abs(player.z - last.z) > 0.03 || Math.abs(player.dir - last.d) > 0.05 || m !== last.m) {
-        last = { x: player.x, z: player.z, d: player.dir, m };
+      const m = player.speed > 0.1 ? 1 : 0, l = S.tingkat || 0;
+      if (Math.abs(player.x - last.x) > 0.03 || Math.abs(player.z - last.z) > 0.03 || Math.abs(player.dir - last.d) > 0.05 || m !== last.m || l !== last.l) {
+        last = { x: player.x, z: player.z, d: player.dir, m, l };
         // Arah dikirim dalam rentang -π sampai π, berapa kali pun tokoh sudah berputar.
-        send({ t: 'gerak', x: +player.x.toFixed(2), z: +player.z.toFixed(2), d: +Math.atan2(Math.sin(player.dir), Math.cos(player.dir)).toFixed(3), m });
+        send({ t: 'gerak', x: +player.x.toFixed(2), z: +player.z.toFixed(2), d: +Math.atan2(Math.sin(player.dir), Math.cos(player.dir)).toFixed(3), m, l });
       }
     }
     const w = innerWidth, h = innerHeight, k = 1 - Math.exp(-dt * 10);
@@ -295,7 +296,9 @@
       if (moving) o.walk += dt * 10;
       const sp = moving ? 1 : 0;
       o.laju = (o.laju || 0) + (sp - (o.laju || 0)) * k;
-      const y = S.tinggi ? S.tinggi(o.x, o.z) : 0;   // teras dan lantai gedung lebih tinggi dari tanah
+      const y = S.tinggi ? S.tinggi(o.x, o.z, o.l) : 0;   // teras dan lantai gedung lebih tinggi dari tanah
+      // Pemain di lantai bawah tidak melihat orang yang ada di lantai atas gedung yang sama, karena lantai atasnya sedang dibuka.
+      const lain = o.l === 1 && !S.tingkat && !!S.didalam && S.mode === 'follow'; if (o.obj.visible === lain) { o.obj.visible = !lain; o.tag.style.visibility = lain ? 'hidden' : ''; }
       o.obj.position.set(o.x, y, o.z); o.obj.rotation.y = o.d;
       o.obj.userData.gerak(o.walk, o.laju, dt, Math.hypot(o.x - camera.position.x, o.z - camera.position.z));
       place(o.tag, o.x, 2.9 + y, o.z, w, h);
