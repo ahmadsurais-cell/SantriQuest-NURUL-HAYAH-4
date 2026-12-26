@@ -32,6 +32,8 @@ export function loadConfig(env = process.env) {
     root,
     // Setengah hari: cukup untuk memuat ulang dan menyambung lagi selama bermain. Membuka game selalu lewat layar masuk Carios.
     sessionDays: number('SESSION_DAYS', 0.5, v => Number.isFinite(v) && v > 0 && v <= 3650),
+    // Hari sekolah (0 = Ahad … 6 = Sabtu): hadiah kerja pondok berhenti pada jam sekolah. Kosongkan dengan "-" saat libur panjang.
+    hariSekolah: env.HARI_SEKOLAH === '-' ? [] : (env.HARI_SEKOLAH || '1,2,3,4,5,6').split(',').map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6),
     // Hapus otomatis data pemain yang tidak masuk selama sekian hari (0 = tidak pernah).
     retentionDays: number('DATA_RETENTION_DAYS', 0, v => Number.isFinite(v) && v >= 0),
     // Karakter pemain yang sedang tidak bermain: paling banyak sekian per dunia (0 = dimatikan), dari yang masuk dalam sekian hari terakhir.

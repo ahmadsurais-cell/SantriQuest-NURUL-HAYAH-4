@@ -50,6 +50,7 @@
   let me = null, world = null, ws = null, wait = 1000, unread = 0, stopped = false;
   let retryT = 0, round = 0, RANK = {};
   const others = new Map();
+  if (S.kait) Object.assign(S.kait, { orang: others, kirim(m) { posisi(); send(m); } });   // letak terbaru dikirim lebih dulu, supaya server menilai aksi dari tempat pemain sekarang
   const WORLD = { L: 'Dunia Putra', P: 'Dunia Putri' };
 
   function line(cls, parts) {
@@ -276,16 +277,19 @@
     el.style.display = show ? 'block' : 'none';
     if (show) el.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
   }
+  /** Mengirim letak sendiri bila berubah sejak kiriman terakhir. */
+  function posisi() {
+    const m = player.speed > 0.1 ? 1 : 0, l = S.tingkat || 0;
+    if (Math.abs(player.x - last.x) > 0.03 || Math.abs(player.z - last.z) > 0.03 || Math.abs(player.dir - last.d) > 0.05 || m !== last.m || l !== last.l) {
+      last = { x: player.x, z: player.z, d: player.dir, m, l };
+      // Arah dikirim dalam rentang -π sampai π, berapa kali pun tokoh sudah berputar.
+      send({ t: 'gerak', x: +player.x.toFixed(2), z: +player.z.toFixed(2), d: +Math.atan2(Math.sin(player.dir), Math.cos(player.dir)).toFixed(3), m, l, ...(m && S.berlari && { r: 1 }) });
+    }
+  }
   function frameLoop(now) {
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (ws && ws.readyState === 1 && (sendT += dt) > 0.12) {
-      sendT = 0;
-      const m = player.speed > 0.1 ? 1 : 0, l = S.tingkat || 0;
-      if (Math.abs(player.x - last.x) > 0.03 || Math.abs(player.z - last.z) > 0.03 || Math.abs(player.dir - last.d) > 0.05 || m !== last.m || l !== last.l) {
-        last = { x: player.x, z: player.z, d: player.dir, m, l };
-        // Arah dikirim dalam rentang -π sampai π, berapa kali pun tokoh sudah berputar.
-        send({ t: 'gerak', x: +player.x.toFixed(2), z: +player.z.toFixed(2), d: +Math.atan2(Math.sin(player.dir), Math.cos(player.dir)).toFixed(3), m, l });
-      }
+      sendT = 0; posisi();
     }
     const w = innerWidth, h = innerHeight, k = 1 - Math.exp(-dt * 10);
     for (const o of others.values()) {

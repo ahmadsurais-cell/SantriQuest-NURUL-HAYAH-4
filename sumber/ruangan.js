@@ -539,7 +539,8 @@ root.buatRuangan = function (THREE, A) {
   const berdenah = () => A.L().buildings.filter(denahOf), bisa = () => berdenah().filter(b => !terlarang(b));
 
   const API = {
-    DENAH, get di() { return di; }, get ruang() { return ruang; }, /** Seberapa terbuka gedung di dekat pemain: 0 = tampak luar, 1 = ruangannya tampak penuh. */ get buka() { return terbuka; }, bisa: b => !!denahOf(b) && !terlarang(b),
+    DENAH, /** Gedung yang ruangannya memuat titik itu, atau null. */ dalamDi(x, z) { const b = bisa().find(q => Math.abs(q.x - x) + Math.abs(q.z - z) < q.w + q.d && didalamDenah(denahOf(q), lokal(q, x, z), -0.05)); return b ? b.id : null; },
+    get di() { return di; }, get ruang() { return ruang; }, /** Seberapa terbuka gedung di dekat pemain: 0 = tampak luar, 1 = ruangannya tampak penuh. */ get buka() { return terbuka; }, bisa: b => !!denahOf(b) && !terlarang(b),
     /** Gedung yang tertutup bagi pemain ini menjadi padat sesuai bentuk denahnya, terasnya juga. */
     padat(b) { const D = terlarang(b) && denahOf(b); return D ? bentukOf(D).map(([x0, x1, z0, z1]) => ({ dx: (x0 + x1) / 2 * b.w / D.w, dz: (z0 + z1) / 2 * b.d / D.d, w: (x1 - x0) * b.w / D.w, d: (z1 - z0) * b.d / D.d })) : null; },
     /** Dipanggil setiap gedung selesai dibangun. Tampilan luar memakai bahan sendiri supaya bisa memudar pelan saat pemain mendekati pintu:
@@ -587,6 +588,8 @@ root.buatRuangan = function (THREE, A) {
       const p = A.player; if (di) { const b = A.L().buildings.find(x => x.id === di); return b ? { b, masuk: false } : null; }
       let hasil = null, jd = 6; for (const b of bisa()) for (const k of pintuBoleh(denahOf(b))) { const q = dunia(b, k.x + k.nx * 0.6, k.z + k.nz * 0.6), j = Math.hypot(p.x - q.x, p.z - q.z); if (j < jd) { jd = j; hasil = { b, masuk: true }; } } return hasil;
     },
+    /** Semua pintu masuk sebuah gedung di peta, pintu depan lebih dulu: titik, arah keluar, dan lebarnya. */
+    pintuSemua(id) { const b = A.L().buildings.find(q => q.id === id), D = denahOf(b); if (!D) return []; return pintuOf(D).filter(k => !k.khusus).map(k => { const p = dunia(b, k.x, k.z), q = dunia(b, k.x + k.nx, k.z + k.nz), l = Math.hypot(q.x - p.x, q.z - p.z) || 1; return { x: p.x, z: p.z, nx: (q.x - p.x) / l, nz: (q.z - p.z) / l, w: k.w || 1.8 }; }); },
     /** Titik-titik jalan kaki dari pemain ke satu titik (koordinat denah) lewat pintu-pintu, atau null bila tidak ada jalan.
         Pemain harus berada di dalam gedung atau di dekatnya. */
     jalur(b, x, z, tuju) {

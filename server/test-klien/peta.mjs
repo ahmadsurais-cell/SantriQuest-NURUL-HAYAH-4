@@ -508,6 +508,12 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), D = R.DENAH.multimedia;
   const ke = (x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.endEdit(); Q.setMode('follow'); ke(0, b.d / 2 + 2); await sleep(400);
+  { // Tahap 1: katalog benda di server memakai ukuran denah yang sama, dan alas kaki dilepas di Batas Suci (lengkapnya di test-peramban/pondok.mjs)
+    const { PONDOK } = await import(S + 'pondok.js'); for (const [id, d] of [['multimedia', 'multimedia'], ['masjid', 'masjid'], ['ghozaly', 'ghozaly'], ['wudhu', 'kamarmandi'], ['km_masjid', 'kamarmandi_kiri']]) check(PONDOK[id].w === R.DENAH[d].w && PONDOK[id].d === R.DENAH[d].d, 'ukuran denah di katalog benda cocok: ' + id);
+    check(!A2.$('#b-tas').hidden && A2.$('#menu #b-tas') && A2.$$('#pk-bar i').length === 3, 'Tas dan Status ada di Menu, tiga batang status di layar');
+    check(tombol.textContent === 'Lepas alas kaki' && Q.kait.tahan(Q.player, 1e3, 1e3) === false, 'tombol pintu mengingatkan alas kaki: ' + tombol.textContent); ke(0, 0); const tahan = Q.kait.tahan(Q.player, 1e3, 1e3); ke(0, b.d / 2 + 2); check(tahan === true, 'pemain bersandal tertahan di Batas Suci');
+    // Uji bentuk gedung di bawah ini berjalan tanpa Batas Suci.
+    for (const k of ['labelMasuk', 'sebelumMasuk', 'tahan', 'benturan']) Object.defineProperty(Q.kait, k, { get: () => null, set() {}, configurable: true }); await sleep(200); }
   check(!tombol.hidden && tombol.textContent === 'Masuk' && tombol.title === 'Masuk Gedung Multimedia' && !Q.didalam, 'tombol masuk muncul di depan pintu: ' + tombol.textContent);
   // Menekan tombol membuat tokoh berjalan melewati pintu: posisinya menyambung, tidak pernah melompat, dan tidak ada layar penutup.
   const luarTampak = () => grup().userData.luar.children.filter(o => o.visible).length;

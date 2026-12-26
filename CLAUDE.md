@@ -35,17 +35,24 @@ Tiga belas aturan dasarnya, dan keadaannya di kode per 26 Desember 2026:
 | 2. Dunia putra dan putri terpisah | Berlaku. Marhalah putra hanya terbuka untuk pemain putra di dunia putra, marhalah putri sebaliknya (`group` gedung, `marhalah` di `sumber/ruangan.js`) |
 | 3. Jeda Shalat pada lima waktu | Belum dibuat (Tahap 3) |
 | 4. Game melatih ibadah, bukan menilainya | Pegangan untuk Tahap 3 |
-| 5. Belajar selalu terbuka | Kuis dan misi yang ada tidak memakai Tenaga atau Koin |
-| 6. Tanpa uang sungguhan dan hadiah acak | Berlaku; Koin belum dibuat (Tahap 1) |
+| 5. Belajar selalu terbuka | Berlaku: kuis dan misi tidak memakai Tenaga atau Koin |
+| 6. Tanpa uang sungguhan dan hadiah acak | Berlaku: Koin hanya dari kerja pondok, tidak bisa dibeli atau diberikan |
 | 7. Tanpa pertarungan | Berlaku |
-| 8. Satu benda, satu pemegang | Belum dibuat (Tahap 1) |
-| 9. Hadiah dihitung server | Berlaku untuk Poin |
-| 10. Aurat dan adab dijaga | Pegangan untuk mandi dan ganti pakaian (Tahap 4) |
+| 8. Satu benda, satu pemegang | Berlaku, dijaga uji "KUNCI Tahap 1" di `server/test/pondok.test.js` |
+| 9. Hadiah dihitung server | Berlaku untuk Poin, XP, dan Koin (`server/src/pondok.js`) |
+| 10. Aurat dan adab dijaga | Mandi berlangsung di balik layar yang memudar; ganti pakaian menyusul (Tahap 4) |
 | 11. Isi agama diperiksa Asatidz | Pegangan untuk setiap isi baru |
 | 12. Data secukupnya | Berlaku |
 | 13. Tokoh nyata perlu izin | Kode memakai nama tugas, misalnya Ruang Ustadz, bukan nama orang |
 
 Urutan pengerjaannya: 1 Pondasi, 2 Lab Komputer, 3 Masjid, 4 Asrama dan Kedai Santri, 5 RPG lengkap. Tahap berikutnya baru dimulai setelah tahap sebelumnya lulus uji.
+
+Tahap 1 (Pondasi) dibuat 26 Desember 2026:
+
+- `server/src/pondok.js` memuat semua aturan dan hitungannya: status, XP, Koin, Tas, kunci benda, letak benda, dan alas kaki. HP hanya mengirim tindakan (`{ t: 'aksi', a: ... }`). Menambah benda atau ruangan: tambah di `PONDOK`, dengan koordinat denah dari `sumber/ruangan.js`.
+- `web/pondok.js` menggambar bendanya dan Tombol Aksi (tombol F di komputer). Peta memanggilnya lewat `SQ.kait`; tanpa server semuanya kosong dan peta tetap seperti biasa.
+- Hadiah kerja pondok berhenti pada jam sekolah (`HARI_SEKOLAH`, bawaan Senin sampai Sabtu; isi `-` saat libur) dan pukul 21.30 sampai 04.00.
+- Yang sengaja belum ada: Lemari dan ganti pakaian, sandal yang bisa dipakai orang lain, mengangkat berdua, papan piket, dan isi Tas selain botol air. Teks doa belum ditampilkan karena menunggu pemeriksaan Asatidz (aturan 11).
 
 Catatan untuk draf itu:
 
@@ -53,7 +60,7 @@ Catatan untuk draf itu:
 - Draf meminta bagian dalam kamar asrama memakai rancangan umum. Al-Ghozaly mengikuti video pengelola atas permintaan Ahmad; ukuran dan isinya perkiraan. Marhalah lain memakai rancangan umum sampai Ahmad memutuskan lain.
 - Saat bermain, keterangan nama tempat (label di atas gedung dan kartu tempat) tidak ditampilkan. Keduanya hanya ada di Mode Edit; papan nama di gedung tetap ada, dan tombol pintu hanya bertulis "Masuk".
 - Skala: 1 satuan peta = 1 meter. Tokoh santri sekitar 1,58 m dan orang dewasa sekitar 1,68 m (`UKURAN` di `sumber/tokoh.js`); gedung, pintu, dan perabot memakai ukuran nyata.
-- Layar bermain dibuat sederhana: pilihan peta (Peta Atas, Daftar Tempat, POV, putar kamera, Lobi, Prestasi, Usulan) dilipat di satu tombol Menu. Yang selalu tampil hanya jam, status dunia, Obrolan, peta kecil, joystick, Lari, dan tombol pintu. Tombol baru masuk ke Menu, kecuali dipakai terus saat berjalan.
+- Layar bermain dibuat sederhana: pilihan peta (Peta Atas, Daftar Tempat, POV, putar kamera, Lobi, Prestasi, Usulan) dilipat di satu tombol Menu. Yang selalu tampil hanya jam, status dunia, Obrolan, peta kecil, joystick, Lari, dan tombol pintu. Tombol Aksi hanya muncul di dekat benda. Tombol baru masuk ke Menu, kecuali dipakai terus saat berjalan.
 
 ## Sebelum mendorong ke `main`
 

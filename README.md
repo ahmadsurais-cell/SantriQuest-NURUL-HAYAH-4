@@ -25,7 +25,7 @@ Cara masuk ini dikunci atas permintaan Ahmad Surais (24 Desember 2026) dan harus
 | `server/` | Server game SantriQuest: masuk dengan Carios, peran, putra dan putri. Lihat `server/README.md`. |
 | `asset-kit/` | 85 file `.glb`: peta lengkap, 23 gedung NURUL HAYAH 4, 29 jenis aset, 25 karakter bergerak, dan 7 benda. Lihat `asset-kit/README.md`. |
 | `android/` | Proyek aplikasi Android (WebView) yang membuka server game, dengan Masuk dengan Carios. Lihat `android/README.md`. |
-| `web/` | Lobi game (halaman masuk, panel Mudir) dan `avatar.js`, `main-bareng.js`, `misi.js`, dan `bangun.js` untuk peta, `kelola.js` untuk misi. |
+| `web/` | Lobi game (halaman masuk, panel Mudir) dan `avatar.js`, `main-bareng.js`, `misi.js`, `bangun.js`, dan `pondok.js` (Tombol Aksi, Tas, dan status) untuk peta, `kelola.js` untuk misi. |
 | `aturan/` | Aturan dan konsep SantriQuest: tiga belas aturan dasar, interaksi, fitur RPG, dan tahap pengerjaannya. Ringkasannya di `CLAUDE.md`. |
 | `sumber/` | `karakter.js` dan `tokoh.js` (karakter 3D di peta), `ruangan.js` (bagian dalam gedung yang bisa dimasuki; tambah gedung lewat `DENAH`), `aset.js` (masjid, tanaman, dan aset halaman), `kompleks.js` (gazebo, bentuk luar Al-Ghozaly, kamar mandi dan tempat wudhu), `ghozaly.js` (kedua lantai Al-Ghozaly, tangganya, dan perabot asrama), `pos.js` (Pos Security), `bentuk.js` (bentuk dan gambar permukaan bersama), `ekspor-karakter/` (membuat karakter `.glb`), `ekspor-glb/` (membuat gedung dan aset `.glb`), `build.py` (membuat JSON, PNG, dan HTML), `layout_src.py` (tata letak awal), `template.html` (aplikasi 3D). |
 

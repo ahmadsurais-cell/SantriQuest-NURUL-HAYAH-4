@@ -5,6 +5,8 @@ import { RANKS, ROLES, can, view } from './roles.js';
 import { playerOf, sessionHash } from './session.js';
 import { filterChat } from './privacy.js';
 import { createBots, dayOf } from './bots.js';
+import { buatPondok } from './pondok.js';
+import { simpanPondok } from './pondok-simpan.js';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_FRAME = 2048, HISTORY = 40, TICK_MS = 100, IDLE_MS = 60_000, PING_MS = 25_000;
@@ -92,6 +94,12 @@ export function createRealtime(config, db) {
   // Karakter pemain yang sedang tidak bermain (lihat bots.js). Mereka bukan sambungan: tidak mengobrol dan tidak punya posisi untuk misi.
   const bots = createBots({ db, config, emit: (w, obj) => everyone(w, obj), online: id => connsOf(id).length > 0 });
 
+  // Status, XP, Koin, Tas, kunci benda, dan alas kaki (Tahap 1 aturan game, lihat pondok.js).
+  const pondok = buatPondok({ simpan: simpanPondok(db.raw), kirim: (c, obj) => c.send(obj), siar: (w, obj) => everyone(w, obj), pemain: w => worlds[w].values(),
+    bolehMain: role => can(role, 'main'), atur: role => can(role, 'buat_misi'), hariSekolah: config.hariSekolah });
+  const pondokTimer = setInterval(() => { try { pondok.detak(); } catch (err) { console.error(err); } }, 1000);
+  pondokTimer.unref?.();
+
   // ----- Pola main: ringkasan yang dipakai karakter pemain saat ia tidak bermain (lihat bots.js) -----
   // Tiap HABIT_MS dicatat: pemain berada di dunia mana, sedang berjalan atau tidak, dan di tempat mana.
   // Yang disimpan hanya jumlah detik per hari, bukan jejak posisi. Pemain yang mematikan karakternya tidak dicatat.
@@ -136,11 +144,13 @@ export function createRealtime(config, db) {
     if (m.t === 'gerak') {
       const x = num(m.x, -LIMIT_X, LIMIT_X), z = num(m.z, -LIMIT_Z, LIMIT_Z), d = num(m.d, -1e3, 1e3);
       if (x === null || z === null || d === null) return;
-      c.walked = (c.walked || 0) + Math.min(10, Math.hypot(x - c.x, z - c.z));   // lompatan jauh tidak dihitung sebagai berjalan jauh
+      const jauh = Math.min(10, Math.hypot(x - c.x, z - c.z)); pondok.gerak(c, m, jauh);
+      c.walked = (c.walked || 0) + jauh;   // lompatan jauh tidak dihitung sebagai berjalan jauh
       c.x = Math.round(x * 100) / 100; c.z = Math.round(z * 100) / 100; c.d = Math.round(d * 100) / 100; c.m = m.m ? 1 : 0;
       c.l = m.l === 1 || m.l === 2 ? m.l : 0;   // tingkat di gedung bertangga: 0 lantai bawah, 1 lantai atas, 2 di tangga
       dirty[c.world].add(c.me.id);
-    } else if (m.t === 'obrol') {
+    } else if (m.t === 'aksi') pondok.pesan(c, m);
+    else if (m.t === 'obrol') {
       if (!can(c.me.role, 'obrolan')) return c.send({ t: 'tolak', alasan: 'Peranmu belum bisa mengobrol.' });
       const until = muted.get(c.me.id) || 0, now = Date.now();
       if (until > now) return c.send({ t: 'tolak', alasan: `Kamu dibisukan sampai ${new Date(until).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}.` });
@@ -191,6 +201,7 @@ export function createRealtime(config, db) {
   function leave(c) {
     if (worlds[c.world].get(c.me.id) !== c) return;
     worlds[c.world].delete(c.me.id); dirty[c.world].delete(c.me.id);
+    pondok.keluar(c);   // benda yang dibawa langsung kembali ke tempatnya
     everyone(c.world, { t: 'keluar', id: c.me.id });
     // Dunia yang kosong tidak perlu karakter; kalau masih ada pemain lain, karakter pemain ini menyusul setelah jeda singkat.
     if (!worlds[c.world].size) bots.deactivate(c.world);
@@ -248,8 +259,9 @@ export function createRealtime(config, db) {
     const old = worlds[w].get(me.id);
     worlds[w].set(me.id, c);
     bots.activate(w);   // setelah pemain ini tercatat tersambung, supaya ia tidak ikut dibuatkan karakter
-    if (old) { flushHabits(old); old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(CLOSE.replaced); }
+    if (old) { pondok.keluar(old); flushHabits(old); old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(CLOSE.replaced); }
     c.send({ t: 'halo', saya: me, dunia: w, tingkat: RANKS, pemain: [...[...worlds[w].values()].filter(x => x !== c).map(card), ...bots.cards(w)], obrolan: history[w] });
+    pondok.masuk(c);
     db.touch?.(me.id);
     if (can(me.role, 'moderasi')) for (let i = pendingReports.length - 1; i >= 0; i--) {
       const r = pendingReports[i];
@@ -268,7 +280,7 @@ export function createRealtime(config, db) {
   return {
     upgrade,
     /** Pesan ke semua pemain di kedua dunia, misalnya saat peta resmi berubah. */
-    broadcast(obj) { for (const w of WORLDS) everyone(w, obj); },
+    broadcast(obj) { for (const w of WORLDS) everyone(w, obj); if (obj.t === 'layout') pondok.petaBerganti(); },
     /** Pesan ke satu pemain bila sedang tersambung. */
     notify(id, obj) { for (const c of connsOf(id)) c.send(obj); },
     /** Pesan ke pemain yang punya izin tertentu, misalnya Mudir saat ada usulan baru. */
@@ -292,7 +304,10 @@ export function createRealtime(config, db) {
     },
     count: w => worlds[w].size,
     /** Sumber peta resmi untuk karakter: { rev(), current() }. Dipasang oleh app.js. */
-    useLayout(source) { bots.useLayout(source); },
+    useLayout(source) { bots.useLayout(source); pondok.pakaiPeta(source.current); },
+    pondok,
+    /** XP dari misi yang baru lulus; Poinnya sudah dihitung missions.js. */
+    belajar(id, misi, poin) { return pondok.belajar(id, misi, poin, connsOf(id)[0]); },
     /** Pemain memilih karakternya tidak ditampilkan lagi saat ia tidak bermain (atau sebaliknya). */
     awayChanged(id, hidden) {
       // Pilihan ini juga menentukan apakah pola mainnya dicatat, jadi sambungan yang sedang terbuka ikut diberi tahu.
@@ -302,6 +317,6 @@ export function createRealtime(config, db) {
     /** Pencatat pola main; dibuka untuk uji dan untuk menyimpan sebelum server berhenti. */
     habits: { sample: sampleHabits, flush: flushAllHabits },
     bots,
-    close() { clearInterval(habitTimer); try { flushAllHabits(); } catch (err) { console.error(err); } bots.close(); clearInterval(tick); clearInterval(ping); for (const w of WORLDS) for (const c of worlds[w].values()) c.close(1001); }
+    close() { clearInterval(pondokTimer); for (const w of WORLDS) for (const c of worlds[w].values()) try { pondok.keluar(c); } catch (err) { console.error(err); } clearInterval(habitTimer); try { flushAllHabits(); } catch (err) { console.error(err); } bots.close(); clearInterval(tick); clearInterval(ping); for (const w of WORLDS) for (const c of worlds[w].values()) c.close(1001); }
   };
 }

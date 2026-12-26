@@ -16,7 +16,7 @@ root.buatTokohSantri = function (THREE, ringan) {
       k.lukisWajah(true, { c: kc, g: kc.getContext('2d'), w: 1024, h: 1024 });
       const wajah = asal => { let g = asal; if (ringan) { g = kanvas(512, 512); g.getContext('2d').drawImage(asal, 0, 0, 512, 512); } const t = new THREE.CanvasTexture(g); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
       const t = wajah(kc), m = k.mesh.wajah.material; if (ringan) m.map = wajah(m.map.image);
-      c = { k, buka: k.mesh.wajah.material, kedip: P.bahan({ map: t, userData: { rim: .1 } }) }; contoh.set(kunci, c);
+      c = { k, kaki: P.bahan({ color: P.campur(k.opsi.kulit, '#7a4a30', .12), userData: { rim: .1 } }), buka: k.mesh.wajah.material, kedip: P.bahan({ map: t, userData: { rim: .1 } }) }; contoh.set(kunci, c);
     }
     return c;
   }
@@ -36,7 +36,7 @@ root.buatTokohSantri = function (THREE, ringan) {
   return function tokoh(jk, pilihan, peran) {
     const g = new THREE.Group(), U = g.userData; let T = null, t = Math.random() * 20, sapa = 0, kedip = 1 + Math.random() * 3, sisa = 0, hilang = false, dekat = true;
     U.arms = [new THREE.Object3D(), new THREE.Object3D()]; // dipertahankan untuk skrip lama yang mengayunkan lengan
-    U.siap = false;
+    U.siap = false; U.sikap = null; U.tanpaAlas = false; // diatur web/pondok.js: 'duduk', dan alas kaki yang sudah dilepas
     antre.push(() => { if (hilang) return; T = rakit(g, jk, Object.assign({}, peran ? pabrik().PERAN[jk][peran].o : {}, pilihan)); U.siap = true; U.gerak(0, 0, 0, 0); });
     if (!jalan) { jalan = true; setTimeout(giliran, 0); }
     U.sapa = () => { sapa = 2.6; };
@@ -46,7 +46,9 @@ root.buatTokohSantri = function (THREE, ringan) {
       const d = !(jauh > 35); if (d !== dekat) { dekat = d; for (const n in T.k.mesh) T.k.mesh[n].castShadow = d && !/kacamata|sabuk|dasi|kerah/.test(n); }
       sisa += dt; if (jauh > 45 && sisa < .1) return; // yang jauh cukup digerakkan sepuluh kali sedetik
       const h = sisa ? 1 - Math.exp(-sisa * 14) : 1; sisa = 0;
-      T.k.pose(laju > .55 ? 'lari' : laju > .08 ? 'jalan' : sapa > 0 ? 'melambai' : 'diam', laju > .08 ? fase / 6.2 : t, h);
+      const sp = T.k.mesh.sepatu; if (sp) { if (!T.sepatu) T.sepatu = sp.material; const m = U.tanpaAlas ? T.c.kaki : T.sepatu; if (sp.material !== m) sp.material = m; }
+      T.k.grup.position.y = U.sikap === 'duduk' ? 0.09 : 0;
+      T.k.pose(U.sikap === 'duduk' ? 'duduk' : laju > .55 ? 'lari' : laju > .08 ? 'jalan' : sapa > 0 ? 'melambai' : 'diam', laju > .08 ? fase / 6.2 : t, h);
       if (kedip < -.13) kedip = 2 + Math.random() * 3.5;
       T.k.mesh.wajah.material = kedip < 0 ? T.c.kedip : T.c.buka;
     };

@@ -105,6 +105,13 @@ export function openDb(path) {
     habitsOf: (id, sinceDay) => q.habitsOf.all(id, sinceDay),
     /** Lama bermain tiap pemain di tiap dunia sejak hari itu: [{ player_id, key, seconds }]. */
     worldTimes: sinceDay => q.worldTimes.all(sinceDay),
+    /** Status, XP, Koin, isi Tas, dan hitungan kegiatan pondok seorang pemain, untuk Unduh dataku. */
+    kegiatanPondok(id) {
+      const ada = t => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+      if (!ada('pondok')) return { status: null, hitungan: [] };
+      const r = db.prepare('SELECT data FROM pondok WHERE player_id = ?').get(id);
+      return { status: r ? JSON.parse(r.data) : null, hitungan: db.prepare('SELECT hari, jenis, n FROM kegiatan WHERE player_id = ? ORDER BY hari, jenis').all(id).map(k => ({ tanggal: k.hari ? new Date(k.hari * 86400e3).toISOString().slice(0, 10) : 'sekali', jenis: k.jenis, jumlah: k.n })) };
+    },
     clearHabits(id) { return q.clearHabits.run(id).changes; },
     pruneHabits(beforeDay) { return q.pruneHabits.run(beforeDay).changes; },
     /** Menghapus pemain beserta sesi, nilai, dan usulannya (ikut terhapus lewat kunci asing). */

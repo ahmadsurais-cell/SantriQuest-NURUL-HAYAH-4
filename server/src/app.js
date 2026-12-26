@@ -6,7 +6,7 @@ import { dayOf } from './bots.js';
 import { CariosError, authorizeUrl, redeem } from './carios.js';
 import { OUTFITS, ROLES, SIDES, SKIN_TONES, can, effectiveRole, isRole, view } from './roles.js';
 import { SESSION, cookies, hash, playerOf, sessionHash, token } from './session.js';
-import { PROPOSAL_MAX_PENDING, PROPOSAL_MAX_POINTS, createMissions, distToPlace, placesOf, validMission } from './missions.js';
+import { PASS_RATIO, PROPOSAL_MAX_PENDING, PROPOSAL_MAX_POINTS, createMissions, distToPlace, placesOf, validMission } from './missions.js';
 import { createWorld } from './world.js';
 
 const STATE = 'sq_state', PKCE = 'sq_pkce', STATE_SECONDS = 600;
@@ -110,7 +110,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
       const h = html.indexOf('</head>');
       if (h > 0) html = html.slice(0, h) + '<script src="/web/kembali.js"></script>\n' + PENJAGA + '<script>window.SantriQuestServer = true</script>\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">\n' + html.slice(h);
-      const i = html.lastIndexOf('</body>'), scripts = ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('');
+      const i = html.lastIndexOf('</body>'), scripts = ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun', 'pondok'].map(n => `<script src="/web/${n}.js"></script>\n`).join('');
       html = i < 0 ? html + scripts : html.slice(0, i) + scripts + html.slice(i);
       send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
     },
@@ -182,6 +182,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
         prestasi: missions.achievements(p),
         jawabanMisi: missions.attemptsOf(p.id).map(a => ({ ...a, at: new Date(a.at).toISOString() })),
         usulanBangunan: world.mine(p.id),
+        kegiatanPondok: db.kegiatanPondok(p.id),
         polaBermain: {
           keterangan: `Jumlah detik dalam ${config.bots.days} hari terakhir: di tiap dunia (#dunia:L putra, #dunia:P putri), sambil berjalan (#gerak), dan di tiap tempat. Dipakai karaktermu saat kamu tidak bermain.`,
           detik: Object.fromEntries(db.habitsOf(p.id, dayOf(Date.now()) - config.bots.days).map(r => [r.key, Math.round(r.seconds)]))
@@ -312,7 +313,8 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (m.kind !== 'kuis') throw new HttpError(400, 'jenis');
       if (!Array.isArray(input.answers) || input.answers.length !== m.questions.length || !input.answers.every(a => a === null || Number.isInteger(a))) throw new HttpError(400, 'jawaban');
       if (Date.now() - missions.lastAttempt(p, m) < 3000) throw new HttpError(429, 'terlalu_cepat');
-      return send(res, 200, missions.answer(p, m, input.answers));
+      const r = missions.answer(p, m, input.answers), xp = r.correct / r.total >= PASS_RATIO ? realtime?.belajar?.(p.id, m.id, r.points) || 0 : 0;
+      return send(res, 200, { ...r, xp });
     }
     if (action === 'kunjungi') {
       const p = needs(req, 'misi'), m = playable(p, id);
@@ -320,7 +322,8 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       if (m.kind !== 'kunjungi') throw new HttpError(400, 'jenis');
       const pos = realtime?.positionOf(p.id), place = places().get(m.building);
       if (!pos || !place || distToPlace(place, pos.x, pos.z) > VISIT_RANGE) throw new HttpError(400, 'jauh');
-      return send(res, 200, missions.visit(p, m));
+      const r = missions.visit(p, m);
+      return send(res, 200, { ...r, xp: realtime?.belajar?.(p.id, m.id, r.points) || 0 });
     }
     if (action === 'hasil') {
       needs(req, 'lihat_nilai');

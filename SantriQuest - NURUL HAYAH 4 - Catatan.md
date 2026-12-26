@@ -2,6 +2,11 @@
 
 Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru adalah editor, POV 360, dan perbaikan.
 
+## Baru 26 Desember 2026: Tahap 1 Pondasi
+- Tombol Aksi muncul di dekat benda: duduk, minum, isi botol, menyapu, memindahkan kursi, papan tulis, dan kerucut, makan gratis, serta mandi.
+- Alas kaki dilepas di Batas Suci sebelum masuk gedung, dan terpakai lagi saat keluar.
+- Tenaga, Kenyang, Kerapian, XP, Koin, Tingkat, dan Tas berisi 12 benda. Semua hitungan di server.
+
 ## Baru 26 Desember 2026: gedung yang bisa dimasuki dan aturan game
 - Gazebo, dua kamar mandi dan tempat wudhu, Pos Security, serta kedua lantai Marhalah Al-Ghozaly dibuat dari video pengelola. Isi ruang Mudir dan ruang Ustadz hanya perkiraan.
 - Marhalah putra hanya terbuka untuk pemain putra di dunia putra, begitu juga sebaliknya.

@@ -996,6 +996,9 @@ function poseGerak(nama, t) {
     const y = napas * 2; for (const k of ['L', 'R']) P[k] = { t: [.058, 1.325 + y, .25], k: [.8, -1, -.1], j: [-.1, .85, .7], p: [-.1, .6, -.8], c: .2 }; P.kepala = [.2, 0, 0]; P.leher = [.08, 0, 0]; P.dada = [.03, 0, 0];
   } else if (nama === 'hormat') {
     P.R = { t: [.285, 1.835, .125], k: [1, -.35, .1], j: [-.86, .5, .08], p: [.15, -.55, .8], c: .02 }; P.L = { t: [.245, .965, .0], k: [.2, 0, -1], j: [0, -1, 0], p: [-1, 0, 0], c: .08 }; P.kepala = [-.03, 0, 0]; P.dada = [-.03, 0, 0]; P.kakiL = P.kakiR = [0, 0, .0];
+  } else if (nama === 'duduk') {
+    P.ay = -.37; P.kakiL = [-1.5, 1.48, .05]; P.kakiR = [-1.5, 1.48, .05]; P.dada = [.03 + s(t * 1.9) * .012, 0, 0];
+    for (const k of ['L', 'R']) P[k] = { t: [.15, .76 + napas, .3], k: [.7, -.1, -1], j: [-.1, -.25, 1], p: [0, -1, -.1], c: .12 };
   } else if (nama === 'membaca') {
     for (const k of ['L', 'R']) P[k] = { t: [.118, 1.245 + napas, .285], k: [.8, -1, -.2], j: [-.35, .35, .85], p: [-.25, .85, -.45], c: .22 }; P.kepala = [.3, s(t * .95) * .07, 0]; P.leher = [.1, 0, 0]; P.dada = [.05, 0, 0];
   }
@@ -1106,7 +1109,7 @@ root.buatTokohSantri = function (THREE, ringan) {
       k.lukisWajah(true, { c: kc, g: kc.getContext('2d'), w: 1024, h: 1024 });
       const wajah = asal => { let g = asal; if (ringan) { g = kanvas(512, 512); g.getContext('2d').drawImage(asal, 0, 0, 512, 512); } const t = new THREE.CanvasTexture(g); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
       const t = wajah(kc), m = k.mesh.wajah.material; if (ringan) m.map = wajah(m.map.image);
-      c = { k, buka: k.mesh.wajah.material, kedip: P.bahan({ map: t, userData: { rim: .1 } }) }; contoh.set(kunci, c);
+      c = { k, kaki: P.bahan({ color: P.campur(k.opsi.kulit, '#7a4a30', .12), userData: { rim: .1 } }), buka: k.mesh.wajah.material, kedip: P.bahan({ map: t, userData: { rim: .1 } }) }; contoh.set(kunci, c);
     }
     return c;
   }
@@ -1126,7 +1129,7 @@ root.buatTokohSantri = function (THREE, ringan) {
   return function tokoh(jk, pilihan, peran) {
     const g = new THREE.Group(), U = g.userData; let T = null, t = Math.random() * 20, sapa = 0, kedip = 1 + Math.random() * 3, sisa = 0, hilang = false, dekat = true;
     U.arms = [new THREE.Object3D(), new THREE.Object3D()]; // dipertahankan untuk skrip lama yang mengayunkan lengan
-    U.siap = false;
+    U.siap = false; U.sikap = null; U.tanpaAlas = false; // diatur web/pondok.js: 'duduk', dan alas kaki yang sudah dilepas
     antre.push(() => { if (hilang) return; T = rakit(g, jk, Object.assign({}, peran ? pabrik().PERAN[jk][peran].o : {}, pilihan)); U.siap = true; U.gerak(0, 0, 0, 0); });
     if (!jalan) { jalan = true; setTimeout(giliran, 0); }
     U.sapa = () => { sapa = 2.6; };
@@ -1136,7 +1139,9 @@ root.buatTokohSantri = function (THREE, ringan) {
       const d = !(jauh > 35); if (d !== dekat) { dekat = d; for (const n in T.k.mesh) T.k.mesh[n].castShadow = d && !/kacamata|sabuk|dasi|kerah/.test(n); }
       sisa += dt; if (jauh > 45 && sisa < .1) return; // yang jauh cukup digerakkan sepuluh kali sedetik
       const h = sisa ? 1 - Math.exp(-sisa * 14) : 1; sisa = 0;
-      T.k.pose(laju > .55 ? 'lari' : laju > .08 ? 'jalan' : sapa > 0 ? 'melambai' : 'diam', laju > .08 ? fase / 6.2 : t, h);
+      const sp = T.k.mesh.sepatu; if (sp) { if (!T.sepatu) T.sepatu = sp.material; const m = U.tanpaAlas ? T.c.kaki : T.sepatu; if (sp.material !== m) sp.material = m; }
+      T.k.grup.position.y = U.sikap === 'duduk' ? 0.09 : 0;
+      T.k.pose(U.sikap === 'duduk' ? 'duduk' : laju > .55 ? 'lari' : laju > .08 ? 'jalan' : sapa > 0 ? 'melambai' : 'diam', laju > .08 ? fase / 6.2 : t, h);
       if (kedip < -.13) kedip = 2 + Math.random() * 3.5;
       T.k.mesh.wajah.material = kedip < 0 ? T.c.kedip : T.c.buka;
     };
@@ -2266,7 +2271,8 @@ root.buatRuangan = function (THREE, A) {
   const berdenah = () => A.L().buildings.filter(denahOf), bisa = () => berdenah().filter(b => !terlarang(b));
 
   const API = {
-    DENAH, get di() { return di; }, get ruang() { return ruang; }, /** Seberapa terbuka gedung di dekat pemain: 0 = tampak luar, 1 = ruangannya tampak penuh. */ get buka() { return terbuka; }, bisa: b => !!denahOf(b) && !terlarang(b),
+    DENAH, /** Gedung yang ruangannya memuat titik itu, atau null. */ dalamDi(x, z) { const b = bisa().find(q => Math.abs(q.x - x) + Math.abs(q.z - z) < q.w + q.d && didalamDenah(denahOf(q), lokal(q, x, z), -0.05)); return b ? b.id : null; },
+    get di() { return di; }, get ruang() { return ruang; }, /** Seberapa terbuka gedung di dekat pemain: 0 = tampak luar, 1 = ruangannya tampak penuh. */ get buka() { return terbuka; }, bisa: b => !!denahOf(b) && !terlarang(b),
     /** Gedung yang tertutup bagi pemain ini menjadi padat sesuai bentuk denahnya, terasnya juga. */
     padat(b) { const D = terlarang(b) && denahOf(b); return D ? bentukOf(D).map(([x0, x1, z0, z1]) => ({ dx: (x0 + x1) / 2 * b.w / D.w, dz: (z0 + z1) / 2 * b.d / D.d, w: (x1 - x0) * b.w / D.w, d: (z1 - z0) * b.d / D.d })) : null; },
     /** Dipanggil setiap gedung selesai dibangun. Tampilan luar memakai bahan sendiri supaya bisa memudar pelan saat pemain mendekati pintu:
@@ -2314,6 +2320,8 @@ root.buatRuangan = function (THREE, A) {
       const p = A.player; if (di) { const b = A.L().buildings.find(x => x.id === di); return b ? { b, masuk: false } : null; }
       let hasil = null, jd = 6; for (const b of bisa()) for (const k of pintuBoleh(denahOf(b))) { const q = dunia(b, k.x + k.nx * 0.6, k.z + k.nz * 0.6), j = Math.hypot(p.x - q.x, p.z - q.z); if (j < jd) { jd = j; hasil = { b, masuk: true }; } } return hasil;
     },
+    /** Semua pintu masuk sebuah gedung di peta, pintu depan lebih dulu: titik, arah keluar, dan lebarnya. */
+    pintuSemua(id) { const b = A.L().buildings.find(q => q.id === id), D = denahOf(b); if (!D) return []; return pintuOf(D).filter(k => !k.khusus).map(k => { const p = dunia(b, k.x, k.z), q = dunia(b, k.x + k.nx, k.z + k.nz), l = Math.hypot(q.x - p.x, q.z - p.z) || 1; return { x: p.x, z: p.z, nx: (q.x - p.x) / l, nz: (q.z - p.z) / l, w: k.w || 1.8 }; }); },
     /** Titik-titik jalan kaki dari pemain ke satu titik (koordinat denah) lewat pintu-pintu, atau null bila tidak ada jalan.
         Pemain harus berada di dalam gedung atau di dekatnya. */
     jalur(b, x, z, tuju) {
@@ -4129,7 +4137,9 @@ function jalani(titik) {
   const a = titik[titik.length - 1]; marker.position.set(a.x, 0.24 + (ruangan.tinggi(a.x, a.z, ruangan.tingkat) || 0), a.z); marker.material.opacity = 0.9;
 }
 /** Tombol di pintu: tokoh berjalan sendiri melewati pintu, tanpa pindah tempat mendadak. */
-function lewatPintu() { const n = ruangan.tangga(); if (n) { jalani(ruangan.lewatTangga(n)); return; } const p = ruangan.pintu(); if (p) { jalani(ruangan.lewat(p.b, p.masuk)); lewatT = pov === 'mata' ? 8 : 0; } }
+/** Sambungan untuk skrip server (web/pondok.js): alas kaki di pintu, duduk, benda yang dibawa, dan kecepatan. Kosong bila peta dibuka tanpa server. */
+const kait = {};
+function lewatPintu() { const n = ruangan.tangga(); if (n) { jalani(ruangan.lewatTangga(n)); return; } const p = ruangan.pintu(); if (p && p.masuk && kait.sebelumMasuk && !kait.sebelumMasuk(p.b)) return; if (p) { jalani(ruangan.lewat(p.b, p.masuk)); lewatT = pov === 'mata' ? 8 : 0; } }
 /** Satu langkah untuk bagian dalam gedung: membuka dan menutup mengikuti langkah pemain, dinding yang turun, tombol pintu, dan nama ruangan. */
 function bingkaiRuangan(dt) {
   ruangan.bingkai(dt, mode === 'follow' && !editing, mode === 'follow' && pov === 'mata', camPos);
@@ -4139,7 +4149,7 @@ function bingkaiRuangan(dt) {
   const p = mode === 'follow' && !editing ? ruangan.pintu() : null, n = p && ruangan.tangga(), e = $('b-pintu');
   e.hidden = !p;
   if (p) {
-    const t = n ? (n.naik ? 'Naik ke lantai 2' : 'Turun ke lantai 1') : p.masuk ? 'Masuk' : 'Keluar gedung', j = !n && p.masuk ? 'Masuk ' + p.b.name.split(' & ')[0] : t; if (e.textContent !== t) e.textContent = t; if (e.title !== j) e.title = j;   // nama gedungnya cukup di keterangan tombol
+    const t = n ? (n.naik ? 'Naik ke lantai 2' : 'Turun ke lantai 1') : p.masuk ? (kait.labelMasuk && kait.labelMasuk(p.b)) || 'Masuk' : 'Keluar gedung', j = !n && p.masuk ? 'Masuk ' + p.b.name.split(' & ')[0] : t; if (e.textContent !== t) e.textContent = t; if (e.title !== j) e.title = j;   // nama gedungnya cukup di keterangan tombol
   }
 }
 function setPov(p) {
@@ -4994,7 +5004,7 @@ $('b-done').onclick = () => { endEdit(); toast('Hasil edit tersimpan di perangka
 $('b-pov').onclick = () => { setPov(pov === 'mata' ? 'belakang' : 'mata'); bukaMenu(false); };
 $('b-list').onclick = () => { openPlaces(); if (mode === 'follow') bukaMenu(false); };
 $('b-pintu').onclick = lewatPintu;
-let lari = false;
+let lari = false, berlari = false;
 $('b-lari').hidden = !isTouch;
 $('b-lari').onclick = () => { lari = !lari; $('b-lari').classList.toggle('on', lari); $('b-lari').setAttribute('aria-pressed', lari); };
 $('b-top').onclick = $('b-cam2').onclick = () => setTop(!ovTop);
@@ -5070,19 +5080,25 @@ function tick() {
       if (d < (ikut ? 0.25 : 0.35)) player.target = ruteUntuk = ikut ? rute.shift() : null; else { mx = dx / d; mz = dz / d; if (d < 2 && !ikut) { mx *= d / 2; mz *= d / 2; } }
     }
   }
+  if (kait.duduk && (mx || mz)) kait.bangun();
+  if (kait.duduk || kait.sibuk) { mx = mz = 0; player.target = null; }
   const mag = Math.min(1, Math.hypot(mx, mz));
   if (mag > 0.05) {
-    const cepat = keys['shift'] || lari, dl = ruangan.buka, sp = (cepat ? 14 - 6.5 * dl : 8 - 3.2 * dl) * mag, l = Math.hypot(mx, mz);
+    const cepat = (keys['shift'] || lari) && !kait.lelah, dl = ruangan.buka, sp = (cepat ? 14 - 6.5 * dl : 8 - 3.2 * dl) * mag * (kait.laju || 1), l = Math.hypot(mx, mz);
     const px = player.x, pz = player.z;
     // Langkah dipecah pendek supaya pemain yang berlari tidak menembus dinding tipis.
     const n = Math.ceil(sp * dt / 0.18);
-    for (let i = 0; i < n; i++) { player.x += mx / l * sp * dt / n; player.z += mz / l * sp * dt / n; collide(player); ruangan.langkah(); }
+    berlari = !!cepat;
+    for (let i = 0; i < n; i++) {
+      const sx = player.x, sz = player.z; player.x += mx / l * sp * dt / n; player.z += mz / l * sp * dt / n; collide(player); if (kait.benturan) kait.benturan(player, dt / n); ruangan.langkah();
+      if (kait.tahan && kait.tahan(player, sx, sz)) { player.x = sx; player.z = sz; break; }   // Batas Suci: alas kaki dilepas dulu
+    }
     if (player.target && Math.hypot(player.x - px, player.z - pz) < sp * dt * 0.2) player.target = null;
     const want = Math.atan2(mx, mz);
     let da = want - player.dir; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
     player.dir += da * Math.min(1, dt * 12);
     player.walk += dt * (6 + 6 * mag); player.speed = mag;
-  } else { player.speed *= 0.8; collide(player); ruangan.langkah(); }
+  } else { player.speed *= 0.8; berlari = false; if (kait.duduk) { player.x = kait.duduk.x; player.z = kait.duduk.z; player.dir = kait.duduk.a; } else { collide(player); ruangan.langkah(); } }
   bingkaiRuangan(dt);
   ruangan.langkah();
   lantaiY += (ruangan.tinggi(player.x, player.z, ruangan.tingkat) - lantaiY) * (1 - Math.exp(-dt * 18));
@@ -5146,6 +5162,7 @@ window.SQ = Object.freeze({
   applySnapshot, rebuildEverything, fullLayout, endEdit, histInit, setMode, focusOn,
   // Untuk bangun.js: isi peta di layar sebagai teks, menyimpannya di perangkat, dan apakah peta ini dimuat dari simpanan.
   /** Tinggi lantai di satu titik (teras dan ruangan gedung lebih tinggi dari tanah), dan gedung yang sedang dimasuki pemain. */
+  kait, get berlari() { return berlari; }, dalamDi: (x, z) => ruangan.dalamDi(x, z), pintuSemua: id => ruangan.pintuSemua(id), jarakGedung(id) { const b = L.buildings.find(q => q.id === id); return b ? distToBuilding(b, player.x, player.z) : Infinity; },
   tinggi: (x, z, l) => ruangan.tinggi(x, z, l), get tingkat() { return ruangan.tingkat; }, get didalam() { return ruangan.di; }, get ruang() { return ruangan.ruang; }, lewatPintu,
   snapshot, save, get hasSaved() { return hasSaved; },
   // Bagian hari di peta: { nama, jam, lampu, kuat, langit }. `aturWaktu(ms)` memaksa jam tertentu (untuk uji); `aturWaktu(null)` kembali ke jam sekarang.
