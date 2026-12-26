@@ -501,6 +501,42 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   check(!Rp.errors.length, 'tanpa galat skrip (OSPEN di peta): ' + Rp.errors.slice(0, 3).join(' | '));
   Rp.tutup(); Os.w.close(); Us.w.close();
 }
+// Bagian dalam gedung (sumber/ruangan.js): masuk dan keluar lewat pintu, setiap ruangan tercapai, dan pemain lain berdiri di lantainya.
+{
+  const w = A2.w, Q = w.SQ; let b = Q.L.buildings.find(x => x.id === 'multimedia'); const tombol = A2.$('#b-pintu'), grup = () => Q.scene.children.find(o => o.userData.id === 'multimedia');
+  const R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), D = R.DENAH.multimedia;
+  const ke = (x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
+  Q.endEdit(); Q.setMode('follow'); ke(0, b.d / 2 + 2); await sleep(400);
+  check(!tombol.hidden && tombol.textContent === 'Masuk Gedung Multimedia' && !Q.didalam, 'tombol masuk muncul di depan pintu: ' + tombol.textContent);
+  // Menekan tombol membuat tokoh berjalan melewati pintu: posisinya menyambung, tidak pernah melompat, dan tidak ada layar penutup.
+  const luarTampak = () => grup().userData.luar.children.filter(o => o.visible).length;
+  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 450; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
+  const j1 = await lewat(); check(j1 > 0.01 && j1 < 1.2, 'masuk dengan berjalan, tanpa melompat: ' + j1.toFixed(2));
+  check(Q.didalam === 'multimedia' && Q.ruang === 'Aula Masuk' && A2.$('#info-name').textContent === 'Aula Masuk', 'tombol membawa pemain ke aula: ' + Q.ruang);
+  check(luarTampak() === 0 && grup().userData.dalam.visible && tombol.textContent === 'Keluar gedung', 'di dalam, ruangan yang tampil, bukan dinding luar');
+  check(Q.nearest()?.id === 'multimedia', 'misi gedung tetap bisa dibuka dari dalam');
+  ke(4.6, -2.7); await sleep(400);
+  check(Q.ruang === 'Lab Komputer' && Math.abs(Q.charObj.position.y - 0.35) < 0.05, 'pemain berdiri di lantai lab: ' + [Q.ruang, Q.charObj.position.y]);
+  await sleep(300); const j2 = await lewat(); check(j2 > 0.01 && j2 < 1.2, 'keluar dari lab dengan berjalan lewat pintu-pintunya: ' + j2.toFixed(2)); await sleep(700);
+  check(!Q.didalam && luarTampak() === grup().userData.luar.children.length && !grup().userData.dalam.visible, 'tombol keluar membawa pemain ke depan gedung');
+  // Semua ruangan tercapai dari teras dengan berjalan kaki, juga bila gedungnya diperkecil atau diperbesar Mudir.
+  for (const k of [0.85, 1, 1.25]) {
+    const g = { ...b, w: D.w * k, d: D.d * k }, H = R.halangan(g), s = 0.1, bebas = (x, z) => H.every(h => Math.abs(x - h.dx) >= h.w / 2 + h.r || Math.abs(z - h.dz) >= h.d / 2 + h.r);
+    const awal = [0, Math.round((g.d / 2 + 1) / s)], lihat = new Set([awal.join()]), antre = [awal], sampai = new Set();
+    while (antre.length) {
+      const [i, j] = antre.pop();
+      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = [i + a, j + c], x = n[0] * s, z = n[1] * s; if (Math.abs(x) > g.w / 2 || z > g.d / 2 + 1.5 || z < -g.d / 2 || lihat.has(n.join()) || !bebas(x, z)) continue;
+        lihat.add(n.join()); antre.push(n); const r = D.ruang.find(([, x0, x1, z0, z1]) => x / k >= x0 && x / k < x1 && z / k >= z0 && z / k < z1); if (r) sampai.add(r[0]);
+      }
+    }
+    check(D.ruang.every(r => sampai.has(r[0])), `semua ruangan tercapai (ukuran ${k}): ` + D.ruang.filter(r => !sampai.has(r[0])).map(r => r[0]).join());
+  }
+  // Gedung yang dipindah Mudir: ruangannya ikut pindah.
+  const asal = Q.snapshot(); b.x += 12; b.rot = 90; Q.rebuildEverything(); ke(0, 3); await sleep(400);
+  check(Q.didalam === 'multimedia', 'gedung yang dipindah dan diputar tetap bisa dimasuki');
+  Q.applySnapshot(asal); Q.rebuildEverything(); b = Q.L.buildings.find(x => x.id === 'multimedia'); ke(0, 12); await sleep(300); check(!Q.didalam, 'di luar gedung setelah peta dikembalikan');
+}
 for (const [n, x] of [['santri', A], ['santri setelah muat ulang', A2], ['mudir', M], ['mudir kedua', U], ['ospen', O], ['santri putri', N], ['tamu', G]]) check(!x.errors.length, `tanpa galat skrip (${n}): ${x.errors.slice(0, 3).join(' | ')}`);
 console.log(`lolos ${ok}, gagal ${bad}`);
 for (const x of [A2, M, O, N, G]) x.tutup();

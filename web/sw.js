@@ -1,7 +1,7 @@
 /* Service worker SantriQuest: aplikasi bisa dipasang, dan peta yang sedang dimainkan tetap terbuka tanpa sinyal (tanpa main bareng).
    Membuka game selalu dimulai dari layar Masuk dengan Carios, juga tanpa sinyal (lihat CLAUDE.md).
    Data pemain (/api), masuk (/masuk), dan main bareng (/ws) tidak pernah disimpan di perangkat. */
-const VERSI = 'santriquest-11';
+const VERSI = 'santriquest-12';
 const AWAL = ['/', '/lobi', '/peta', '/manifest.webmanifest', '/web/lobi.css', '/web/lobi.js', '/web/kelola.js', '/web/pasang.js', '/web/kembali.js', '/web/kembali.html', '/web/avatar.js',
   '/web/main-bareng.js', '/web/misi.js', '/web/bangun.js', '/privasi', '/web/ikon/ikon-192.png', '/web/ikon/ikon-512.png'];
 /** Yang boleh disimpan: jawaban berhasil dari alamat itu sendiri. Jawaban hasil pengalihan (misalnya /peta ke halaman
