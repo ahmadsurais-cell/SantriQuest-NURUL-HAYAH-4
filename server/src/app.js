@@ -109,7 +109,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       let html;
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
       const h = html.indexOf('</head>');
-      if (h > 0) html = html.slice(0, h) + PENJAGA + '<script>window.SantriQuestServer = true</script>\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">\n' + html.slice(h);
+      if (h > 0) html = html.slice(0, h) + '<script src="/web/kembali.js"></script>\n' + PENJAGA + '<script>window.SantriQuestServer = true</script>\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">\n' + html.slice(h);
       const i = html.lastIndexOf('</body>'), scripts = ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun'].map(n => `<script src="/web/${n}.js"></script>\n`).join('');
       html = i < 0 ? html + scripts : html.slice(0, i) + scripts + html.slice(i);
       send(res, 200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });

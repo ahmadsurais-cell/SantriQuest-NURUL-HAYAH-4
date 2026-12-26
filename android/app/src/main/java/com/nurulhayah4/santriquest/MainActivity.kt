@@ -122,8 +122,13 @@ class MainActivity : Activity() {
             .appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("code_challenge_method", "S256")
             .build()
+        // Tautan biasa, supaya aplikasi Carios yang menjawab bila terpasang (cariosin.com/developers). Bila tidak, tanda Custom Tabs
+        // membuat peramban membukanya sebagai lembar di dalam aplikasi ini, bukan tab website, dan menutupnya sendiri saat kembali.
+        val izin = Intent(Intent.ACTION_VIEW, uri)
+        izin.putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
+        izin.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", getColor(R.color.hijau))
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            startActivity(izin)
         } catch (_: ActivityNotFoundException) {
             tell("Tidak ada peramban untuk membuka Carios.")
         }

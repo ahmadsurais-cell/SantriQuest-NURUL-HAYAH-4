@@ -11,8 +11,8 @@ android {
         applicationId = "com.nurulhayah4.santriquest"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
         // Masuk dengan Carios (aplikasi "SantriQuest" di cariosin.com/developers/apps, jenis terpasang, PKCE).
         // Client ID boleh terlihat: aplikasi ini tidak memakai client secret.
         buildConfigField("String", "CARIOS_URL", "\"https://cariosin.com\"")

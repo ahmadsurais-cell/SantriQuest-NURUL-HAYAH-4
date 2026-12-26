@@ -15,7 +15,7 @@
     "test": "node --test",
     "test:klien": "node test-klien/peta.mjs",
     "test:kunci": "node --test test/kunci-carios.test.js",
-    "test:peramban": "node test-peramban/masuk.mjs"
+    "test:peramban": "node test-peramban/masuk.mjs && node test-peramban/kembali.mjs"
   },
   "devDependencies": {
     "jsdom": "^26.0.0",

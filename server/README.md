@@ -189,6 +189,7 @@ Pemain memilih satu dari tiga warna kulit, dan busana bila perannya punya lebih 
 
 - Lobi dan peta punya manifest aplikasi (`/manifest.webmanifest`) dan ikon Kunci Q. Di Chrome Android muncul tombol **Pasang di HP**.
 - Service worker (`/sw.js`) menyimpan lobi, peta, dan skrip di perangkat, jadi peta yang sedang dimainkan tetap terbuka saat sinyal hilang. Membuka game tanpa sinyal menampilkan layar masuk, bukan peta. Data pemain (`/api`), masuk (`/masuk`), dan main bareng (`/ws`) tidak pernah disimpan di perangkat.
+- Aplikasi yang dipasang dari Chrome: di HP yang memasang aplikasi Carios, Android membuka alamat kembali Carios di tab Chrome biasa. `web/kembali.js` menghentikan tab itu di halaman "Berhasil masuk" (`web/kembali.html`) dan melanjutkan jendela aplikasinya ke peta. Masuk dari peramban biasa tetap di website.
 - Proyek APK Android ada di folder `android/` di akar repo.
 
 ## Privasi
