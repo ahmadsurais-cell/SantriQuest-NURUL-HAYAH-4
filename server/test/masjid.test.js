@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { susun, tulis } from '../alat/perabot.mjs';
-import { BATAS, SAF, SALAT, didalamBatas, gelarSajadah, gerakanSalat, tepiBatas } from '../src/masjid.js';
+import { BATAS, GULUNG, LAJUR, LEBAR, PANJANG, SAF, SALAT, diHalaman, didalamBatas, gelarSajadah, gerakanSalat, tepiBatas } from '../src/masjid.js';
 import DATA from '../src/perabot.js';
-import { ATURAN, KEGIATAN, PONDOK, alasanLetak, bertindih, buatPondok, kePeta, simpanMemori } from '../src/pondok.js';
+import { ATURAN, KEGIATAN, PONDOK, alasanLetak, bertindih, buatPondok, hariKe, kePeta, simpanMemori } from '../src/pondok.js';
 
 const layout = JSON.parse(readFileSync(new URL('../../SantriQuest - NURUL HAYAH 4 - Tata Letak.json', import.meta.url), 'utf8')), G = id => layout.buildings.find(b => b.id === id), SORE = Date.UTC(2026, 11, 28, 9);
 function siap(simpan = simpanMemori(), bangunan = layout.buildings) {
@@ -41,17 +41,32 @@ test('perabot di ruangan pribadi tetap di sana, dan bangku halaman tidak menembu
   assert.equal(tolakan(S.a(a, 'taruh', { x: 1, z: 61, h: 0 })), undefined); S.a(a, 'duduk', { b: 'a:b1' }); assert.ok(S.P.pegang.L.has('a:b1'));
 });
 
-test('KUNCI Batas Suci masjid: mulai dari tepi halaman depan, dan sandalnya menunggu di sana', () => {
-  for (const [x, z, v] of [[0, 17.4, 1], [0, 17.9, 0], [12, 15, 1], [0, 12, 1], [0, 0, 1], [14, 0, 1], [-14, 0, 1], [16, 0, 0], [0, -13, 0]]) assert.equal(didalamBatas(x, z), !!v, `${x},${z}`); const t = tepiBatas(0, 19); assert.ok(Math.abs(t.z - 18.05) < 1e-9 && t.nz === 1); assert.equal(BATAS.garis.length, 11);
-  const S = siap(), a = S.masuk(1); S.ke(a, 'masjid', 0, 26); assert.match(tolakan(S.a(a, 'alas', { g: 'masjid' })), /tepi halaman/); S.ke(a, 'masjid', 0, 18.4); S.a(a, 'alas', { g: 'masjid' }); assert.match(a.pondok.alas, /^masjid@/); S.ke(a, 'masjid', 0, 12); assert.match(tolakan(S.a(a, 'alas', { g: null })), /tepi halaman/);
-  S.ke(a, 'masjid', 0, 15.5); assert.match(tolakan(S.a(a, 'alas', { g: null })), /Keluar dulu/); S.ke(a, 'masjid', 0, 18); S.a(a, 'alas', { g: null }); assert.equal(a.pondok.alas, null);
+test('KUNCI Batas Suci masjid: hanya di depan ketiga pintunya, dan sandalnya menunggu di sana', () => {
+  for (const [x, z, v] of [[0, 13.7, 1], [0, 14.1, 0], [0, 12, 1], [0, 0, 1], [0, -10, 1], [12.4, 1, 1], [-12.4, 1, 1], [12.9, 1, 0], [6, 12, 0], [12, 8, 0], [0, 17, 0], [-12, 15, 0], [0, -13, 0]]) assert.equal(didalamBatas(x, z), !!v, `${x},${z}`);
+  const t = tepiBatas(0, 15); assert.ok(Math.abs(t.z - 14.3) < 1e-9 && t.nz === 1); assert.equal(BATAS.garis.length, 3); assert.ok(diHalaman(12.5, 15) && diHalaman(0, 0) && !diHalaman(0, 22), 'TOA tetap terdengar di seluruh halaman'); assert.equal(tepiBatas(14, 1).nx, 1); assert.equal(tepiBatas(-14, 1).nx, -1);
+  const S = siap(), a = S.masuk(1); S.ke(a, 'masjid', 0, 19); assert.match(tolakan(S.a(a, 'alas', { g: 'masjid' })), /Dekati pintunya/); S.ke(a, 'masjid', 0, 14.5); S.a(a, 'alas', { g: 'masjid' }); assert.match(a.pondok.alas, /^masjid@/); S.ke(a, 'masjid', 0, 8); assert.match(tolakan(S.a(a, 'alas', { g: null })), /di depan pintu/);
+  S.ke(a, 'masjid', 0, 12.4); assert.match(tolakan(S.a(a, 'alas', { g: null })), /Keluar dulu/); S.ke(a, 'masjid', 0, 14.2); S.a(a, 'alas', { g: null }); assert.equal(a.pondok.alas, null);
+  // sandal yang masih tercatat di tepi halaman (susunan sebelumnya) pindah ke garis terdekat saat pemainnya masuk lagi
+  const p = kePeta(G('masjid'), PONDOK.masjid, 0, 18.05), s = { ...a.pondok, alas: `masjid@${p.x},${p.z}` }; S.simpan.simpanStatus(7, s); const b = S.masuk(7); assert.equal(b.pondok.alas, null, 'jauh dari masjid: sandalnya sudah terpakai');
+});
+
+test('KUNCI sajadah: 64 lembar, pas menutup seluruh lantai masjid; sisanya bertumpuk rapi', () => {
+  const D = PONDOK.masjid.benda.filter(b => b.jenis === 'sajadah'), G0 = D.filter(b => b.s === 'gulung'); assert.equal(D.length, SAF.length * LAJUR.length); assert.equal(G0.length, 52); assert.equal(new Set(D.map(b => b.id)).size, 64);
+  assert.ok(Math.abs(LAJUR.length * PANJANG - 19.8) < 1e-9 && Math.abs(SAF.length * LEBAR - 19.8) < 0.02, 'menutup 19,8 x 19,8 m'); assert.ok(SAF[0] - LEBAR / 2 >= -8.72 && SAF.at(-1) + LEBAR / 2 <= 11.11, 'tidak masuk ke dinding'); assert.equal(gelarSajadah(0, 0, SAF.flatMap(z => LAJUR.map(x => ({ x, z }))), 99), null, 'lantainya penuh');
+  for (const [i, p] of G0.entries()) for (const q of G0.slice(i + 1)) assert.ok(Math.abs(p.z - q.z) >= LEBAR || Math.hypot(p.x - q.x, (p.y || 0) - (q.y || 0)) > 0.279, `${p.id} tidak menembus ${q.id}`);
+  for (const b of G0.filter(b => !b.y)) { for (const h of DATA.masjid.halang) assert.ok(!bertindih({ ...b, ...GULUNG }, { x: h[0], z: h[1], w: h[2], d: h[3], a: 0 }), b.id + ' tidak menembus dinding'); for (const o of PONDOK.masjid.benda) if (o.w) assert.ok(!bertindih({ ...b, ...GULUNG }, o), `${b.id} tidak menembus ${o.id}`); }
+  const S = siap(), u = S.masuk(9, 'asatidz'), a = S.masuk(1), b0 = G0[0], atas = G0.find(b => b.bawah?.includes(b0.id)); S.ke(a, 'masjid', 8, b0.z); assert.match(tolakan(S.a(a, 'angkat', { b: b0.id })), /di atasnya/); assert.match(tolakan(S.a(a, 'gelar', { b: b0.id })), /di atasnya/);
+  S.a(a, 'angkat', { b: atas.id }); assert.match(tolakan(S.a(a, 'gelar', { b: b0.id })) || '', /bawa|di atasnya/); S.ke(a, 'masjid', -3, 1.4); S.a(a, 'gelar', { b: atas.id }); assert.deepEqual([S.P.letak.L.get(atas.id).s, S.P.letak.L.get(atas.id).x], ['gelar', -2.475]); assert.equal(S.P.pegang.L.size, 0); S.ke(a, 'masjid', 8, b0.z); assert.equal(tolakan(S.a(a, 'angkat', { b: b0.id })), undefined, 'yang di atasnya sudah diambil'); S.a(a, 'letakkan');
+  assert.match(tolakan(S.a(a, 'gelarsemua', { b: b0.id })), /Hanya Asatidz/); S.ke(u, 'masjid', 8, b0.z); S.a(u, 'gelarsemua', { b: b0.id }); const L = D.map(b => S.P.letak.L.get(b.id) || b); assert.ok(L.every(l => l.s === 'gelar')); assert.equal(new Set(L.map(l => `${l.x},${l.z}`)).size, 64, 'tidak ada yang bertumpuk'); assert.ok(L.every(l => SAF.includes(l.z) && LAJUR.includes(l.x)));
+  S.a(u, 'rapikan', { area: 'masjid' }); assert.equal(S.P.letak.L.size, 0);
 });
 
 test('sajadah: digulung, diangkat, dan digelar rapat menurut saf; satir dan road barrier bisa dipindah', () => {
   const S = siap(), a = S.masuk(1), s = benda('masjid', 'sajadah-12'); S.ke(a, 'masjid', 6, s.z); assert.match(tolakan(S.a(a, 'angkat', { b: s.id })), /Gulung dulu/); S.a(a, 'gulung', { b: s.id }); assert.equal(S.P.letak.L.get(s.id).s, 'gulung'); S.ke(a, 'masjid', 5.2, s.z); S.a(a, 'angkat', { b: s.id }); S.ke(a, 'masjid', 5.4, 0); S.taruh(a, 'masjid', 5.5, 0.5); S.a(a, 'gelar', { b: s.id });
-  const l = S.P.letak.L.get(s.id); assert.equal(l.s, 'gelar'); assert.ok(SAF.includes(l.z)); assert.equal(gelarSajadah(0, SAF[0], 5, [{ x: 0, z: SAF[0], p: 19.4 }]), null, 'saf penuh');
-  const r = benda('masjid', 'satir-2'); S.ke(a, 'masjid', r.x, r.z - 0.9); S.a(a, 'angkat', { b: r.id }); assert.match(tolakan(S.taruh(a, 'masjid', 4, 10.9)), /Terhalang|Hanya|muat|kosong/); S.ke(a, 'masjid', 3, 4); S.taruh(a, 'masjid', 3, 5); assert.deepEqual([S.P.letak.L.get(r.id).x, S.P.letak.L.get(r.id).z], [3, 5]);
-  assert.equal(PONDOK.masjid.benda.filter(b => b.rupa === 'papan').length, 1, 'papan tulis di masjid hanya satu'); assert.equal(PONDOK.masjid.benda.filter(b => b.rupa === 'satir').length, 4);
+  const l = S.P.letak.L.get(s.id); assert.equal(l.s, 'gelar'); assert.ok(SAF.includes(l.z)); assert.equal(l.x, 7.425);
+  const r = benda('masjid', 'satir-2'); S.ke(a, 'masjid', r.x, r.z - 0.9); S.a(a, 'angkat', { b: r.id }); assert.match(tolakan(S.taruh(a, 'masjid', 4, 10.9)), /Terhalang|Hanya|muat|kosong/); assert.match(tolakan(S.taruh(a, 'masjid', 8, 8.75)), /Terlalu dekat/, 'satir tidak menembus tumpukan gulungan'); S.ke(a, 'masjid', 3, 4); S.taruh(a, 'masjid', 3, 5); assert.deepEqual([S.P.letak.L.get(r.id).x, S.P.letak.L.get(r.id).z], [3, 5]);
+  const D = PONDOK.masjid.benda.filter(b => b.rupa === 'satir'); assert.equal(PONDOK.masjid.benda.filter(b => b.rupa === 'papan').length, 1, 'papan tulis di masjid hanya satu'); assert.equal(D.length, 6); assert.equal(D.filter(b => b.w > 4).length, 3, 'tiga satir berpanel tiga');
+  const T = siap((() => { const m = simpanMemori(); m.simpanLetak('L', { benda: 'satir-2', x: 4.5, z: 6.5, a: 0, hari: hariKe(SORE, ATURAN.resetJam) }); m.simpanLetak('L', { benda: 'sajadah-3', x: 2.65, z: -7.73, a: 0, s: 'gelar', hari: hariKe(SORE, ATURAN.resetJam) }); return m; })()); assert.equal(T.P.letak.L.size, 0, 'letak lama yang menembus susunan baru kembali ke tempat resminya');
 });
 
 test('kipas satu atau semuanya, pel tanpa tempat sampah, dan TOA satu pemakai', () => {
@@ -62,7 +77,7 @@ test('kipas satu atau semuanya, pel tanpa tempat sampah, dan TOA satu pemakai', 
 
 test("Al-Qur'an dan latihan salat: duduk dulu, XP terbatas, dan gerakannya urut", () => {
   const S = siap(), a = S.masuk(1), q = benda('masjid', 'mushaf-1'); S.ke(a, 'masjid', q.x, q.z + 0.6); S.a(a, 'halaman', { n: 5 }); S.a(a, 'mushaf', { b: q.id }); S.ke(a, 'masjid', -1, -7.7); S.a(a, 'baca'); assert.equal(S.P.sikap.L.get(1), 'mengaji'); S.a(a, 'halaman', { n: 5 }); S.lewat(20000); S.a(a, 'halaman', { n: 6 }); assert.equal(a.pondok.xp, 0, 'terlalu cepat'); S.lewat(61000); S.a(a, 'halaman', { n: 7 }); assert.equal(a.pondok.xp, KEGIATAN.ngaji.xp);
-  S.a(a, 'letakkan'); assert.equal(S.P.sikap.L.size, 0); assert.equal(S.P.pegang.L.size, 0); const xp = a.pondok.xp, s = benda('masjid', 'sajadah-6'); S.ke(a, 'masjid', s.x, s.z); assert.match(tolakan(S.a(a, 'salat', { b: s.id, k: 'subuh' })), /alas kaki/); a.pondok.alas = 'masjid@21,44'; S.a(a, 'salat', { b: s.id, k: 'subuh' }); let n = 1; while (a.kotak.findLast(m => m.t === 'salat')?.salat && n < 60) { S.lewat(900); S.a(a, 'salat-lanjut'); n++; }
+  S.a(a, 'letakkan'); assert.equal(S.P.sikap.L.size, 0); assert.equal(S.P.pegang.L.size, 0); const xp = a.pondok.xp, s = benda('masjid', 'sajadah-6'); S.ke(a, 'masjid', s.x, s.z); assert.match(tolakan(S.a(a, 'salat', { b: s.id, k: 'subuh' })), /alas kaki/); a.pondok.alas = 'masjid@24.9,44'; S.a(a, 'salat', { b: s.id, k: 'subuh' }); let n = 1; while (a.kotak.findLast(m => m.t === 'salat')?.salat && n < 60) { S.lewat(900); S.a(a, 'salat-lanjut'); n++; }
   assert.equal(n, gerakanSalat('subuh').length + 1); assert.equal(a.pondok.xp, xp + KEGIATAN.salat.xp); assert.equal(S.P.sikap.L.get(1), 'lesehan');
   for (const [k, [, rakaat]] of Object.entries(SALAT)) { const L = gerakanSalat(k).map(x => x[1]); assert.deepEqual([L[0], L.filter(x => x === 'rukuk').length, L.filter(x => x === 'sujud').length, L.at(-2), L.at(-1), L.filter(x => x === 'qunut').length], ['takbir', rakaat, rakaat * 2, 'salamkanan', 'salamkiri', k === 'subuh' ? 1 : 0], k); }
   const tokoh = readFileSync(new URL('../../sumber/karakter.js', import.meta.url), 'utf8'); for (const k in SALAT) for (const [, pose] of gerakanSalat(k)) assert.ok(tokoh.includes(`nama === '${pose}'`), pose);

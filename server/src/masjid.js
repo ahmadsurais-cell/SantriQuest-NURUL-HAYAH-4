@@ -1,16 +1,17 @@
 /* Isi masjid yang bisa dipakai (permintaan Ahmad Surais, 27-12-2026): satir atau pembatas saf, sajadah gulung, road barrier kecil, satu papan tulis,
-   sapu, pel, kipas, Al-Qur'an, TOA, latihan salat, dan Batas Suci yang mulai dari tepi halaman depan.
+   sapu, pel, kipas, Al-Qur'an, TOA, latihan salat, dan Batas Suci di depan ketiga pintunya.
    Koordinat denah masjid: x ke kanan, z ke arah pintu depan; kiblat = -z (lihat sumber/ruangan.js). Tanpa modul Node, seperti pondok.js. */
 
 const PI = Math.PI;
 
-/** Batas Suci masjid: halaman berpaving di depan dan kedua sisinya. `garis` = tepi luarnya; bangunan masjidnya sendiri ikut di dalam. */
+/** Batas Suci masjid: hanya teras di depan ketiga pintunya (permintaan Ahmad, 27-12-2026). `garis` = garis di kaki anak tangganya; bangunan masjidnya sendiri ikut di dalam. */
 export const BATAS = {
-  kotak: [[-13.5, 13.5, 11.2, 17.6], [10, 15.4, -10.8, 11.2], [-14.4, -10, -10.8, 11.2]],
-  garis: [[-10, -8.8, -10, -10.8], [-10, -10.8, -14.4, -10.8], [-14.4, -10.8, -14.4, 11.2], [-14.4, 11.2, -13.5, 11.2], [-13.5, 11.2, -13.5, 17.6], [-13.5, 17.6, 13.5, 17.6],
-    [13.5, 17.6, 13.5, 11.2], [13.5, 11.2, 15.4, 11.2], [15.4, 11.2, 15.4, -10.8], [15.4, -10.8, 10, -10.8], [10, -10.8, 10, -8.8]]
+  kotak: [[-3.1, 3.1, 11.2, 13.85], [10, 12.65, -1.9, 4.3], [-12.65, -10, -1.9, 4.3]],
+  garis: [[-3.1, 13.85, 3.1, 13.85], [12.65, -1.9, 12.65, 4.3], [-12.65, -1.9, -12.65, 4.3]]
 };
 const RUMAH = [[-10, 10, -8.8, 11.2], [-2.2, 2.2, -11.2, -8.8]];
+/** Masjid dan halaman pavingnya, tempat TOA terdengar. `lega` memperluas daerahnya. */
+export const diHalaman = (x, z, lega = 0) => [[-14.4, 15.4, -10.8, 11.2], [-13.5, 13.5, 11.2, 17.6], ...RUMAH].some(([x0, x1, z0, z1]) => x > x0 - lega && x < x1 + lega && z > z0 - lega && z < z1 + lega);
 /** Titik denah itu ada di dalam Batas Suci. `lega` memperluas (positif) atau menyempitkan (negatif) daerahnya. */
 export const didalamBatas = (x, z, lega = 0) => [...BATAS.kotak, ...RUMAH].some(([x0, x1, z0, z1]) => x > x0 - (x0 === -10 || x0 === 10 ? 0 : lega) && x < x1 + (x1 === -10 || x1 === 10 ? 0 : lega) && z > z0 - lega && z < z1 + (z1 === 11.2 ? 0 : lega));
 /** Titik terdekat di tepi luar Batas Suci, digeser `keluar` meter ke luar: { x, z, j: jarak ke tepi, nx, nz: arah keluar }. */
@@ -24,18 +25,25 @@ export function tepiBatas(x, z, keluar = 0.45) {
 }
 
 // ---------- sajadah ----------
-export const LEBAR = 1.24, SAF = [-7.73, -5.58, -4.3, ...Array.from({ length: 11 }, (_, i) => Math.round((-3.02 + i * 1.28) * 100) / 100)];
-const LAJUR = [[-9.7, -5.1], [-5.1, 0.3], [0.3, 5], [5, 9.7]], TEPI = [-9.7, 9.7];
-/** Menempelkan sajadah ke saf terdekat, dan merapatkannya dengan tetangga di saf yang sama. `lain` = sajadah lain yang sedang digelar: { x, z, p }. */
-export function gelarSajadah(x, z, p, lain) {
-  const s = SAF.reduce((a, b) => (Math.abs(b - z) < Math.abs(a - z) ? b : a)), ada = lain.filter(o => Math.abs(o.z - s) < LEBAR - 0.06).map(o => [o.x - o.p / 2, o.x + o.p / 2]);
-  const muat = k => k >= TEPI[0] - 1e-6 && k + p <= TEPI[1] + 1e-6 && ada.every(([a, b]) => k + p <= a + 0.021 || k >= b - 0.021), calon = [];
-  for (const k of [x - 0.14, x - p + 0.14]) { // digelar ke kanan dari gulungannya, atau ke kiri bila tidak muat; ujungnya ditarik rapat bila hampir menempel
-    const rapat = [TEPI[0], TEPI[1] - p, ...ada.flatMap(([a, b]) => [b, a - p])].filter(q => Math.abs(q - k) < 0.9).sort((a, b) => Math.abs(a - k) - Math.abs(b - k)); calon.push(...rapat, k);
+/* Seluruh lantai ruang salat (19,8 x 19,8 m) terbagi menjadi 16 saf, masing-masing empat sajadah: 64 sajadah yang ukurannya sama. */
+export const LEBAR = 1.238, PANJANG = 4.95, SAF = Array.from({ length: 16 }, (_, i) => Math.round((-8.09 + i * LEBAR) * 1000) / 1000), LAJUR = [-7.425, -2.475, 2.475, 7.425];
+/** Tempat kosong terdekat untuk menggelar sajadah: { x, z }, atau null bila tidak ada dalam jangkauan. `lain` = sajadah lain yang sedang digelar. */
+export function gelarSajadah(x, z, lain, jangkau = 3) {
+  let h = null, jd = jangkau;
+  for (const sz of SAF) for (const sx of LAJUR) {
+    if (lain.some(o => Math.abs(o.z - sz) < LEBAR - 0.06 && Math.abs(o.x - sx) < PANJANG - 0.06)) continue;
+    const j = Math.hypot(Math.max(0, Math.abs(x - sx) - PANJANG / 2), Math.max(0, Math.abs(z - sz) - LEBAR / 2)) + Math.hypot(x - sx, z - sz) * 1e-3; if (j < jd) { jd = j; h = { x: sx, z: sz }; }
   }
-  const k = calon.find(muat); return k === undefined ? null : { x: Math.round((k + p / 2) * 1000) / 1000, z: s };
+  return h;
 }
-const sajadah = SAF.slice(0, 3).flatMap((z, i) => LAJUR.map(([a, b], k) => ({ id: `sajadah-${i * 4 + k + 1}`, jenis: 'sajadah', rupa: 'sajadah', nama: 'Sajadah', area: 'masjid', guna: ['sapusajadah'], p: Math.round((b - a) * 100) / 100, x: (a + b) / 2, z, a: 0, s: 'gelar' })));
+const sajadah = [0, 2, 3].flatMap(i => LAJUR.map(x => [x, SAF[i]])).map(([x, z], i) => ({ id: `sajadah-${i + 1}`, x, z, s: 'gelar' }));
+/* Sisanya digulung dan ditumpuk rapi di dekat dinding: delapan tumpukan, empat berisi tujuh gulungan (4 + 3) dan empat berisi enam (3 + 2 + 1).
+   `y` = tinggi gulungan dari lantai, `bawah` = gulungan yang menopangnya: yang di bawah baru bisa diambil setelah yang di atasnya diambil. */
+export const GULUNG = { w: 0.28, d: LEBAR }, TUMPUKAN = [[1, 8.05, 4], [1, 9.4, 4], [-1, 4.95, 4], [-1, 6.3, 4], [1, -3.1, 3], [1, -1.75, 3], [-1, -3.1, 3], [-1, -1.75, 3]];
+for (const [s, z, n] of TUMPUKAN) {
+  let bawah = null;
+  for (let t = 0; t < (n === 4 ? 2 : 3); t++) { const baris = []; for (let i = 0; i < n - t; i++) { const id = `sajadah-${sajadah.length + 1}`; baris.push(id); sajadah.push({ id, x: Math.round(s * (9.74 - 0.14 * t - 0.28 * i) * 1000) / 1000, z, s: 'gulung', ...(t && { y: Math.round(0.2425 * t * 1000) / 1000, bawah: [bawah[i], bawah[i + 1]] }) }); } bawah = baris; }
+}
 
 // ---------- latihan salat ----------
 /** Macam salat dan jumlah rakaatnya. Urutannya menurut madzhab Syafi'i; bacaan lengkapnya menunggu diperiksa Asatidz. */
@@ -52,10 +60,10 @@ export function gerakanSalat(jenis) {
 
 const benda = [
   // Satir: panjangnya mengikuti yang tampak di video. `w` dan `d` = ukuran alasnya, dipakai untuk menghalangi jalan dan memeriksa tempatnya.
-  ...[[-4.6, 9.2, PI, 4.4], [4.9, 9, PI, 2.9], [8.2, 6, -PI / 2, 2.6], [8.9, -5.6, -PI / 2, 2.4]].map(([x, z, a, p], i) => ({ id: `satir-${i + 1}`, jenis: 'pindah', rupa: 'satir', nama: 'Satir', area: 'masjid', berat: 1, guna: ['lapsatir'], w: p, d: 0.84, x, z, a })),
+  ...[[-4.6, 9.2, PI, 4.4], [4.9, 9, PI, 2.9], [8.2, 6, -PI / 2, 2.6], [8.9, -5.6, -PI / 2, 2.4], [-4.4, 6.4, PI, 4.4], [4.4, 6.4, PI, 4.4]].map(([x, z, a, p], i) => ({ id: `satir-${i + 1}`, jenis: 'pindah', rupa: 'satir', nama: 'Satir', area: 'masjid', berat: 1, guna: ['lapsatir'], w: p, d: 0.84, x, z, a })),
   { id: 'papan-masjid', jenis: 'pindah', rupa: 'papan', nama: 'Papan tulis', area: 'masjid', berat: 1, guna: ['papan'], w: 1.5, d: 0.56, x: -7.5, z: 5, a: PI / 2 },
   ...[[-8.5, 7.5, '#f0602a'], [1.5, -3, '#8a62b8'], [9, 3.5, '#d98a94']].map(([x, z, warna], i) => ({ id: `barrier-${i + 1}`, jenis: 'pindah', rupa: 'barrier', nama: 'Road barrier kecil', area: 'masjid', warna, w: 0.3, d: 0.3, x, z, a: 0 })),
-  ...sajadah,
+  ...sajadah.map(b => ({ ...b, jenis: 'sajadah', rupa: 'sajadah', nama: 'Sajadah', area: 'masjid', guna: ['sapusajadah'], p: PANJANG, a: 0 })),
   ...[-8.9, -8.6].map((x, i) => ({ id: `sapu-m${i + 1}`, jenis: 'bawa', alat: 'sapu', nama: 'Sapu dan pengki', x, z: 10.75, a: 0 })),
   ...[-8.25, -7.95].map((x, i) => ({ id: `pel-m${i + 1}`, jenis: 'bawa', alat: 'pel', nama: 'Pel', x, z: 10.75, a: 0 })),
   { id: 'tong-m', jenis: 'tong', nama: 'Tempat sampah', x: -7.5, z: 10.75, a: 0 },

@@ -208,10 +208,10 @@ def _halaman():
     tanam("pucukmerah", "Pucuk Merah", -15.4, 6, 1.3, 2.4)
     for u in (-8.2, -5.2, 5.4, 8.4):
         tanam("rambat", "Tanaman Rambat", u, -10, 2.4 if abs(u) < 7 else 2, 1.7)
-    # sandal di luar Batas Suci: di ujung jalan batu, dan di tepi luar halaman kanan dan kiri
-    taruh("sandal", "Sandal", 1.1, 18.2, 2.2, 0.9, 0.1, **lantai)
-    taruh("sandal", "Sandal", 15.95, 1, 1.8, 0.9, 0.1, -90, **lantai)
-    taruh("sandal", "Sandal", -14.9, 0.6, 1.6, 0.9, 0.1, 90, **lantai)
+    # sandal tepat di luar Batas Suci, di depan ketiga pintu masjid
+    taruh("sandal", "Sandal", 1.6, 14.5, 2.2, 0.9, 0.1, **lantai)
+    taruh("sandal", "Sandal", 13.3, 0, 1.8, 0.9, 0.1, -90, **lantai)
+    taruh("sandal", "Sandal", -13.3, 0, 1.6, 0.9, 0.1, 90, **lantai)
     return out
 
 

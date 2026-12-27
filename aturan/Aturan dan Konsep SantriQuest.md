@@ -179,7 +179,7 @@ Pemain yang belum melepas alas kaki berhenti di garis dan mendapat pengingat, ta
 
 | Tempat | Alas kaki | Pakaian |
 | --- | --- | --- |
-| Masjid | Dilepas di tepi halaman depan dan samping (Batas Suci masjid mulai dari halaman, bukan pintu; permintaan Ahmad, 27 Desember 2026) | Putra: koko atau kemeja dengan sarung, atau gamis. Putri: mukena atau gamis |
+| Masjid | Dilepas di depan ketiga pintunya, di kaki anak tangga teras; halamannya boleh diinjak dengan alas kaki (permintaan Ahmad, 27 Desember 2026) | Putra: koko atau kemeja dengan sarung, atau gamis. Putri: mukena atau gamis |
 | Lab Komputer dan ruang lain di Gedung Multimedia | Dilepas di rak Aula Masuk | Seragam atau pakaian harian |
 | Ruang kelas sekolah | Dilepas di depan kelas | Seragam |
 | Ruang kelas diniyah | Dilepas di depan kelas | Sarung, gamis, atau tunik |
@@ -284,7 +284,7 @@ Tanda Suci padam setelah tidur atau memakai kamar mandi, jadi pemain berwudhu la
 
 Santri di bawah Tingkat 3 boleh memindahkan semuanya bila ditemani OSPEN atau Asatidz.
 
-Sejak 27 Desember 2026, atas permintaan Ahmad, isi masjid sudah bisa dipakai semua santri tanpa syarat Tingkat: empat satir, dua belas sajadah gulung, tiga road barrier kecil (kerucut), satu papan tulis, sapu, pel, delapan kipas, tiga Al-Qur'an, dan mikrofon TOA. Batas Tingkat 3 di tabel ini belum dipasang; menunggu keputusan pengelola.
+Sejak 27 Desember 2026, atas permintaan Ahmad, isi masjid sudah bisa dipakai semua santri tanpa syarat Tingkat: enam satir, 64 sajadah (12 digelar dan 52 digulung; jumlahnya pas menutup seluruh lantai ruang salat, 16 saf berisi empat lembar), tiga road barrier kecil (kerucut), satu papan tulis, sapu, pel, delapan kipas, tiga Al-Qur'an, dan mikrofon TOA. Batas Tingkat 3 di tabel ini belum dipasang; menunggu keputusan pengelola.
 
 **Misi Siapkan Shalat Berjamaah:** Asatidz memilih susunan Shalat, Kajian, atau Ruang Kosong. Pemain menata benda sampai cocok dengan bayangan susunan itu.
 

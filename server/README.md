@@ -140,7 +140,7 @@ Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket
 
 ### Isi masjid, kursi dan meja, dan Al-Qur'an digital
 
-- `src/masjid.js` memuat benda masjid, Batas Suci halaman, saf sajadah, dan urutan gerakan salat. Pesan `sikap` membawa pose yang ditahan (bersila, mengaji, salat) untuk semua pemain.
+- `src/masjid.js` memuat benda masjid, Batas Suci di depan pintunya, letak 64 sajadah, dan urutan gerakan salat. Pesan `sikap` membawa pose yang ditahan (bersila, mengaji, salat) untuk semua pemain.
 - `src/perabot.js` memuat ukuran dan letak semua kursi dan meja, beserta yang menghalanginya. Berkas itu dibuat `node alat/perabot.mjs` dari `sumber/`. Letak baru disimpan di tabel `letak_benda` sampai pukul 03.00.
 - Teks Al-Qur'an ada di `web/mushaf/`. Bawaannya tidak ditampilkan; Mudir menyalakannya di Menu > Al-Qur'an Digital (tabel `setelan`, kunci `mushaf`).
 

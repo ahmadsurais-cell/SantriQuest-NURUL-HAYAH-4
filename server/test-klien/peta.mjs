@@ -574,10 +574,10 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const ke = (x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.setMode('follow');
   const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; let diam = 0; tombol.click(); for (let i = 0; i < 2500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; diam = Q.player.target ? 0 : diam + 1; if (i > 20 && diam > 12) break; } await sleep(300); return lompat; };   // di antara dua titik jalan, tujuannya kosong sekejap
-  // Batas Suci masjid mulai dari tepi halaman: di teras, alas kaki harus sudah dilepas.
-  ke(0, 14.6); await tunggu(() => tombol.textContent === 'Lepas alas kaki'); check(tombol.textContent === 'Lepas alas kaki', 'alas kaki diingatkan sejak halaman masjid: ' + tombol.textContent); tombol.click(); await tunggu(() => tombol.textContent !== 'Lepas alas kaki'); await sleep(400);
-  for (const [nama, x, z] of [['depan', 0, 14.6], ['kanan', 13.4, 1.2], ['kiri', -13.4, 1.2]]) {
-    ke(x, z); await sleep(400); check(!tombol.hidden && tombol.title === 'Masuk Masjid NURUL HAYAH 4' && !Q.didalam, `tombol masuk muncul di pintu ${nama}: ` + tombol.textContent);
+  // Batas Suci masjid ada di depan pintunya: di teras, alas kaki harus sudah dilepas.
+  ke(0, 14.6); await tunggu(() => tombol.textContent === 'Lepas alas kaki'); check(tombol.textContent === 'Lepas alas kaki', 'alas kaki diingatkan di depan pintu masjid: ' + tombol.textContent); tombol.click(); await tunggu(() => tombol.textContent !== 'Lepas alas kaki'); await sleep(400);
+  for (const [nama, x, z] of [['depan', 0, 12.2], ['kanan', 11, 1.2], ['kiri', -11, 1.2]]) {
+    ke(x, z); await sleep(400); check(!tombol.hidden && tombol.title === 'Masuk Masjid NURUL HAYAH 4' && !Q.didalam, `tombol masuk muncul di pintu ${nama}: ` + [tombol.textContent, tombol.title, tombol.hidden, Q.didalam]);
     const j = await lewat(); check(Q.didalam === 'masjid' && Q.ruang === 'Ruang Salat' && j < 1.2, `masuk masjid lewat pintu ${nama}: ` + [Q.didalam, Q.ruang, j.toFixed(2)]);
     await lewat(); await sleep(500); check(!Q.didalam, `keluar masjid lewat pintu ${nama}`);
   }

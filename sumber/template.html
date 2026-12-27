@@ -1087,7 +1087,9 @@ const FLAT = { lapangan: 1, area: 1, kosong: 1, parkir: 1, kolam: 1, taman: 1, j
 /** Aset kecil: tidak menyembunyikan pohon di dekatnya. */
 const KECIL = { lampu: 1, bangku: 1, tanaman: 1, bak: 1, tongsampah: 1, kursi: 1, mejaair: 1, tangga: 1, sandal: 1, papantegak: 1, motor: 1, gerobak: 1, raksepatu: 1, jemuran: 1, toren: 1, pagarroster: 1 };
 /** Aset kecil yang berada di atas teras atau lantai gedung ikut naik setinggi lantainya. */
-const dasarY = b => (ruangan && KECIL[b.type] ? ruangan.tinggi(b.x, b.z) : 0);
+const dasarY = b => { const y = ruangan && KECIL[b.type] ? ruangan.tinggi(b.x, b.z) : 0; return b.type === 'sandal' ? Math.max(y, atasPaving(b.x, b.z)) : y; };
+/** Permukaan paving atau jalan batu di titik itu: sandal lebih tipis dari pavingnya, jadi harus ditaruh di atasnya supaya tampak. */
+const atasPaving = (x, z) => L.buildings.reduce((m, p) => { if (p.type !== 'pavingblok' && p.type !== 'jalanbatu') return m; const r = (p.rot || 0) * Math.PI / 180, dx = x - p.x, dz = z - p.z, u = dx * Math.cos(r) + dz * Math.sin(r), v = -dx * Math.sin(r) + dz * Math.cos(r); return Math.abs(u) <= p.w / 2 && Math.abs(v) <= p.d / 2 ? Math.max(m, p.type === 'jalanbatu' ? 0.11 : 0.1) : m; }, 0);
 
 function buildOne(b) {
   const old = bGroups[b.id];

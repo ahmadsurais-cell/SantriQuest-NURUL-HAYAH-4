@@ -167,11 +167,11 @@ function pasangMotor(peta, repo) {
   return true;
 }
 
-/** Rak sandal masjid sebelum Batas Suci dipindah dari pintu ke tepi halaman: [x, z, rot]. */
-const SANDAL_LAMA = [[25.25, 45.6, 90], [37.2, 57.1, 0], [38.6, 31.25, 180]];
+/** Letak lama ketiga sandal hiasan masjid: di pintu (26-12-2026), lalu di tepi halaman (27-12-2026 pagi): [x, z, rot]. */
+const SANDAL_LAMA = [[[25.25, 45.6, 90], [21, 45.1, 90]], [[37.2, 57.1, 0], [38.2, 59.95, 0]], [[38.6, 31.25, 180], [38.6, 29.1, 180]]];
 /** Memindahkan ketiga sandal hiasan ke luar Batas Suci. Yang sudah digeser, diganti, atau dihapus Mudir dibiarkan. */
 function pasangSandal(peta, repo) {
-  let n = 0; SANDAL_LAMA.forEach(([x, z, rot], i) => { const cari = p => p.buildings.find(b => b && b.id === 'hm_sandal_' + (i + 1)), b = cari(peta), r = cari(repo); if (b && r && b.type === 'sandal' && b.x === x && b.z === z && b.rot === rot) { b.x = r.x; b.z = r.z; n++; } }); return n > 0;
+  let n = 0; SANDAL_LAMA.forEach((lama, i) => { const cari = p => p.buildings.find(b => b && b.id === 'hm_sandal_' + (i + 1)), b = cari(peta), r = cari(repo); if (b && r && b.type === 'sandal' && lama.some(([x, z, rot]) => b.x === x && b.z === z && b.rot === rot)) { b.x = r.x; b.z = r.z; n++; } }); return n > 0;
 }
 
 export function createWorld(db, root) {
@@ -223,7 +223,7 @@ export function createWorld(db, root) {
       && pasangSekitar(peta, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')))) q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
   }
   {
-    const CAT = 'Sandal masjid dipindah ke luar Batas Suci', peta = JSON.parse(q.latest.get().layout);
+    const CAT = 'Sandal masjid kembali ke depan pintu', peta = JSON.parse(q.latest.get().layout);
     if (Array.isArray(peta.buildings) && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)
       && pasangSandal(peta, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')))) q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
   }

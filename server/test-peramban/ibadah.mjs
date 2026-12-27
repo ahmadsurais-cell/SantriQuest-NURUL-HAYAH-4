@@ -4,7 +4,7 @@ import { aksi, buka, galat, gambar, ke, langkah, pilih, rt, selesai } from './al
 
 try {
   const [a, b] = await Promise.all([buka('Fahri', { width: 860, height: 400 }), buka('Abi', { width: 393, height: 780 }, 'mudir')]), idA = await a.evaluate(() => fetch('/api/saya').then(r => r.json()).then(x => x.id));
-  await Promise.all([a, b].map(async (p, i) => { await ke(p, 'masjid', i, 18.6, Math.PI); await aksi(p, 'Lepas alas kaki'); await p.waitForTimeout(900); }));
+  await Promise.all([a, b].map(async (p, i) => { await ke(p, 'masjid', i, 14.6, Math.PI); await aksi(p, 'Lepas alas kaki'); await p.waitForTimeout(900); }));
   await langkah("Al-Qur'an diambil, dibawa duduk, lalu dibuka; teksnya tampil setelah Mudir menyalakannya", async () => {
     await ke(a, 'masjid', -1.4, -8.7, Math.PI); await pilih(a, "Ambil Al-Qur'an"); await a.waitForTimeout(700); await ke(a, 'masjid', -1.5, -7.2, Math.PI * 0.8); await a.waitForTimeout(600); await gambar(a, 'masjid-memegang-quran'); await aksi(a, 'Duduk dan baca'); await a.waitForSelector('#mushaf:not([hidden])', { timeout: 20000 });
     await a.waitForTimeout(300); await gambar(a, 'mushaf-belum'); assert.ok(!(await a.textContent('#mushaf main')).includes('۝')); await b.evaluate(() => document.querySelector('#b-mushaf').click()); await b.click('#m-body .pri'); await a.waitForSelector('#mushaf .ar', { timeout: 15000 }); await a.waitForTimeout(700); await gambar(a, 'mushaf-halaman');
