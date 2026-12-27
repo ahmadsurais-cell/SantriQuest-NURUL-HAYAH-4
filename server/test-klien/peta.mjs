@@ -534,7 +534,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   check(!tombol.hidden && tombol.textContent === 'Masuk' && tombol.title === 'Masuk Gedung Multimedia' && !Q.didalam, 'tombol masuk muncul di depan pintu: ' + tombol.textContent);
   // Menekan tombol membuat tokoh berjalan melewati pintu: posisinya menyambung, tidak pernah melompat, dan tidak ada layar penutup.
   const luarTampak = () => grup().userData.luar.children.filter(o => o.visible).length;
-  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 450; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
+  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 450; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; diam = Q.player.target ? 0 : diam + 1; if (i > 20 && diam > 12) break; } await sleep(300); return lompat; };   // di antara dua titik jalan, tujuannya kosong sekejap
   const j1 = await lewat(); check(j1 > 0.01 && j1 < 1.2, 'masuk dengan berjalan, tanpa melompat: ' + j1.toFixed(2));
   { const nama = () => A2.$$('#labels .lbl').filter(e => !e.classList.contains('mb-tag')).length, menu = () => w.document.body.classList.contains('menu-buka'); // layar bermain bersih: tanpa nama tempat, menunya terlipat
     check(!nama() && A2.$('#info').hidden, 'keterangan nama tempat tidak tampil saat bermain: ' + nama()); check(!menu() && A2.$('#menu #b-view') && A2.$('#menu #b-list') && A2.$('#menu #b-pov'), 'tombol peta terlipat di dalam Menu');
@@ -573,7 +573,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const w = A2.w, Q = w.SQ, b = Q.L.buildings.find(x => x.id === 'masjid'), tombol = tombolAksi(A2, PINTU), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), D = R.DENAH.masjid;
   const ke = (x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.setMode('follow');
-  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 2500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
+  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; let diam = 0; tombol.click(); for (let i = 0; i < 2500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; diam = Q.player.target ? 0 : diam + 1; if (i > 20 && diam > 12) break; } await sleep(300); return lompat; };   // di antara dua titik jalan, tujuannya kosong sekejap
   // Batas Suci masjid mulai dari tepi halaman: di teras, alas kaki harus sudah dilepas.
   ke(0, 14.6); await tunggu(() => tombol.textContent === 'Lepas alas kaki'); check(tombol.textContent === 'Lepas alas kaki', 'alas kaki diingatkan sejak halaman masjid: ' + tombol.textContent); tombol.click(); await tunggu(() => tombol.textContent !== 'Lepas alas kaki'); await sleep(400);
   for (const [nama, x, z] of [['depan', 0, 14.6], ['kanan', 13.4, 1.2], ['kiri', -13.4, 1.2]]) {
@@ -600,7 +600,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const w = A2.w, Q = w.SQ, tombol = tombolAksi(A2, PINTU), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), cari = id => Q.L.buildings.find(x => x.id === id), grup = id => Q.scene.children.find(o => o.userData.id === id);
   const ke = (b, x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.setMode('follow');
-  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 2500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
+  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; let diam = 0; tombol.click(); for (let i = 0; i < 2500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; diam = Q.player.target ? 0 : diam + 1; if (i > 20 && diam > 12) break; } await sleep(300); return lompat; };   // di antara dua titik jalan, tujuannya kosong sekejap
   for (const [id, s, lorong] of [['wudhu', 1, 'Tempat Wudhu'], ['km_masjid', -1, 'Lorong Kamar Mandi']]) {
     const b = cari(id), D = R.DENAH[s > 0 ? 'kamarmandi' : 'kamarmandi_kiri']; ke(b, s * 5.4, 3.2); await sleep(400);
     check(!tombol.hidden && tombol.title.startsWith('Masuk ') && !Q.didalam, `tombol masuk muncul di pintu samping ${id}: ` + tombol.textContent);
