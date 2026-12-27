@@ -107,9 +107,12 @@ export function createRealtime(config, db) {
   // Status, XP, Koin, Tas, kunci benda, dan alas kaki (Tahap 1 aturan game, lihat pondok.js).
   const pondok = buatPondok({ simpan: simpanPondok(db.raw), kirim: (c, obj) => c.send(obj), siar: (w, obj) => everyone(w, obj), pemain: w => worlds[w].values(),
     bolehMain: role => can(role, 'main'), atur: role => can(role, 'buat_misi'), motor: role => (role === 'santri' || role === 'ospen' ? 'izin' : can(role, 'main') ? 'bebas' : null),
-    semua: () => WORLDS.flatMap(w => [...worlds[w].values()]), hariSekolah: config.hariSekolah });
+    semua: () => WORLDS.flatMap(w => [...worlds[w].values()]), hariSekolah: config.hariSekolah, bolehToa: c => suara.bolehToa(c), toa: (w, x) => suara.toa(w, x) });
   // Obrolan suara jarak dekat: diteruskan ke pemain yang berdekatan, tidak pernah disimpan (lihat suara.js).
-  const suara = buatSuara({ raw: db.raw, pemain: w => worlds[w].values(), bisuSampai: id => muted.get(id) || 0 });
+  const suara = buatSuara({ raw: db.raw, pemain: w => worlds[w].values(), bisuSampai: id => muted.get(id) || 0, diMasjid: c => pondok.diHalamanMasjid(c), padam: () => { for (const w of WORLDS) pondok.lepasToa(w); } });
+  // Al-Qur'an digital di masjid: teksnya baru tampil di game setelah Mudir menyalakannya. Diingat setelah server dimulai ulang.
+  const setelan = { baca: db.raw.prepare('SELECT nilai FROM setelan WHERE kunci = ?'), tulis: db.raw.prepare('INSERT INTO setelan (kunci, nilai) VALUES (?, ?) ON CONFLICT (kunci) DO UPDATE SET nilai = excluded.nilai') };
+  let mushaf = setelan.baca.get('mushaf')?.nilai === '1'; const kabarMushaf = c => c.send({ t: 'mushaf', nyala: mushaf, atur: can(c.me.role, 'atur_peran') });
   const pondokTimer = setInterval(() => { try { pondok.detak(); } catch (err) { console.error(err); } }, 1000);
   pondokTimer.unref?.();
 
@@ -167,6 +170,10 @@ export function createRealtime(config, db) {
     } else if (m.t === 'aksi') pondok.pesan(c, m);
     else if (m.t === 'suara-atur') suara.atur(c, m);
     else if (m.t === 'lapor-suara') suara.lapor(c, m);
+    else if (m.t === 'mushaf-atur') {
+      if (!can(c.me.role, 'atur_peran')) return c.send({ t: 'tolak', alasan: "Hanya Mudir yang bisa mengatur Al-Qur'an digital." });
+      mushaf = m.nyala === true; setelan.tulis.run('mushaf', mushaf ? '1' : '0'); for (const w of WORLDS) for (const o of worlds[w].values()) kabarMushaf(o);
+    }
     else if (m.t === 'obrol') {
       if (!can(c.me.role, 'obrolan')) return c.send({ t: 'tolak', alasan: 'Peranmu belum bisa mengobrol.' });
       const until = muted.get(c.me.id) || 0, now = Date.now();
@@ -187,7 +194,7 @@ export function createRealtime(config, db) {
       if (!target || menit === null) return;
       if (rankOf(target.me.role) >= rankOf(c.me.role)) return c.send({ t: 'tolak', alasan: 'Tidak bisa membisukan peran yang setara atau lebih tinggi.' });
       if (menit === 0) { muted.delete(target.me.id); info(c.world, `${target.me.name} boleh mengobrol lagi.`); return; }
-      muted.set(target.me.id, Date.now() + menit * 60_000);
+      muted.set(target.me.id, Date.now() + menit * 60_000); if (pondok.pegang[c.world].get('toa')?.id === target.me.id) pondok.lepasToa(c.world);
       info(c.world, `${target.me.name} dibisukan ${menit} menit oleh ${c.me.name}.`);
     } else if (m.t === 'lapor') {
       // Siapa saja boleh melaporkan pesan; laporan dikirim ke moderator yang sedang di dunia yang sama.
@@ -196,7 +203,7 @@ export function createRealtime(config, db) {
       const now = Date.now();
       if (now - (c.lastReport || 0) < 5000) return c.send({ t: 'tolak', alasan: 'Tunggu sebentar sebelum melapor lagi.' });
       c.lastReport = now;
-      const report = { id: msg.id, at: msg.at, name: msg.name, role: msg.role, teks: msg.teks, oleh: c.me.name };
+      const report = { id: msg.id, at: msg.at, name: msg.name, role: msg.role, teks: msg.teks, ...(msg.suara && { suara: msg.suara, detik: msg.detik }), oleh: c.me.name };
       let sent = 0;
       for (const x of worlds[c.world].values()) if (x !== c && can(x.me.role, 'moderasi')) { x.send({ t: 'laporan', ...report }); sent++; }
       c.send({ t: 'info', teks: sent ? 'Laporan terkirim ke moderator.' : 'Laporan dicatat, tetapi belum ada moderator yang sedang masuk.' });
@@ -209,7 +216,7 @@ export function createRealtime(config, db) {
       if (i < 0) return;
       const msg = history[c.world][i];
       if (msg.id !== c.me.id && rankOf(msg.role) >= rankOf(c.me.role)) return c.send({ t: 'tolak', alasan: 'Tidak bisa menghapus pesan peran yang setara atau lebih tinggi.' });
-      history[c.world].splice(i, 1);
+      history[c.world].splice(i, 1); if (msg.suara) suara.hapus(msg.suara);
       everyone(c.world, { t: 'hapus', id: msg.id, at: msg.at });
     }
   }
@@ -278,7 +285,7 @@ export function createRealtime(config, db) {
     bots.activate(w);   // setelah pemain ini tercatat tersambung, supaya ia tidak ikut dibuatkan karakter
     if (old) { pondok.keluar(old); flushHabits(old); old.send({ t: 'info', teks: 'Akunmu dibuka di tempat lain.' }); old.close(CLOSE.replaced); }
     c.send({ t: 'halo', saya: me, dunia: w, tingkat: RANKS, pemain: [...[...worlds[w].values()].filter(x => x !== c).map(card), ...bots.cards(w)], obrolan: history[w] });
-    pondok.masuk(c); suara.masuk(c);
+    pondok.masuk(c); suara.masuk(c); kabarMushaf(c);
     db.touch?.(me.id);
     if (can(me.role, 'moderasi')) for (let i = pendingReports.length - 1; i >= 0; i--) {
       const r = pendingReports[i];
@@ -322,6 +329,13 @@ export function createRealtime(config, db) {
       for (const w of WORLDS) for (const c of [...worlds[w].values()]) if (c.session === hash) kick(c, CLOSE.gone, 'Kamu sudah keluar dari SantriQuest.');
     },
     count: w => worlds[w].size,
+    /** Pesan suara di Obrol: rekaman dikirim lewat HTTP, lalu diumumkan sebagai baris obrolan. Mengembalikan alasan bila ditolak. */
+    kirimSuara(id, isi) {
+      const c = connsOf(id)[0]; if (!c) return 'Sambungkan dulu gamenya.'; const r = suara.simpan(c, isi); if (r.alasan) return r.alasan;
+      const msg = { t: 'obrol', id: c.me.id, name: c.me.name, role: c.me.role, roleLabel: c.me.roleLabel, teks: 'Pesan suara', suara: r.no, detik: r.detik, at: Date.now() };
+      history[c.world].push(msg); if (history[c.world].length > HISTORY) { const lama = history[c.world].shift(); if (lama.suara) suara.hapus(lama.suara); } everyone(c.world, msg); return null;
+    },
+    dengarSuara(id, no) { for (const c of connsOf(id)) { const k = suara.ambil(c, no); if (k) return k; } return null; },
     /** Sumber peta resmi untuk karakter: { rev(), current() }. Dipasang oleh app.js. */
     useLayout(source) { bots.useLayout(source); pondok.pakaiPeta(source.current); },
     pondok, suara,

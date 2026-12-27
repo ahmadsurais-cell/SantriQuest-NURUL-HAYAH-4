@@ -11,7 +11,10 @@ const config = loadConfig({ PUBLIC_URL: `http://${base}`, DB_PATH: ':memory:', M
 const db = openDb(':memory:'), rt = createRealtime(config, db);
 server.on('request', createApp(config, db, { realtime: rt })); server.on('upgrade', rt.upgrade);
 const acc = (name, role, side) => { const p = db.savePerson({ id: name, name, username: name.toLowerCase(), role, side }); if (side) db.addHabits(p.id, Math.floor((Date.now() + 7 * 3600e3) / 86400e3), { ['#dunia:' + side]: 900, '#gerak': 700, masjid: 200, lap_depan: 200, gerbang: 100 }); const t = token(); db.newSession(hash(t), p.id, Date.now() + 1e8); return { cookie: `sq_sesi=${t}`, id: p.id }; };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** Jeda yang dipotong kecil-kecil: di komputer yang sibuk, waktu yang habis untuk menggambar tidak ikut dihitung. */
+const sleep = async ms => { for (let sisa = ms; sisa > 0; sisa -= 25) await new Promise(r => setTimeout(r, Math.min(25, sisa))); };
+/** Menunggu sampai syaratnya terpenuhi; hasilnya tetap diperiksa check(). Komputer yang sibuk tidak membuat ujinya gagal. */
+const tunggu = async (f, ms = 10000) => { for (const t = Date.now(); !f() && Date.now() - t < ms;) await sleep(50); };
 let ok = 0, bad = 0; const check = (c, m) => { if (c) ok++; else { bad++; console.log('GAGAL:', m); } };
 
 /** Permintaan langsung ke server, seolah dari perangkat lain milik akun itu. */
@@ -121,7 +124,7 @@ M.$('#m-close').click();
 M.w.SQ.L.buildings.push({ id: 'kosong_tes', type: 'kosong', name: 'Ruang Kosong Tes', x: 70, z: 40, w: 16, d: 12, rot: 0, style: { text: 'RUANG KOSONG' } });
 M.$$('#editbar button').find(b => b.textContent === 'Terbitkan').click();
 M.$$('#m-body button').find(b => b.textContent === 'Terbitkan ke semua pemain').click();
-await sleep(800);
+await sleep(800); await tunggu(() => A.w.SQ.L.buildings.some(b => b.id === 'kosong_tes'));
 check(A.w.SQ.L.buildings.some(b => b.id === 'kosong_tes'), 'peta santri diperbarui setelah Mudir menerbitkan');
 // Putri tidak melihat dunia putra
 const O = await open(ospen);
@@ -174,7 +177,7 @@ const petaUmi = structuredClone(cur.layout);
 petaUmi.buildings.push({ id: 'gudang_umi', type: 'gudang', name: 'Gudang Umi', x: -70, z: -40, w: 5, d: 4, h: 2.6, rot: 0, style: {} });
 A.toasts.length = 0;
 check((await api('POST', '/peta/terbitkan', umi, { base: cur.rev, layout: petaUmi, note: 'Umi menambah gudang' })).status === 200, 'Mudir lain menerbitkan');
-await sleep(900);
+await sleep(900); await tunggu(() => A.toasts.some(t => /tetap ada/.test(t)) && M.toasts.some(t => /Umi/.test(t)));
 check(punya(A, pos.id) && !punya(A, 'gudang_umi') && A.toasts.some(t => /tetap ada/.test(t)), 'draf santri tidak tertimpa peta resmi baru: ' + A.toasts.at(-1));
 check(punya(M, 'gudang_umi'), 'pemain tanpa draf langsung menerima peta baru');
 const simpanan = A.storage(); A.tutup(); await sleep(300);
@@ -280,7 +283,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const Z = await open(zaki, { storage: s1 }); await sleep(1700);
   check(!punya(Z, draf) && punya(Z, 'bangku_umi'), 'akun lain melihat peta resmi, bukan draf orang lain');
   const s2 = Z.storage(); Z.tutup(); await sleep(200);
-  const R2 = await open(rafi, { storage: s2 }); await sleep(1900);
+  const R2 = await open(rafi, { storage: s2 }); await sleep(1900); await tunggu(() => punya(R2, draf) && R2.toasts.some(t => /belum dikirim/.test(t)));
   check(punya(R2, draf) && R2.toasts.some(t => /belum dikirim/.test(t)), 'draf pemiliknya dipasang lagi saat ia masuk kembali: ' + R2.toasts.at(-1));
   const s3 = R2.storage(); R2.tutup(); await sleep(200);
   // Sesi habis: peta mengarahkan ke halaman masuk tanpa menyentuh simpanan di perangkat; setelah masuk lagi drafnya masih ada.
@@ -410,7 +413,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   F2.w.close();
   // Peta bawaan sudah berganti (sidik berbeda): peta baru yang tampil, hasil edit lama disisihkan dan bisa dipulihkan.
   const F3 = await buka(w => { for (const [k, v] of Object.entries(store)) w.localStorage.setItem(k, k.endsWith('_sidik') ? 'sidik-peta-lama' : v); });
-  await sleep(1000);
+  await sleep(1000); await tunggu(() => F3.toasts.some(t => /sudah diperbarui/.test(t)));
   check(!F3.w.SQ.L.buildings.some(b => b.id === idEdit) && F3.toasts.some(t => /sudah diperbarui/.test(t)), 'peta baru tampil, pemain diberi tahu: ' + F3.toasts.at(-1));
   check(F3.w.localStorage.getItem(kunci + '_lama') === store[kunci] && F3.w.localStorage.getItem(kunci) === null, 'hasil edit lama disisihkan, tidak dibuang');
   F3.$('#b-file').click(); await sleep(50);
@@ -570,7 +573,9 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const w = A2.w, Q = w.SQ, b = Q.L.buildings.find(x => x.id === 'masjid'), tombol = tombolAksi(A2, PINTU), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), D = R.DENAH.masjid;
   const ke = (x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.setMode('follow');
-  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
+  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 2500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
+  // Batas Suci masjid mulai dari tepi halaman: di teras, alas kaki harus sudah dilepas.
+  ke(0, 14.6); await tunggu(() => tombol.textContent === 'Lepas alas kaki'); check(tombol.textContent === 'Lepas alas kaki', 'alas kaki diingatkan sejak halaman masjid: ' + tombol.textContent); tombol.click(); await tunggu(() => tombol.textContent !== 'Lepas alas kaki'); await sleep(400);
   for (const [nama, x, z] of [['depan', 0, 14.6], ['kanan', 13.4, 1.2], ['kiri', -13.4, 1.2]]) {
     ke(x, z); await sleep(400); check(!tombol.hidden && tombol.title === 'Masuk Masjid NURUL HAYAH 4' && !Q.didalam, `tombol masuk muncul di pintu ${nama}: ` + tombol.textContent);
     const j = await lewat(); check(Q.didalam === 'masjid' && Q.ruang === 'Ruang Salat' && j < 1.2, `masuk masjid lewat pintu ${nama}: ` + [Q.didalam, Q.ruang, j.toFixed(2)]);
@@ -595,7 +600,7 @@ check(punya(N, 'bangku_umi'), 'peta yang terbit selama sambungan putus tetap dim
   const w = A2.w, Q = w.SQ, tombol = tombolAksi(A2, PINTU), R = w.buatRuangan(w.THREE, { L: () => Q.L, player: Q.player, grup: () => null }), cari = id => Q.L.buildings.find(x => x.id === id), grup = id => Q.scene.children.find(o => o.userData.id === id);
   const ke = (b, x, z) => { const r = (b.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); Object.assign(Q.player, { x: b.x + x * c - z * s, z: b.z + x * s + z * c, target: null }); };
   Q.setMode('follow');
-  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 900; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
+  const lewat = async () => { let lompat = 0, x = Q.player.x, z = Q.player.z; tombol.click(); for (let i = 0; i < 2500; i++) { await sleep(16); lompat = Math.max(lompat, Math.hypot(Q.player.x - x, Q.player.z - z)); x = Q.player.x; z = Q.player.z; if (i > 20 && !Q.player.target) break; } await sleep(300); return lompat; };
   for (const [id, s, lorong] of [['wudhu', 1, 'Tempat Wudhu'], ['km_masjid', -1, 'Lorong Kamar Mandi']]) {
     const b = cari(id), D = R.DENAH[s > 0 ? 'kamarmandi' : 'kamarmandi_kiri']; ke(b, s * 5.4, 3.2); await sleep(400);
     check(!tombol.hidden && tombol.title.startsWith('Masuk ') && !Q.didalam, `tombol masuk muncul di pintu samping ${id}: ` + tombol.textContent);

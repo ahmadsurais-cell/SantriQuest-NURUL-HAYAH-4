@@ -721,6 +721,7 @@ const BUILD = {
     if (st.pillars) {
       const n = Math.max(2, Math.round(w / 4.2) + 1), zf = d / 2 + teras - 0.35;
       for (let i = 0; i < n; i++) box(0.5, h, 0.5, tm, -w / 2 + 0.3 + i * (w - 0.6) / (n - 1), 0.35, zf, g);
+      (g.userData.extra ??= []).push(...Array.from({ length: n }, (_, i) => ({ dx: -w / 2 + 0.3 + i * (w - 0.6) / (n - 1), dz: zf, hw: 0.25, hd: 0.25 })));   // tiang terasnya tidak bisa ditembus
       for (let f = 1; f <= fl; f++) {
         const y = 0.35 + f * fh - 0.3;
         box(w + 0.3, 0.32, teras + 0.3, mat(f < fl ? '#ece6da' : trim), 0, y, d / 2 + teras / 2, g);
@@ -747,6 +748,7 @@ const BUILD = {
     if (st.porch) {
       box(4.4, 0.3, 2.6, tm, 0, h * (fl > 1 ? 0.5 : 1) + 0.05, d / 2 + 1.3, g);
       for (const sx of [-1.9, 1.9]) box(0.4, h * (fl > 1 ? 0.5 : 1) - 0.3, 0.4, tm, sx, 0.35, d / 2 + 2.3, g);
+      (g.userData.extra ??= []).push(...[-1.9, 1.9].map(dx => ({ dx, dz: d / 2 + 2.3, hw: 0.2, hd: 0.2 })));
     }
     if (st.whiteDoor) box(1.8, 2.3, 0.08, mat('#ffffff'), 0, 0.35, d / 2 + 0.05, g);
     if (st.backWindows) {
@@ -845,6 +847,7 @@ const BUILD = {
     sign(st.text || 'MULTIMEDIA · DATA CENTER', Math.min(5.6, w * 0.5), 0.9, g, 0, h - 0.75, d / 2 + 0.1, 0, '#ffffff', '#1f2a5a').userData.muka = true;
     cyl(0.06, 0.06, 1.6, 6, mat('#777777'), -4.8, 0.35, d / 2 + 3.4, g).userData.tetap = true;
     sign('NURUL HAYAH 4', 1.6, 0.9, g, -4.8, 2.2, d / 2 + 3.44, 0, '#ffffff', '#1f2a5a').userData.tetap = true;
+    g.userData.extra = [...[-2.2, 2.2].map(dx => ({ dx, dz: d / 2 + 3.1, hw: 0.42, hd: 0.16 })), { dx: -4.8, dz: d / 2 + 3.4, hw: 0.08, hd: 0.08 }];   // tiang teras dan papan namanya
     g.userData.top = h + 3;
   },
   gerbang(b, g) {
@@ -857,6 +860,7 @@ const BUILD = {
       leaf.position.set(-s * w / 4, h / 2 + 0.1, 0); leaf.castShadow = true; piv.add(leaf);
     }
     g.userData.extra = [{ dx: -w / 2 - 0.45, dz: 0, hw: 0.45, hd: 0.45 }, { dx: w / 2 + 0.45, dz: 0, hw: 0.45, hd: 0.45 }];
+    for (const s of [-1, 1]) for (let i = 1, n = Math.max(2, Math.round(w / 1.2)); i <= n; i++) { const u = i / n * w / 2; g.userData.extra.push({ dx: s * (w / 2 - Math.cos(1.2) * u), dz: Math.sin(1.2) * u, hw: 0.08, hd: 0.08 }); }   // kedua daun pintunya yang terbuka
     g.userData.top = h + 2;
   },
   gudang(b, g) {
@@ -1192,10 +1196,13 @@ function treeBlocked(x, z) {
   return false;
 }
 let hiddenTrees = 0;
+/** Batang pohon yang menghalangi jalan, dikelompokkan per petak 8 meter supaya cepat dicari: petak -> [[x, z, jari-jari]]. */
+const batang = new Map(), petakPohon = (x, z) => Math.floor(x / 8) + ',' + Math.floor(z / 8);
 function buildTreesLayer() {
   clearGroup(gTrees);
   hiddenTrees = 0;
   const T = L.trees.filter(t => { const bl = treeBlocked(t[0], t[1]); if (bl) hiddenTrees++; return !bl; });
+  batang.clear(); const catat = (x, z, r) => { const k = petakPohon(x, z); if (!batang.has(k)) batang.set(k, []); batang.get(k).push([x, z, r]); };
   const rnd0 = T.filter(t => t[3] !== 3);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 2.4, 5), mat('#7a5534'), Math.max(1, rnd0.length));
   const geos = [new THREE.IcosahedronGeometry(2.1, 0), new THREE.ConeGeometry(1.9, 4.8, 6), new THREE.DodecahedronGeometry(2.6, 0)];
@@ -1206,6 +1213,7 @@ function buildTreesLayer() {
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   const greens = ['#4f9a3f', '#5daa45', '#3f8a3a', '#6bb34c', '#4a8f43'];
   rnd0.forEach((t, i) => {
+    catat(t[0], t[1], 0.3 * t[2]);
     const [x, z, s] = t, k = t[3] || 0, r = hash2(x, z);
     ps.set(x, 1.2 * s, z); sc.set(s, s, s); q.setFromAxisAngle(up, r() * 6.28);
     mtx.compose(ps, q, sc); trunk.setMatrixAt(i, mtx);
@@ -1222,7 +1230,7 @@ function buildTreesLayer() {
     const [x, z, s] = t, r = hash2(x, z), a0 = r() * 6.28;
     for (let k = 0; k < 3; k++) {
       const ox = x + Math.cos(a0 + k * 2.1) * 1.2 * s, oz = z + Math.sin(a0 + k * 2.1) * 1.2 * s, hh = (2.2 + (k % 2) * 0.8) * s;
-      cyl(0.16, 0.22, hh, 6, tm, ox, 0, oz, gTrees);
+      cyl(0.16, 0.22, hh, 6, tm, ox, 0, oz, gTrees); catat(ox, oz, 0.2);
       for (let j = 0; j < 6; j++) {
         const piv = new THREE.Group(); piv.position.set(ox, hh, oz); piv.rotation.y = j / 6 * Math.PI * 2 + k; gTrees.add(piv);
         const lf = new THREE.Mesh(lg, lm); lf.rotation.x = 1.0 + (j % 2) * 0.35; lf.scale.setScalar(s); lf.castShadow = true; piv.add(lf);
@@ -1238,7 +1246,7 @@ let charObj = null;
 const tokoh = window.buatTokohSantri(THREE, isTouch);
 function addRing(g) {
   const ring = mesh(new THREE.RingGeometry(0.5, 0.61, 24), new THREE.MeshBasicMaterial({ color: '#F5B301', transparent: true, opacity: 0.8 }), 0, 0.22, 0, g, false, false);
-  ring.rotation.x = -Math.PI / 2;
+  ring.rotation.x = -Math.PI / 2; ring.name = 'cincin';
   return g;
 }
 function makeChar(female) { return addRing(tokoh(female ? 'putri' : 'putra')); }
@@ -1269,7 +1277,7 @@ function partsWorld(b) {
 function rebuildColliders() {
   colliders = [];
   L.buildings.forEach(b => {
-    if (b.type === 'motor' && kait.motor) return;   // letak motor di game bersama mengikuti server (web/pondok.js)
+    if ((b.type === 'motor' && kait.motor) || (kait.lewati && kait.lewati(b))) return;   // letak motor, bangku, dan kursi halaman di game bersama mengikuti server (web/pondok.js)
     if (ruangan && ruangan.bisa(b)) ruangan.halangan(b).forEach(h => { const c = partsWorld({ x: b.x, z: b.z, rot: b.rot, parts: [h] })[0]; c.r = h.r; c.lt = h.lt; c.khusus = h.khusus; colliders.push(c); });
     else if (b.solid !== false && !FLAT[b.type] && b.type !== 'tanaman') { const p = ruangan && ruangan.padat(b); colliders.push(...partsWorld(p ? { x: b.x, z: b.z, rot: b.rot, parts: p } : b)); }   // tanaman: hanya batangnya yang menghalangi
     const ex = bGroups[b.id] && bGroups[b.id].userData.extra;
@@ -1297,6 +1305,9 @@ function collide(p) {
     const t = Math.max(0, Math.min(1, ((p.x - a[0]) * vx + (p.z - a[1]) * vz) / l2));
     const qx = a[0] + t * vx, qz = a[1] + t * vz, dx = p.x - qx, dz = p.z - qz, d = Math.hypot(dx, dz), m = R + 0.25;
     if (d < m) { const k = d < 1e-6 ? 1 : m / d; p.x = qx + (d < 1e-6 ? m : dx * k); p.z = qz + (d < 1e-6 ? 0 : dz * k); }
+  }
+  if (!lt) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [x, z, r] of batang.get(petakPohon(p.x + i * 8, p.z + j * 8)) || []) {
+    const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = r + 0.32; if (d < m) { const k = d < 1e-6 ? 0 : m / d; p.x = k ? x + dx * k : x + m; p.z = k ? z + dz * k : z; }
   }
   p.x = Math.max(-170, Math.min(170, p.x)); p.z = Math.max(-150, Math.min(140, p.z));
 }
@@ -2637,6 +2648,7 @@ function tick() {
   if (charObj) {
     charObj.position.set(player.x, lantaiY, player.z);
     charObj.rotation.set(0, player.dir, kait.kendara ? -kait.kendara.miring : 0);
+    const ck = charObj.getObjectByName('cincin'); if (ck) ck.visible = !ruangan.di && !kait.duduk && !kait.kendara;   // di dalam gedung lingkarannya menembus dinding, jadi disembunyikan
     charObj.userData.gerak(player.walk, player.speed, dt, 0);
   }
   marker.material.opacity = player.target ? 0.6 + Math.sin(t * 6) * 0.3 : Math.max(0, marker.material.opacity - dt * 2);
@@ -2669,7 +2681,7 @@ function tick() {
 }
 
 // ---------- mulai ----------
-ruangan = window.buatRuangan(THREE, { L: () => L, player, grup: id => bGroups[id], ringan: isTouch, kompleks: KOMPLEKS, get menyunting() { return editing; }, boleh: bolehMasuk, marhalah: marhalahBoleh, pesan: t => toast(t),
+ruangan = window.buatRuangan(THREE, { L: () => L, player, grup: id => bGroups[id], ringan: isTouch, kompleks: KOMPLEKS, get menyunting() { return editing; }, boleh: bolehMasuk, marhalah: marhalahBoleh, pindah: id => (kait.pindahan ? kait.pindahan(id) : null), pesan: t => toast(t),
   hangatkan(g) { try { g.traverse(o => { const m = o.material; if (m && m.map && renderer.initTexture) renderer.initTexture(m.map); }); if (renderer.compile) renderer.compile(g, camera, scene); } catch (e) { /* hanya persiapan */ } } });
 buildBase();
 buildAll();
@@ -2697,7 +2709,8 @@ window.SQ = Object.freeze({
   /** Tinggi lantai di satu titik (teras dan ruangan gedung lebih tinggi dari tanah), dan gedung yang sedang dimasuki pemain. */
   kait, get berlari() { return berlari; }, dalamDi: (x, z) => ruangan.dalamDi(x, z), pintuSemua: id => ruangan.pintuSemua(id), jarakGedung(id) { const b = L.buildings.find(q => q.id === id); return b ? distToBuilding(b, player.x, player.z) : Infinity; },
   tinggi: (x, z, l) => ruangan.tinggi(x, z, l), get tingkat() { return ruangan.tingkat; }, get didalam() { return ruangan.di; }, get ruang() { return ruangan.ruang; }, lewatPintu,
-  segarkanHalang: rebuildColliders, asetGrup: id => bGroups[id], jarakAset(id, x, z) { const b = L.buildings.find(q => q.id === id); return b ? distToBuilding(b, x, z) : Infinity; }, layarTerbuka, bukaMenu, lepasTuju() { tuju = null; }, /** Gedung itu bisa dimasuki pemain ini (gedung tanpa ruangan dianggap bisa didatangi). */ bolehKe(id) { const b = L.buildings.find(q => q.id === id); return !!b && (!ruangan.pintuSemua(id).length || ruangan.bisa(b)); }, /** Titik-titik jalan kaki di dalam gedung ke satu titik denah, atau null. */ jalur(id, x, z, l) { const b = L.buildings.find(q => q.id === id); return b ? ruangan.jalur(b, x, z, l) : null; },
+  /** Menggeser satu titik { x, z } keluar dari semua yang menghalangi jalan; untuk uji bagian yang tembus. */ geser(p) { collide(p); return p; },
+  segarkanHalang: rebuildColliders, hidupkan(v) { ruangan.hidupkan(v); rebuildColliders(); }, kipas: id => ruangan.kipas(id), rupa: (n, arg) => ruangan.rupa(n, arg), segarJalur: id => ruangan.segarJalur(id), asetGrup: id => bGroups[id], jarakAset(id, x, z) { const b = L.buildings.find(q => q.id === id); return b ? distToBuilding(b, x, z) : Infinity; }, layarTerbuka, bukaMenu, lepasTuju() { tuju = null; }, /** Gedung itu bisa dimasuki pemain ini (gedung tanpa ruangan dianggap bisa didatangi). */ bolehKe(id) { const b = L.buildings.find(q => q.id === id); return !!b && (!ruangan.pintuSemua(id).length || ruangan.bisa(b)); }, /** Titik-titik jalan kaki di dalam gedung ke satu titik denah, atau null. */ jalur(id, x, z, l) { const b = L.buildings.find(q => q.id === id); return b ? ruangan.jalur(b, x, z, l) : null; },
   snapshot, save, get hasSaved() { return hasSaved; },
   // Bagian hari di peta: { nama, jam, lampu, kuat, langit }. `aturWaktu(ms)` memaksa jam tertentu (untuk uji); `aturWaktu(null)` kembali ke jam sekarang.
   get waktu() { return waktuNow; }, aturWaktu(ms) { clockAt = Number.isFinite(ms) ? ms : null; applyLight(); return waktuNow; }

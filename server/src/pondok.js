@@ -4,6 +4,8 @@
    Berkas ini tidak memakai modul Node, supaya aturan yang sama bisa dijalankan di file contoh tanpa server. */
 
 import { ASET, GUNA, KELOMPOK, KEPERLUAN, PERABOT } from './pondok-benda.js';
+import DATA from './perabot.js';
+import { MASJID, SALAT, didalamBatas, gelarSajadah, gerakanSalat, tepiBatas } from './masjid.js';
 
 const WIB = 7 * 3600e3, HARI = 86400e3;
 export const hariKe = (ms, mulai = 0) => Math.floor((ms + WIB - mulai * 3600e3) / HARI);
@@ -26,7 +28,11 @@ export const TINGKAT = [[0, 'Santri Baru'], [150, 'Santri Betah'], [400, 'Santri
   [2050, 'Santri Mandiri'], [2900, 'Santri Penggerak'], [3900, 'Santri Teladan'], [5000, 'Santri Pembimbing'], [6200, 'Santri Khidmah']];
 export const tingkatDari = xp => { let i = 0; while (i + 1 < TINGKAT.length && xp >= TINGKAT[i + 1][0]) i++; return { no: i + 1, gelar: TINGKAT[i][1], dari: TINGKAT[i][0], naik: TINGKAT[i + 1]?.[0] ?? null }; };
 /** Hadiah dan biaya kegiatan yang sudah ada di Tahap 1. XP menyapu berkurang untuk ruangan kedua dan ketiga di hari yang sama. */
-export const KEGIATAN = { sapu: { nama: 'menyapu', xp: [10, 7, 5], koin: 5, tenaga: -10, rapi: -10, batas: 3 } };
+export const KEGIATAN = {
+  sapu: { nama: 'menyapu', xp: [10, 7, 5], koin: 5, tenaga: -10, rapi: -10, batas: 3 },      // batasnya dipakai bersama dengan mengepel
+  salat: { xp: 5, batas: 5, jeda: 700 },                                                     // latihan salat; jeda paling singkat antargerakan (ms)
+  ngaji: { xp: 2, batas: 10, lama: 60_000 }                                                  // tiap halaman yang terbuka paling sedikit selama itu
+};
 export const BARANG = { botol: { nama: 'Botol air', pakai: 'Minum', kenyang: 5 }, gorengan: { nama: 'Gorengan', pakai: 'Makan', kenyang: 10 } };
 
 /* Isi pondok yang bisa dipakai, dalam koordinat denah gedungnya (lihat sumber/ruangan.js): x ke kanan, z ke arah pintu depan, meter.
@@ -38,7 +44,7 @@ const bangkuMakan = [[-4.6, 1.1, -0.15], [-2.4, 0.9, 0.1], [-5.8, -0.5, 0.05], [
 const bilikMandi = s => [-3.65, -1.95, -0.25, 1.45].map((z, i) => ({ jenis: 'mandi', nama: `Kamar mandi ${i + 1}`, guna: ['gayung'], x: s * -2.35, z, a: 0 }));
 export const PONDOK = {
   multimedia: {
-    w: 24, d: 13, alas: 'lepas',
+    w: 24, d: 13, alas: 'lepas', simpan: 'Gudang',
     benda: [
       ...lab, { id: 'guru-1', jenis: 'duduk', nama: 'Kursi guru', x: 9.1, z: 0.86, a: Math.PI },
       ...[7.95, 8.3, 8.65].map((x, i) => ({ id: `sapu-${i + 1}`, jenis: 'bawa', alat: 'sapu', nama: 'Sapu dan pengki', x, z: 4.17, a: 0 })),
@@ -57,7 +63,7 @@ export const PONDOK = {
       aula: { nama: 'Aula Masuk', kotak: [-7, 7.4, 1.4, 6.5], debu: [[-5.4, 3], [-3.6, 4.8], [-1.6, 3], [0.6, 4.6], [2.4, 2.8], [4.6, 4.8], [5.6, 2.8], [-5, 4.6]] }
     }
   },
-  masjid: { w: 20, d: 22.4, alas: 'lepas', masuk: 'Baca doa masuk masjid, lalu dahulukan kaki kanan.', keluar: 'Baca doa keluar masjid, lalu dahulukan kaki kiri.', benda: [] },
+  masjid: MASJID,
   ghozaly: { w: 30, d: 11, alas: 'lepas', benda: bangkuMakan },
   wudhu: { w: 7.6, d: 9, alas: 'sandal', benda: bilikMandi(1).map((b, i) => ({ ...b, id: `mandi-w${i + 1}` })) },
   km_masjid: { w: 7.6, d: 9, alas: 'sandal', benda: bilikMandi(-1).map((b, i) => ({ ...b, id: `mandi-m${i + 1}` })) },
@@ -65,7 +71,19 @@ export const PONDOK = {
   pos: { w: 5, d: 4.5, benda: [] }
 };
 for (const [g, isi] of Object.entries(PERABOT)) PONDOK[g].benda.push(...isi.map((b, i) => ({ id: `${g}-${b.jenis}-${i + 1}`, ...b })));
+/** Tempat sesuatu yang menempel pada perabotnya, misalnya tempat duduk di kursi: mengikuti ke mana pun kursinya dipindah. */
+const menempel = (b, q) => ({ x: q.x + b.u * Math.cos(q.a) + b.v * Math.sin(q.a), z: q.z - b.u * Math.sin(q.a) + b.v * Math.cos(q.a), a: q.a + (b.balik ? Math.PI : 0) });
+/* Kursi dan meja yang bisa dipindah (perabot.js, disusun dari denahnya). Tempat duduk dan kegiatan yang sudah ada di atas menempel pada perabotnya. */
+for (const [g, D] of Object.entries(DATA)) {
+  const P = PONDOK[g], dekat = (p, j, f) => P.benda.filter(b => (b.lt || 0) === (p.lt || 0) && !b.induk && f(b)).map(b => [Math.hypot(b.x - p.x, b.z - p.z), b]).filter(([n]) => n < j).sort((a, b) => a[0] - b[0])[0]?.[1];
+  for (const { duduk, balik, ...p } of D.pindah) {
+    const meja = /meja/i.test(p.rupa) && dekat(p, 1, b => b.jenis === 'guna' && b.guna.includes('lap')), o = { jenis: 'pindah', perabot: 1, ...p, ...(meja && { guna: meja.guna }) }; if (meja) P.benda.splice(P.benda.indexOf(meja), 1); P.benda.push(o);
+    (duduk || []).forEach(([u, v], i) => { const t = { induk: p.id, u, v, ...(balik && { balik: 1 }) }, q = menempel(t, p), ada = dekat({ ...q, lt: p.lt }, 0.5, b => b.jenis === 'duduk'); if (ada) Object.assign(ada, t, q); else P.benda.push({ id: `${p.id}-d${i + 1}`, jenis: 'duduk', nama: p.nama, ...t, ...q, ...(p.lt && { lt: p.lt }), ...(p.khusus && { khusus: p.khusus }) }); });
+  }
+}
 
+/** Aset halaman yang bisa dipindah pemain, dan jenis aset yang rata dengan tanah. */
+const PINDAH_LUAR = { kursi: 'Kursi', bangku: 'Bangku', mejaair: 'Meja air minum' }, DATAR = new Set(['lapangan', 'area', 'pavingblok', 'jalanbatu', 'taman', 'kosong', 'parkir', 'sandal']);
 const DEG = Math.PI / 180, bulat = v => Math.round(v * 100) / 100, jepit = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Titik denah ke titik peta, dan sebaliknya; sama dengan yang dipakai peta di sumber/ruangan.js. */
 export function kePeta(b, P, x, z) { const r = (b.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r), lx = x * b.w / (P.w || b.w), lz = z * b.d / (P.d || b.d); return { x: b.x + lx * c - lz * s, z: b.z + lx * s + lz * c }; }
@@ -78,6 +96,24 @@ export function alasanTaruh(area, x, z, lain, pemain) {
   if (area.kosong.some(k => dalam(k, x, z))) return 'Jalan ke pintu harus tetap kosong.';
   if (lain.some(b => Math.hypot(b.x - x, b.z - z) < ATURAN.rapat)) return 'Terlalu dekat dengan benda lain.';
   if (pemain.some(p => Math.hypot(p.x - x, p.z - z) < 0.45)) return 'Ada pemain di situ.';
+  return null;
+}
+/** Dua kotak yang boleh berputar saling menindih: { x, z, a, w, d }, a seperti rotasi di layar. `sela` = jarak yang masih dianggap menindih. */
+export function bertindih(p, q, sela = 0) {
+  const s = o => [[Math.cos(o.a || 0), -Math.sin(o.a || 0)], [Math.sin(o.a || 0), Math.cos(o.a || 0)]], P = s(p), Q = s(q), dx = q.x - p.x, dz = q.z - p.z;
+  for (const [ux, uz] of [...P, ...Q]) { const r = (o, S) => Math.abs(S[0][0] * ux + S[0][1] * uz) * o.w / 2 + Math.abs(S[1][0] * ux + S[1][1] * uz) * o.d / 2; if (Math.abs(dx * ux + dz * uz) >= r(p, P) + r(q, Q) + sela) return false; }
+  return true;
+}
+/** Kursi, meja, dan benda lain yang punya ukuran: tidak boleh menembus dinding, perabot tetap, benda lain, atau menutup pintu. `b` = { x, z, a, w, d, lt, khusus }. */
+export function alasanLetak(g, b, lain, orang, area) {
+  const D = DATA[g], lt = b.lt || 0, c = Math.cos(b.a), s = Math.sin(b.a), sudut = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].map(([u, v]) => [b.x + u * b.w / 2 * c + v * b.d / 2 * s, b.z - u * b.w / 2 * s + v * b.d / 2 * c]), kotak = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 });
+  if (!sudut.every(([x, z]) => D.bentuk.some(k => dalam(k, x, z)))) return 'Tidak muat di situ.';
+  if (area && !dalam(area.kotak, b.x, b.z)) return `Hanya bisa ditaruh di ${area.nama}.`;
+  const K = D.khusus.filter(r => r[4] === lt), di = K.find(r => dalam(r, b.x, b.z)); if ((di?.[5] || null) !== (b.khusus || null)) return b.khusus ? 'Perabot ini tetap di ruangan pribadinya.' : 'Itu ruangan pribadi.';
+  if (D.kosong.some(k => k[4] === lt && bertindih(b, kotak(k))) || area?.kosong.some(k => bertindih(b, kotak(k)))) return 'Jalan ke pintu harus tetap kosong.';
+  if (D.halang.some(h => h[4] === lt && bertindih(b, { x: h[0], z: h[1], w: h[2], d: h[3], a: 0 }))) return 'Terhalang dinding atau perabot.';
+  if (lain.some(o => bertindih(b, o))) return 'Terlalu dekat dengan benda lain.';
+  if (orang.some(o => bertindih(b, { ...o, a: 0, w: 0.4, d: 0.4 }))) return 'Ada pemain di situ.';
   return null;
 }
 
@@ -96,12 +132,13 @@ export function simpanMemori() {
 export function buatPondok(A) {
   const sekarang = A.sekarang || Date.now, acak = A.acak || Math.random, hariSekolah = new Set(A.hariSekolah || [1, 2, 3, 4, 5, 6]), W = ['L', 'P'];
   let peta = { rev: undefined, gedung: new Map() }, sumber = null;
+  const PINDAH = new Set(['pindah', 'sajadah']), sikap = { L: new Map(), P: new Map() };   // sikap: id pemain -> pose yang ditahan (bersila, mengaji, salat)
   const pegang = { L: new Map(), P: new Map() };        // id benda -> { id pemain, sejak }
   const letak = { L: new Map(), P: new Map() };         // id benda -> { x, z, a, oleh } menurut denah, hanya yang sudah dipindahkan
   const benda = new Map(), KALI = id => benda.get(id), nyala = { L: new Set(), P: new Set() };   // nyala: komputer yang sedang dipakai
   for (const [g, P] of Object.entries(PONDOK)) for (const b of P.benda) benda.set(b.id, { ...b, g });
   let hariLetak = hariKe(sekarang(), ATURAN.resetJam);
-  for (const w of W) for (const l of A.simpan.letak(w)) { if (l.hari === hariLetak && (KALI(l.benda)?.jenis === 'pindah' || String(l.benda).startsWith('a:'))) letak[w].set(l.benda, { x: l.x, z: l.z, a: l.a, oleh: l.oleh }); }
+  for (const w of W) for (const l of A.simpan.letak(w)) { if (l.hari === hariLetak && (PINDAH.has(KALI(l.benda)?.jenis) || /^[ap]:/.test(l.benda))) letak[w].set(l.benda, { x: l.x, z: l.z, a: l.a, oleh: l.oleh, ...(l.s && { s: l.s }) }); }
 
   const gedung = g => {
     const L = sumber && sumber(); if (L && L.rev !== peta.rev) { peta = { rev: L.rev, gedung: new Map((L.layout?.buildings || []).map(b => [b.id, b])) }; muatAset(); }
@@ -113,15 +150,17 @@ export function buatPondok(A) {
     for (const b of peta.gedung.values()) {
       const j = typeof b.type === 'string' && Object.hasOwn(ASET, b.type) && ASET[b.type]; if (!j || ![b.x, b.z, b.w, b.d].every(Number.isFinite)) continue; const id = 'a:' + b.id; ada.add(id);
       benda.set(id, { id, ...j, aset: b.id, x: b.x, z: b.z, a: j.jenis === 'motor' || j.jenis === 'duduk' ? -(b.rot || 0) * DEG : 0, kotak: [b.w / 2, b.d / 2, (b.rot || 0) * DEG] });
+      // bangku, kursi, dan meja di halaman juga bisa dipindah; tempat duduknya menempel pada bendanya
+      if (PINDAH_LUAR[b.type]) { const p = 'p:' + b.id, a = -(b.rot || 0) * DEG; ada.add(p); benda.set(p, { id: p, jenis: 'pindah', perabot: 1, aset: b.id, nama: PINDAH_LUAR[b.type], x: b.x, z: b.z, a, w: b.w, d: b.d, ...(b.type !== 'kursi' && { berat: 1 }) }); Object.assign(benda.get(id), { induk: p, u: 0, v: 0, a, da: benda.get(id).a - a }); }
     }
-    for (const id of [...benda.keys()]) if (id.startsWith('a:') && !ada.has(id)) { benda.delete(id); for (const w of W) { pegang[w].delete(id); letak[w].delete(id); } }
+    for (const id of [...benda.keys()]) if (/^[ap]:/.test(id) && !ada.has(id)) { benda.delete(id); for (const w of W) { pegang[w].delete(id); letak[w].delete(id); } }
   }
   /** Letak benda sekarang di dunia itu, menurut denah. */
-  const di = (w, b) => { if (b.aset) return letak[w].get(b.id) || b; if (b.depan != null) { const G = gedung(b.g); return { x: 0, z: (G ? G.d / 2 : 0) + b.depan, a: b.a }; } return letak[w].get(b.id) || b; };
-  const diPeta = (w, b) => { if (b.aset) { const q = di(w, b); return { x: bulat(q.x), z: bulat(q.z), a: bulat(q.a) }; } const G = gedung(b.g); if (!G) return null; const q = di(w, b), p = kePeta(G, PONDOK[b.g], q.x, q.z); return { x: bulat(p.x), z: bulat(p.z), a: bulat(q.a - (G.rot || 0) * DEG) }; };
+  const di = (w, b) => { if (b.induk) return menempel(b, di(w, KALI(b.induk))); if (b.aset) return letak[w].get(b.id) || b; if (b.depan != null) { const G = gedung(b.g); return { x: 0, z: (G ? G.d / 2 : 0) + b.depan, a: b.a }; } return letak[w].get(b.id) || b; };
+  const diPeta = (w, b) => { if (b.aset) { const q = di(w, b); return { x: bulat(q.x), z: bulat(q.z), a: bulat(q.a) }; } const G = gedung(b.g); if (!G) return null; const q = di(w, b), p = kePeta(G, PONDOK[b.g], q.x, q.z); return { x: bulat(p.x), z: bulat(p.z), a: bulat(q.a - (G.rot || 0) * DEG), ...(b.jenis === 'sajadah' && { s: q.s || 'gelar' }) }; };
   const jarak = (c, p) => Math.hypot(c.x - p.x, c.z - p.z);
   /** Jarak pemain ke tepi benda: aset berbentuk kotak yang bisa diputar, perabot lain lingkaran berjari-jari `r`. */
-  const jarakBenda = (c, b, p) => { if (b.jenis === 'motor') { const dx = c.x - p.x, dz = c.z - p.z, s = Math.sin(p.a), k = Math.cos(p.a), u = jepit(dx * s + dz * k, -0.7, 0.7); return Math.max(0, Math.hypot(dx - s * u, dz - k * u) - 0.25); } if (!b.kotak) return Math.max(0, jarak(c, p) - (b.r || 0)); const [w, d, r] = b.kotak, dx = c.x - p.x, dz = c.z - p.z, co = Math.cos(r), s = Math.sin(r); return Math.hypot(Math.max(0, Math.abs(dx * co + dz * s) - w), Math.max(0, Math.abs(-dx * s + dz * co) - d)); };
+  const jarakBenda = (c, b, p) => { if (b.jenis === 'motor') { const dx = c.x - p.x, dz = c.z - p.z, s = Math.sin(p.a), k = Math.cos(p.a), u = jepit(dx * s + dz * k, -0.7, 0.7); return Math.max(0, Math.hypot(dx - s * u, dz - k * u) - 0.25); } const kt = b.jenis === 'sajadah' ? (p.s === 'gelar' ? [b.p / 2, 0.62, -p.a] : null) : b.w ? [b.w / 2, b.d / 2, -p.a] : b.induk && b.kotak ? [b.kotak[0], b.kotak[1], -p.a] : b.kotak; if (!kt) return Math.max(0, jarak(c, p) - (b.r || 0)); const [w, d, r] = kt, dx = c.x - p.x, dz = c.z - p.z, co = Math.cos(r), s = Math.sin(r); return Math.hypot(Math.max(0, Math.abs(dx * co + dz * s) - w), Math.max(0, Math.abs(-dx * s + dz * co) - d)); };
 
   // ---------- status pemain ----------
   const kosong = () => ({ xp: 0, koin: 0, hari: hariKe(sekarang()), xpHari: 0, koinHari: 0, tenaga: 100, kenyang: 100, rapi: 100, tas: [], alas: null });
@@ -137,11 +176,14 @@ export function buatPondok(A) {
   /** Kegiatan kecil yang hadiahnya sudah diambil hari ini, untuk daftar Kegiatan. Disimpan di ingatan supaya basis data tidak dibaca setiap status berubah. */
   const gunaHari = c => { const h = hariKe(sekarang()); if (c.gunaHari?.h !== h) { const n = {}; for (const k in GUNA) { const v = GUNA[k].xp ? hitung(c, 'guna:' + k) : 0; if (v) n[k] = v; } c.gunaHari = { h, n, xp: hitung(c, 'xp:kecil') }; } return c.gunaHari; };
   /** Tempat sandal: 'masjid' (pintu depan) atau 'masjid#2' (pintu lain). */
-  const gedungAlas = a => (a ? String(a).split('#')[0] : null);
+  const gedungAlas = a => (a ? String(a).split(/[#@]/)[0] : null);
+  /** Batas Suci masjid mulai dari tepi halaman: sandalnya dicatat sebagai 'masjid@x,z' (titik di peta, tepat di luar tepinya). */
+  const titikAlas = a => { const n = /@(-?[\d.]+),(-?[\d.]+)$/.exec(a || ''); return n ? { x: +n[1], z: +n[2] } : null; };
+  const tepiPeta = (G, P, c) => { const q = keDenah(G, P, c.x, c.z), t = tepiBatas(q.x, q.z), p = kePeta(G, P, t.x, t.z); return { ...t, x: bulat(p.x), z: bulat(p.z), dalam: didalamBatas(q.x, q.z), jauhDalam: didalamBatas(q.x, q.z) && t.j > 1.2 }; };
   const statusOf = c => {
     const s = c.pondok, t = tingkatDari(s.xp);
     return { t: 'status', tenaga: Math.round(s.tenaga), kenyang: Math.round(s.kenyang), rapi: Math.round(s.rapi), xp: s.xp, koin: s.koin, xpHari: s.xpHari, koinHari: s.koinHari,
-      tingkat: t, tas: s.tas.map(b => ({ b, ...BARANG[b] })), alas: s.alas, sapu: hitung(c, 'sapu'), makan: hitung(c, 'makan'), guna: gunaHari(c).n, xpKecil: gunaHari(c).xp, tutup: tutup(), izin: izinku(c) };
+      tingkat: t, tas: s.tas.map(b => ({ b, ...BARANG[b] })), alas: s.alas, sapu: hitung(c, 'sapu'), salat: hitung(c, 'salat'), ngaji: hitung(c, 'ngaji'), makan: hitung(c, 'makan'), guna: gunaHari(c).n, xpKecil: gunaHari(c).xp, tutup: tutup(), izin: izinku(c) };
   };
   const kabari = c => A.kirim(c, statusOf(c));
   const tolak = (c, alasan) => A.kirim(c, { t: 'aksi-tolak', alasan });
@@ -164,8 +206,14 @@ export function buatPondok(A) {
   // ---------- kunci benda ----------
   const dipegang = c => { for (const [b, p] of pegang[c.world]) if (p.id === c.me.id) return { b: KALI(b), p }; return null; };
   function kunci(c, b, data = {}) { pegang[c.world].set(b.id, { id: c.me.id, sejak: sekarang(), ...data }); c.aksiAt = sekarang(); A.siar(c.world, { t: 'pegang', b: b.id, id: c.me.id }); }
-  function lepas(w, b) { if (pegang[w].delete(b.id)) A.siar(w, { t: 'pegang', b: b.id, id: null }); }
+  function lepas(w, b) { if (b.jenis === 'toa' && A.toa) A.toa(w, null); if (pegang[w].delete(b.id)) A.siar(w, { t: 'pegang', b: b.id, id: null }); }
   function selesai(c, alasan) { const h = dipegang(c); if (!h) return; c.tugas = null; lepas(c.world, h.b); if (alasan) A.kirim(c, { t: 'aksi-info', teks: alasan }); if (h.b.alat) A.kirim(c, { t: 'tugas', tugas: null }); }
+  // ---------- sikap yang ditahan: bersila, mengaji, dan salat ----------
+  function bersikap(c, pose) { if (pose) sikap[c.world].set(c.me.id, pose); else if (!sikap[c.world].delete(c.me.id)) return; A.siar(c.world, { t: 'sikap', id: c.me.id, pose: pose || null }); }
+  function berdiri(c) { c.salat = null; c.baca = null; c.sila = null; bersikap(c, null); }
+  const denahKu = (c, g) => { const G = gedung(g); return G ? keDenah(G, PONDOK[g], c.x, c.z) : null; }, diMasjid = c => { const q = denahKu(c, 'masjid'); return !!q && !(c.l || 0) && ((Math.abs(q.x) < 10.1 && q.z > -8.9 && q.z < 11.3) || (Math.abs(q.x) < 2.3 && q.z > -11.3 && q.z <= -8.8)); };
+  /** Yang lama tidak disentuh dibiarkan; yang belum tersimpan rapi (halaman Al-Qur'an) dihitung dulu. */
+  const kabarSalat = c => A.kirim(c, { t: 'salat', salat: c.salat ? { nama: SALAT[c.salat.jenis][0], i: c.salat.i, n: c.salat.L.length, gerak: c.salat.L[c.salat.i][0], pose: c.salat.L[c.salat.i][1], rakaat: c.salat.L[c.salat.i][2], dari: SALAT[c.salat.jenis][1] } : null });
   // ---------- izin memakai motor ----------
   // Santri dan OSPEN wajib mendapat izin Asatidz atau Mudir. Permintaan berlaku untuk hari itu, dan izinnya berakhir sesuai menit yang diberikan.
   const caraMotor = role => (A.motor ? A.motor(role) : A.bolehMain(role) ? 'bebas' : null), guru = c => !!(A.atur && A.atur(c.me.role));
@@ -187,47 +235,62 @@ export function buatPondok(A) {
     selesai(c) { const h = dipegang(c); if (h && h.b.jenis === 'duduk') { matikan(c.world, h.b); selesai(c); } },
     ambil(c, m, b) {
       if (dipegang(c)) return tolak(c, 'Tanganmu sudah membawa sesuatu.');
-      kunci(c, b); c.tugas = null; A.kirim(c, { t: 'aksi-info', teks: 'Sapu diambil. Pergi ke Lab Komputer, Ruang Serbaguna, atau Aula Masuk untuk menyapu.' });
+      const r = Object.values(PONDOK[b.g].ruang).map(x => x.nama), n = r.length > 1 ? `${r.slice(0, -1).join(', ')}, atau ${r.at(-1)}` : r[0], pel = b.alat === 'pel';
+      kunci(c, b); c.tugas = null; A.kirim(c, { t: 'aksi-info', teks: `${pel ? 'Pel' : 'Sapu'} diambil. ${r.length > 1 ? 'Pergi ke' : 'Pakai di'} ${n} untuk ${pel ? 'mengepel' : 'menyapu'}.` });
     },
     mulai(c, m) {
-      const h = dipegang(c), P = h && h.b.alat === 'sapu' && PONDOK[h.b.g], r = P && Object.hasOwn(P.ruang, m.ruang) && P.ruang[m.ruang], G = P && gedung(h.b.g);
-      if (!r || !G) return;
-      if (c.tugas) return tolak(c, 'Selesaikan dulu ruangan yang sedang kamu sapu.');
+      const h = dipegang(c), P = h && h.b.alat && PONDOK[h.b.g], r = P && Object.hasOwn(P.ruang, m.ruang) && P.ruang[m.ruang], G = P && gedung(h.b.g);
+      if (!r || !G) return; const alat = h.b.alat, kata = alat === 'pel' ? 'pel' : 'sapu';
+      if (c.tugas) return tolak(c, `Selesaikan dulu ruangan yang sedang kamu ${kata}.`);
       const q = keDenah(G, P, c.x, c.z); if (!dalam(r.kotak, q.x, q.z, 1)) return tolak(c, `Masuk dulu ke ${r.nama}.`);
       const s = c.pondok; if (s.tenaga < ATURAN.rendah) return tolak(c, 'Tenagamu hampir habis. Duduk atau makan dulu.');
-      if (hitung(c, 'sapu') >= KEGIATAN.sapu.batas) return tolak(c, `Hari ini kamu sudah menyapu ${KEGIATAN.sapu.batas} ruangan. Terima kasih! Lanjut lagi besok.`);
-      if (hitung(c, 'sapu:' + m.ruang)) return tolak(c, `${r.nama} sudah kamu sapu hari ini.`);
+      if (hitung(c, 'sapu') >= KEGIATAN.sapu.batas) return tolak(c, `Hari ini kamu sudah membersihkan ${KEGIATAN.sapu.batas} ruangan. Terima kasih! Lanjut lagi besok.`);
+      if (hitung(c, `${alat}:${m.ruang}`)) return tolak(c, `${r.nama} sudah kamu ${kata} hari ini.`);
       const titik = r.debu.map(p => [acak(), p]).sort((a, b) => a[0] - b[0]).slice(0, 6).map(([, [x, z]]) => { const p = kePeta(G, P, x, z); return { x: bulat(p.x), z: bulat(p.z), ok: 0 }; });
-      c.tugas = { ruang: m.ruang, nama: r.nama, titik, langkah: 'sapu' }; c.usapAt = 0; kabarTugas(c);
+      c.tugas = { ruang: m.ruang, nama: r.nama, titik, langkah: 'sapu', simpan: P.simpan, ...(alat === 'pel' && { alat }) }; c.usapAt = 0; kabarTugas(c);
       const t = tutup(); if (t) A.kirim(c, { t: 'aksi-info', teks: TUTUP[t] });
     },
     usap(c, m) {
       const t = c.tugas, p = t && t.langkah === 'sapu' && Number.isInteger(m.i) ? t.titik[m.i] : null; if (!p || p.ok) return;
-      if (jarak(c, p) > ATURAN.jarak + ATURAN.toleransi) return tolak(c, 'Dekati debunya dulu.');
+      if (jarak(c, p) > ATURAN.jarak + ATURAN.toleransi) return tolak(c, t.alat ? 'Dekati nodanya dulu.' : 'Dekati debunya dulu.');
       if (sekarang() - (c.usapAt || 0) < ATURAN.usap) return; c.usapAt = sekarang();
-      p.ok = 1; if (t.titik.every(x => x.ok)) t.langkah = 'buang'; kabarTugas(c);
+      p.ok = 1; if (t.titik.every(x => x.ok)) t.langkah = t.alat ? 'kembali' : 'buang'; kabarTugas(c);   // pel tidak perlu ke tempat sampah
     },
     buang(c, m, b) { const t = c.tugas; if (!t || t.langkah !== 'buang') return tolak(c, 'Pengkinya masih kosong. Sapu dulu satu ruangan.'); t.langkah = 'kembali'; kabarTugas(c); },
     kembali(c) {
       const h = dipegang(c); if (!h || !h.b.alat) return;
-      if (!dekat(c, h.b, 0.6)) return tolak(c, `Kembalikan ${h.b.nama.toLowerCase()} ke tempatnya di Gudang.`);
+      if (!dekat(c, h.b, 0.6)) return tolak(c, `Kembalikan ${h.b.nama.toLowerCase()} ke tempatnya di ${PONDOK[h.b.g].simpan}.`);
       const t = c.tugas, beres = t && t.langkah === 'kembali'; selesai(c); if (!beres) return;
       const K = KEGIATAN.sapu, s = c.pondok, hari = hariKe(sekarang()), kapan = tutup();
       alir(c, { tenaga: K.tenaga, rapi: K.rapi }, 4000);
-      if (!kapan) { A.simpan.tambah(c.me.id, hari, 'sapu'); A.simpan.tambah(c.me.id, hari, 'sapu:' + t.ruang); }
-      const d = hadiah(s, K.xp[jepit(hitung(c, 'sapu') - (kapan ? 0 : 1), 0, K.xp.length - 1)], K.koin); catat(c); A.kirim(c, { t: 'hadiah', nama: `${t.nama} bersih`, ...d, ...(kapan && { catatan: TUTUP[kapan] }) }); kabari(c);
+      if (!kapan) { A.simpan.tambah(c.me.id, hari, 'sapu'); A.simpan.tambah(c.me.id, hari, `${t.alat || 'sapu'}:${t.ruang}`); }
+      const d = hadiah(s, K.xp[jepit(hitung(c, 'sapu') - (kapan ? 0 : 1), 0, K.xp.length - 1)], K.koin); catat(c); A.kirim(c, { t: 'hadiah', nama: `${t.nama} ${t.alat ? 'sudah dipel' : 'bersih'}`, ...d, ...(kapan && { catatan: TUTUP[kapan] }) }); kabari(c);
     },
     /** Alat dikembalikan dari mana saja tanpa hadiah. */
-    letakkan(c) { const h = dipegang(c); if (h && h.b.jenis !== 'duduk') selesai(c, h.b.alat ? `${h.b.nama} dikembalikan ke Gudang.` : `${h.b.nama} kembali ke tempatnya.`); },
-    angkat(c, m, b) { if (dipegang(c)) return tolak(c, 'Tanganmu sudah membawa sesuatu.'); kunci(c, b); },
+    letakkan(c) { const h = dipegang(c); if (!h || h.b.jenis === 'duduk') return; if (h.b.jenis === 'mushaf') tutupHalaman(c); berdiri(c); selesai(c, h.b.alat ? `${h.b.nama} dikembalikan ke ${PONDOK[h.b.g].simpan}.` : h.b.jenis === 'mushaf' ? "Al-Qur'an kembali ke lemari kitab." : h.b.jenis === 'toa' ? 'TOA dimatikan.' : `${h.b.nama} kembali ke tempatnya.`); },
+    angkat(c, m, b) { if (dipegang(c)) return tolak(c, 'Tanganmu sudah membawa sesuatu.'); if (b.jenis === 'sajadah' && di(c.world, b).s !== 'gulung') return tolak(c, 'Gulung dulu sajadahnya.'); if (anak(b).some(o => pegang[c.world].has(o.id))) return tolak(c, `${b.nama} masih dipakai pemain lain.`); berdiri(c); kunci(c, b); },
+    /** Sajadah digulung ke ujung kirinya. Tidak bisa selama masih ada yang duduk atau salat di atasnya. */
+    gulung(c, m, b) {
+      if (dipegang(c)) return tolak(c, 'Kembalikan dulu yang sedang kamu bawa.'); const q = di(c.world, b); if (q.s === 'gulung') return;
+      for (const o of A.pemain(c.world)) if (o !== c && sikap[c.world].has(o.me.id) && jarakBenda(o, b, diPeta(c.world, b)) < 0.1) return tolak(c, 'Sajadahnya masih dipakai.');
+      berdiri(c); pasangSajadah(c, b, { x: bulat(q.x - b.p / 2 + 0.14), z: q.z, s: 'gulung' });
+    },
+    /** Sajadah digelar dari gulungannya: otomatis lurus dengan saf, menghadap kiblat, dan rapat dengan sajadah di sebelahnya. */
+    gelar(c, m, b) {
+      if (dipegang(c)) return tolak(c, 'Kembalikan dulu yang sedang kamu bawa.'); const q = di(c.world, b); if (q.s !== 'gulung') return;
+      const lain = PONDOK[b.g].benda.filter(o => o.jenis === 'sajadah' && o.id !== b.id && !pegang[c.world].has(o.id)).map(o => ({ ...di(c.world, o), p: o.p })).filter(o => o.s === 'gelar'), t = gelarSajadah(q.x, q.z, b.p, lain);
+      if (!t) return tolak(c, 'Tempatnya belum cukup. Pindahkan gulungannya ke saf yang kosong.'); pasangSajadah(c, b, { ...t, s: 'gelar' });
+    },
     taruh(c, m) {
-      const h = dipegang(c), b = h && h.b.jenis === 'pindah' ? h.b : null, G = b && gedung(b.g); if (!G || ![m.x, m.z, m.h].every(Number.isFinite)) return;
+      const h = dipegang(c), b = h && PINDAH.has(h.b.jenis) ? h.b : null, G = b && (b.aset ? {} : gedung(b.g)); if (!G || ![m.x, m.z, m.h].every(Number.isFinite)) return; if (b.w) return taruhPerabot(c, b, m, G);
       const P = PONDOK[b.g], q = keDenah(G, P, m.x, m.z), x = Math.round(q.x / ATURAN.garis) * ATURAN.garis, z = Math.round(q.z / ATURAN.garis) * ATURAN.garis, p = kePeta(G, P, x, z);
       if (jarak(c, p) > ATURAN.jarak + ATURAN.toleransi + 0.8) return tolak(c, 'Terlalu jauh.');
-      const lain = P.benda.filter(o => o.jenis === 'pindah' && o.id !== b.id && !pegang[c.world].has(o.id)).map(o => di(c.world, o));
-      const orang = [...A.pemain(c.world)].filter(o => o !== c && !(o.l || 0)).map(o => keDenah(G, P, o.x, o.z)), salah = alasanTaruh(P.area[b.area], x, z, lain, orang);
+      const gulungan = b.jenis === 'sajadah', a0 = gulungan ? 0 : Math.round((m.h + (G.rot || 0) * DEG) / (Math.PI / 4)) * (Math.PI / 4), a = Math.atan2(Math.sin(a0), Math.cos(a0));
+      // sajadah terhampar di lantai, jadi benda lain boleh berdiri di dekatnya; gulungannya hanya tidak boleh bertumpuk dengan gulungan lain
+      const lain = P.benda.filter(o => o.jenis === b.jenis && o.area === b.area && o.id !== b.id && !pegang[c.world].has(o.id)).map(o => ({ ...di(c.world, o), p: gulungan ? 0 : o.p })).filter(o => !gulungan || o.s === 'gulung');
+      const orang = [...A.pemain(c.world)].filter(o => o !== c && !(o.l || 0)).map(o => keDenah(G, P, o.x, o.z)), salah = alasanTaruh(P.area[b.area], x, z, lain, orang, { a, p: gulungan ? 0 : b.p });
       if (salah) return tolak(c, salah);
-      const a = Math.round((m.h + (G.rot || 0) * DEG) / (Math.PI / 4)) * (Math.PI / 4), l = { x, z, a: Math.atan2(Math.sin(a), Math.cos(a)), oleh: c.me.name };
+      const l = { x, z, a, oleh: c.me.name, ...(gulungan && { s: 'gulung' }) };
       letak[c.world].set(b.id, l); A.simpan.simpanLetak(c.world, { benda: b.id, ...l, pemain: c.me.id, hari: hariLetak, at: sekarang() });
       pegang[c.world].delete(b.id); A.siar(c.world, { t: 'taruh', b: b.id, ...diPeta(c.world, b) }); tahuPengurus(c.world, b);
     },
@@ -252,10 +315,16 @@ export function buatPondok(A) {
     alas(c, m) {
       const s = c.pondok;
       if (m.g == null) { // memakai lagi sandalnya sendiri, di tempat ia melepasnya
-        if (!s.alas) return; const a = gedungAlas(s.alas), P0 = PONDOK[a], G0 = P0 && gedung(a); if (G0 && jauhDari(G0, P0, c) > 4) return tolak(c, `Sandalmu ada di depan ${G0.name?.split(' & ')[0] || 'pintu'}. Ambil dulu ke sana.`);
+        if (!s.alas) return; const tk = titikAlas(s.alas);
+        if (tk) { const G1 = gedung('masjid'), t = G1 && tepiPeta(G1, PONDOK.masjid, c); if (jarak(c, tk) > 4) return tolak(c, 'Sandalmu ada di tepi halaman Masjid. Ambil dulu ke sana.'); if (t?.jauhDalam) return tolak(c, 'Keluar dulu dari Batas Suci, baru pakai sandalmu.'); }
+        const a = tk ? null : gedungAlas(s.alas), P0 = PONDOK[a], G0 = P0 && gedung(a); if (G0 && jauhDari(G0, P0, c) > 4) return tolak(c, `Sandalmu ada di depan ${G0.name?.split(' & ')[0] || 'pintu'}. Ambil dulu ke sana.`);
         s.alas = null; catat(c); A.siar(c.world, { t: 'laku', id: c.me.id, pose: 'jongkok', lama: 900 }); A.siar(c.world, { t: 'alas', id: c.me.id, g: null }); kabari(c); A.kirim(c, { t: 'aksi-info', teks: 'Sandalmu sudah terpakai lagi.' }); return;
       }
       const P = typeof m.g === 'string' && Object.hasOwn(PONDOK, m.g) ? PONDOK[m.g] : null, G = P && P.alas && gedung(m.g); if (!G) return;
+      if (P.batas) {
+        const t = tepiPeta(G, P, c); if (!t.dalam && t.j > 4) return tolak(c, 'Dekati tepi halamannya dulu.'); if (s.alas) return; s.alas = `${m.g}@${t.x},${t.z}`; catat(c);
+        A.siar(c.world, { t: 'laku', id: c.me.id, pose: 'jongkok', lama: 900 }); A.siar(c.world, { t: 'alas', id: c.me.id, g: s.alas }); kabari(c); A.kirim(c, { t: 'aksi-info', teks: 'Batas Suci. Sandalmu menunggu di tepi halaman.' }); return;
+      }
       if (jauhDari(G, P, c) > 4) return tolak(c, 'Dekati pintunya dulu.'); if (s.alas) return;   // sudah tanpa alas kaki; sandalnya masih di tempat ia melepasnya
       s.alas = Number.isInteger(m.p) && m.p > 0 && m.p < 9 ? `${m.g}#${m.p}` : m.g; catat(c); A.siar(c.world, { t: 'alas', id: c.me.id, g: s.alas }); kabari(c); if (P.masuk) A.kirim(c, { t: 'aksi-info', teks: P.masuk });
     },
@@ -272,7 +341,7 @@ export function buatPondok(A) {
       }, () => { lepas(c.world, b); c.alir = null; }, K.kata);
     },
     /** Komputer di depan bangku yang sedang diduduki. Mati sendiri saat pemainnya berdiri. */
-    komputer(c) { const h = dipegang(c); if (!h || h.b.jenis !== 'duduk' || !/^(lab|guru)-/.test(h.b.id)) return; const N = nyala[c.world], v = !N.has(h.b.id); if (v) N.add(h.b.id); else N.delete(h.b.id); A.siar(c.world, { t: 'nyala', b: h.b.id, v }); },
+    komputer(c) { const h = dipegang(c); if (!h || h.b.jenis !== 'duduk' || !/^(lab|guru)-/.test(h.b.id)) return; const q = di(c.world, h.b); if (Math.hypot(q.x - h.b.x, q.z - h.b.z) > 0.6) return tolak(c, 'Kembalikan dulu kursinya ke depan komputer.'); const N = nyala[c.world], v = !N.has(h.b.id); if (v) N.add(h.b.id); else N.delete(h.b.id); A.siar(c.world, { t: 'nyala', b: h.b.id, v }); },
     beli(c, m, b) {
       const s = c.pondok; if (tutup() === 'sekolah') return tolak(c, 'Jajanan tutup selama jam sekolah.'); if (s.koin < ATURAN.jajan) return tolak(c, `Koinmu belum cukup. Harganya ${ATURAN.jajan} Koin.`); if (s.tas.length >= ATURAN.tasMuat) return tolak(c, `Tas sudah penuh, isinya ${ATURAN.tasMuat} benda.`);
       s.koin -= ATURAN.jajan; s.tas.push('gorengan'); catat(c); A.kirim(c, { t: 'aksi-info', teks: `Gorengan masuk ke Tas. Koinmu tinggal ${s.koin}.` }); kabari(c);
@@ -305,18 +374,73 @@ export function buatPondok(A) {
       if (!guru(c)) return tolak(c, 'Hanya Asatidz dan Mudir yang bisa mencabut izin.'); const i = izinHari().find(x => x.no === m.no); if (!i || i.status !== 'setuju') return;
       A.simpan.izinUbah(i.no, { status: 'cabut', sampai: sekarang(), oleh: c.me.name, olehId: c.me.id, jawabAt: sekarang() }); const o = orangnya(i.pemain); if (o) { turunkan(o, `Izin motormu dicabut oleh ${c.me.name}. Motornya diparkir di sini.`); kabari(o); } kabariGuru();
     },
+    // ---------- masjid ----------
+    /** Kipas dinding: satu, atau semuanya sekaligus. */
+    kipas(c, m, b) { const N = nyala[c.world], v = !N.has(b.id); for (const o of PONDOK[b.g].benda) if (o.jenis === 'kipas' && (m.semua ? N.has(o.id) !== v : o.id === b.id)) { if (v) N.add(o.id); else N.delete(o.id); A.siar(c.world, { t: 'nyala', b: o.id, v }); } },
+    /** Al-Qur'an diambil dari lemari kitab, dibawa duduk, dibaca, lalu dikembalikan. Tidak bisa ditaruh di lantai. */
+    mushaf(c, m, b) { if (dipegang(c)) return tolak(c, 'Tanganmu sudah membawa sesuatu.'); berdiri(c); kunci(c, b); A.kirim(c, { t: 'aksi-info', teks: "Al-Qur'an sudah kamu pegang. Cari tempat duduk, lalu buka." }); },
+    baca(c) {
+      const h = dipegang(c); if (!h || h.b.jenis !== 'mushaf') return; if (!diMasjid(c)) return tolak(c, "Duduklah di dalam masjid untuk membaca."); if (!c.baca) { c.salat = c.sila = null; c.baca = { n: null, at: sekarang() }; bersikap(c, 'mengaji'); }
+    },
+    /** Halaman yang sedang terbuka. XP dihitung untuk halaman yang ditinggalkan, bila terbukanya cukup lama. */
+    halaman(c, m) { if (!c.baca) return; tutupHalaman(c); c.baca.n = Number.isInteger(m.n) && m.n >= 1 && m.n <= 604 ? m.n : null; c.baca.at = sekarang(); },
+    /** Duduk bersila di atas sajadah. */
+    sila(c, m, b) { if (dipegang(c)) return tolak(c, 'Kembalikan dulu yang sedang kamu bawa.'); if (di(c.world, b).s !== 'gelar') return; c.salat = null; c.sila = 1; bersikap(c, 'lesehan'); },
+    berdiri(c) { if (c.baca) tutupHalaman(c); const s = !!c.salat; berdiri(c); if (s) kabarSalat(c); },
+    /** Latihan salat di atas sajadah yang digelar: gerakannya berurutan, dan tiap gerakan diumumkan ke pemain lain. */
+    salat(c, m, b) {
+      if (dipegang(c)) return tolak(c, 'Kembalikan dulu yang sedang kamu bawa.'); if (typeof m.k !== 'string' || !Object.hasOwn(SALAT, m.k)) return; if (di(c.world, b).s !== 'gelar') return tolak(c, 'Gelar dulu sajadahnya.');
+      if (!c.pondok.alas) return tolak(c, 'Lepas dulu alas kakimu.'); c.baca = c.sila = null; c.salat = { jenis: m.k, L: gerakanSalat(m.k), i: 0, at: sekarang() }; bersikap(c, c.salat.L[0][1]); kabarSalat(c);
+    },
+    'salat-lanjut'(c) {
+      const t = c.salat; if (!t || sekarang() - t.at < KEGIATAN.salat.jeda) return; t.at = sekarang(); t.i++;
+      if (t.i < t.L.length) { bersikap(c, t.L[t.i][1]); return kabarSalat(c); }
+      const s = c.pondok, kapan = tutup(), boleh = !kapan && hitung(c, 'salat') < KEGIATAN.salat.batas, d = boleh ? hadiah(s, KEGIATAN.salat.xp, 0) : null; if (boleh) A.simpan.tambah(c.me.id, hariKe(sekarang()), 'salat');
+      const nama = `Latihan salat ${SALAT[t.jenis][0]} selesai`; c.salat = null; c.sila = 1; bersikap(c, 'lesehan'); kabarSalat(c); catat(c); A.kirim(c, d?.xp ? { t: 'hadiah', nama, ...d } : { t: 'aksi-info', teks: nama + '.' }); kabari(c);
+    },
+    /** Mikrofon TOA: satu pemakai. Suara guru dan pengurus terdengar di seluruh pondok, suara santri di masjid dan halamannya. */
+    toa(c, m, b) {
+      if (dipegang(c)) return tolak(c, 'Kembalikan dulu yang sedang kamu bawa.'); const alasan = A.bolehToa ? A.bolehToa(c) : 'TOA belum bisa dipakai.'; if (alasan) return tolak(c, alasan);
+      berdiri(c); kunci(c, b, { sampai: sekarang() + 300_000 }); const luas = pengurus(c) ? 'pondok' : 'masjid'; A.toa(c.world, { id: c.me.id, luas }); A.kirim(c, { t: 'aksi-info', teks: `TOA menyala. Suaramu terdengar di ${luas === 'pondok' ? 'seluruh pondok' : 'masjid dan halamannya'}.` });
+    },
     /** Asatidz dan Mudir mengembalikan satu ruangan ke susunan resmi. */
     rapikan(c, m) {
       if (!(A.atur && A.atur(c.me.role))) return tolak(c, 'Hanya Asatidz dan Mudir yang bisa merapikan ruangan.');
-      const ids = [...benda.values()].filter(b => b.jenis === 'pindah' && b.area === m.area).map(b => b.id); if (!ids.length) return;
+      const ids = [...benda.values()].filter(b => PINDAH.has(b.jenis) && (m.area ? b.area === m.area : b.perabot && typeof m.g === 'string' && b.g === m.g)).map(b => b.id); if (!ids.length) return;
       kembalikan(c.world, ids); A.siar(c.world, { t: 'aksi-info', teks: `Ruangan dikembalikan ke susunan resmi oleh ${c.me.name}.` });
     }
   };
   /** Tindakan yang memerlukan benda tertentu, dan jenis bendanya. */
-  const PERLU = { duduk: 'duduk', ambil: 'bawa', angkat: 'pindah', minum: 'air', isi: 'air', makan: 'makan', mandi: 'mandi', buang: 'tong', naik: 'motor', beli: 'jajan', guna: ['guna', 'mandi'] };
+  const PERLU = { duduk: 'duduk', ambil: 'bawa', angkat: ['pindah', 'sajadah'], gulung: 'sajadah', gelar: 'sajadah', sila: 'sajadah', salat: 'sajadah', kipas: 'kipas', mushaf: 'mushaf', toa: 'toa', minum: 'air', isi: 'air', makan: 'makan', mandi: 'mandi', buang: 'tong', naik: 'motor', beli: 'jajan', guna: ['guna', 'mandi', 'pindah', 'sajadah'] };
   /** Yang boleh dilakukan Tamu: menjelajah dan duduk. */
   const TAMU = new Set(['duduk', 'selesai', 'alas']);
   const matikan = (w, b) => { if (nyala[w].delete(b.id)) A.siar(w, { t: 'nyala', b: b.id, v: false }); };
+  /** Halaman Al-Qur'an yang ditutup: 2 XP bila terbuka cukup lama, paling banyak 10 halaman sehari. */
+  function tutupHalaman(c) {
+    const t = c.baca, K = KEGIATAN.ngaji; if (!t || !t.n || sekarang() - t.at < K.lama || tutup() || hitung(c, 'ngaji') >= K.batas) return; const d = hadiah(c.pondok, K.xp, 0); t.n = null; if (!d.xp) return;
+    A.simpan.tambah(c.me.id, hariKe(sekarang()), 'ngaji'); catat(c); A.kirim(c, { t: 'hadiah', nama: 'Mengaji satu halaman', ...d }); kabari(c);
+  }
+  function pasangSajadah(c, b, l) {
+    const q = { ...l, a: 0, oleh: c.me.name }; letak[c.world].set(b.id, q); A.simpan.simpanLetak(c.world, { benda: b.id, ...q, pemain: c.me.id, hari: hariLetak, at: sekarang() });
+    A.siar(c.world, { t: 'laku', id: c.me.id, pose: 'jongkok', lama: 1500 }); A.siar(c.world, { t: 'taruh', b: b.id, ...diPeta(c.world, b) }); tahuPengurus(c.world, b);
+  }
+  const anak = b => (b.perabot ? [...benda.values()].filter(o => o.induk === b.id) : []);
+  /** Letak benda beserta yang menempel padanya, misalnya tempat duduk di kursi. */
+  const kabarTaruh = (w, b) => A.siar(w, { t: 'taruh', b: b.id, ...diPeta(w, b), ...(b.perabot && { anak: anak(b).map(o => ({ b: o.id, ...diPeta(w, o) })) }) });
+  /** Kursi, meja, satir, dan benda lain yang punya ukuran: ditaruh per 25 cm dan 45 derajat, tidak menembus apa pun. */
+  function taruhPerabot(c, b, m, G) {
+    const w = c.world, P = b.aset ? null : PONDOK[b.g], per = v => Math.round(v * 4) / 4, putar = b.aset ? 0 : (G.rot || 0) * DEG, q0 = b.aset ? { x: m.x, z: m.z } : keDenah(G, P, m.x, m.z), a0 = Math.round((m.h + putar) / (Math.PI / 4)) * (Math.PI / 4), q = { x: per(q0.x), z: per(q0.z), a: Math.atan2(Math.sin(a0), Math.cos(a0)), w: b.w, d: b.d, lt: b.lt, khusus: b.khusus };
+    if (jarak(c, b.aset ? q : kePeta(G, P, q.x, q.z)) > ATURAN.jarak + ATURAN.toleransi + 1 + Math.max(b.w, b.d) / 2) return tolak(c, 'Terlalu jauh.'); if ((c.l || 0) !== (b.lt || 0)) return tolak(c, 'Bawa kembali ke lantainya dulu.');
+    const lain = [...benda.values()].filter(o => o.w && o.jenis === 'pindah' && o.id !== b.id && o.g === b.g && !!o.aset === !!b.aset && (o.lt || 0) === (b.lt || 0) && !pegang[w].has(o.id)).map(o => ({ ...di(w, o), w: o.w, d: o.d }));
+    const orang = [...A.pemain(w)].filter(o => o !== c && (o.l || 0) === (b.lt || 0)).map(o => (b.aset ? { x: o.x, z: o.z } : keDenah(G, P, o.x, o.z)));
+    const salah = b.aset ? alasanLuar(q, b, lain, orang) : alasanLetak(b.g, q, lain, orang, b.area && P.area[b.area]); if (salah) return tolak(c, salah);
+    const l = { x: q.x, z: q.z, a: q.a, oleh: c.me.name }; letak[w].set(b.id, l); A.simpan.simpanLetak(w, { benda: b.id, ...l, pemain: c.me.id, hari: hariLetak, at: sekarang() }); pegang[w].delete(b.id); kabarTaruh(w, b); tahuPengurus(w, b);
+  }
+  /** Perabot halaman: tidak menembus gedung, aset lain, atau benda lain yang dipindah. */
+  function alasanLuar(q, b, lain, orang) {
+    for (const o of peta.gedung.values()) if (o.id !== b.aset && o.solid !== false && !DATAR.has(o.type) && [o.x, o.z, o.w, o.d].every(Number.isFinite) && !benda.has('p:' + o.id) && o.type !== 'motor' && bertindih(q, { x: o.x, z: o.z, w: o.w, d: o.d, a: -(o.rot || 0) * DEG })) return 'Terhalang bangunan atau benda lain.';
+    return lain.some(o => bertindih(q, o)) ? 'Terlalu dekat dengan benda lain.' : orang.some(o => bertindih(q, { ...o, a: 0, w: 0.4, d: 0.4 })) ? 'Ada pemain di situ.' : null;
+  }
   /** Motor berhenti dan terparkir di tempat pemainnya berada. */
   function parkir(c, b, a = c.d || 0) {
     const l = { x: bulat(c.x), z: bulat(c.z), a: Math.atan2(Math.sin(a), Math.cos(a)), oleh: c.me.name }; letak[c.world].set(b.id, l);
@@ -330,7 +454,7 @@ export function buatPondok(A) {
   function sibuk(c, nama, lama, beres, batal, kata) { c.sibuk = { nama, sampai: sekarang() + lama, beres, batal }; A.kirim(c, { t: 'sibuk', nama, lama, ...(kata && { kata }) }); }
   function kembalikan(w, ids) {   // motor yang sedang dikendarai tidak ditarik; letaknya diatur lagi saat diparkir
     ids = ids.filter(id => KALI(id) && !(KALI(id).jenis === 'motor' && pegang[w].has(id)));
-    for (const id of ids) { const b = KALI(id); if (pegang[w].has(id)) lepas(w, b); if (letak[w].delete(id)) A.siar(w, { t: 'taruh', b: id, ...diPeta(w, b) }); }
+    for (const id of ids) { const b = KALI(id); if (pegang[w].has(id)) lepas(w, b); if (letak[w].delete(id)) kabarTaruh(w, b); }
     A.simpan.hapusLetak(w, ids);
   }
   /** OSPEN, Asatidz, dan Mudir bisa melihat siapa yang terakhir memindahkan benda. */
@@ -343,21 +467,23 @@ export function buatPondok(A) {
   /** Semua yang perlu digambar pemain yang baru masuk, dengan letak di peta. */
   function isi(c) {
     gedung(''); const w = c.world, d = [], G = [];
-    for (const b of benda.values()) { const p = diPeta(w, b); if (p) d.push({ id: b.id, jenis: b.jenis, nama: b.nama, g: b.g, ...p, ...(b.lt && { lt: b.lt }), ...(b.rupa && { rupa: b.rupa }), ...(b.area && { area: b.area }), ...(b.berat && { berat: 1 }), ...(b.alat && { alat: b.alat }), ...(b.guna && { guna: b.guna }), ...(b.r && { r: b.r }), ...(b.kotak && { kotak: b.kotak.map(bulat) }), ...(b.aset && { aset: b.aset }), ...(b.khusus && { khusus: b.khusus }) }); }
-    for (const [g, P] of Object.entries(PONDOK)) if (gedung(g)) G.push({ g, ...(P.alas && { alas: P.alas }), ...(P.keluar && { keluar: P.keluar }), w: P.w, d: P.d, ...(P.area && { area: P.area }), ...(P.ruang && { ruang: Object.fromEntries(Object.entries(P.ruang).map(([k, r]) => [k, { nama: r.nama, kotak: r.kotak }])) }) });
+    for (const b of benda.values()) { const p = diPeta(w, b); if (p) d.push({ id: b.id, jenis: b.jenis, nama: b.nama, g: b.g, ...p, ...(b.lt && { lt: b.lt }), ...(b.rupa && { rupa: b.rupa }), ...(b.area && { area: b.area }), ...(b.berat && { berat: 1 }), ...(/^(lab|guru)-/.test(b.id) && { asal: [b.x, b.z] }), ...(b.p && { p: b.p }), ...(b.w && { w: b.w, d: b.d }), ...(b.perabot && { perabot: 1, arg: b.arg }), ...(b.induk && { induk: b.induk }), ...(b.warna && { warna: b.warna }), ...(b.alat && { alat: b.alat }), ...(b.guna && { guna: b.guna }), ...(b.r && { r: b.r }), ...(b.kotak && { kotak: b.kotak.map(bulat) }), ...(b.aset && { aset: b.aset }), ...(b.khusus && { khusus: b.khusus }) }); }
+    for (const [g, P] of Object.entries(PONDOK)) if (gedung(g)) G.push({ g, ...(P.alas && { alas: P.alas }), ...(P.keluar && { keluar: P.keluar }), ...(P.batas && { batas: P.batas, masuk: P.masuk }), ...(P.simpan && { simpan: P.simpan }), w: P.w, d: P.d, ...(P.area && { area: P.area }), ...(DATA[g] && { denah: { bentuk: DATA[g].bentuk, halang: DATA[g].halang, kosong: DATA[g].kosong, khusus: DATA[g].khusus } }), ...(P.ruang && { ruang: Object.fromEntries(Object.entries(P.ruang).map(([k, r]) => [k, { nama: r.nama, kotak: r.kotak }])) }) });
     const alas = [...A.pemain(w)].filter(o => o.pondok?.alas).map(o => [o.me.id, o.pondok.alas]);
-    return { t: 'pondok', aturan: { jarak: ATURAN.jarak, garis: ATURAN.garis, rapat: ATURAN.rapat, tas: ATURAN.tasMuat, sapu: KEGIATAN.sapu.batas, rendah: ATURAN.rendah, xpHari: ATURAN.xpHari, koinHari: ATURAN.koinHari, jajan: ATURAN.jajan, izin: ATURAN.izin, keperluan: KEPERLUAN, guna: NAMA_GUNA, kegiatan: KEGIATAN_KECIL, xpKecil: ATURAN.xpKecil }, motor: caraMotor(c.me.role), nyala: [...nyala[w]], benda: d, gedung: G,
+    return { t: 'pondok', aturan: { jarak: ATURAN.jarak, garis: ATURAN.garis, rapat: ATURAN.rapat, tas: ATURAN.tasMuat, sapu: KEGIATAN.sapu.batas, rendah: ATURAN.rendah, xpHari: ATURAN.xpHari, koinHari: ATURAN.koinHari, salat: Object.entries(SALAT).map(([k, [n]]) => [k, n]), salatKali: KEGIATAN.salat.batas, ngajiKali: KEGIATAN.ngaji.batas, jajan: ATURAN.jajan, izin: ATURAN.izin, keperluan: KEPERLUAN, guna: NAMA_GUNA, kegiatan: KEGIATAN_KECIL, xpKecil: ATURAN.xpKecil }, motor: caraMotor(c.me.role), nyala: [...nyala[w]], sikap: [...sikap[w]], benda: d, gedung: G,
       pegang: [...pegang[w]].map(([b, p]) => [b, p.id]), alas, ...(pengurus(c) && { oleh: [...letak[w]].map(([b, l]) => [b, l.oleh]) }), rapikan: !!(A.atur && A.atur(c.me.role)) };
   }
 
   return {
     pakaiPeta(ambil) { sumber = ambil; peta = { rev: undefined, gedung: new Map() }; },
     masuk(c) {
-      gedung(''); c.pondok = muat(c.me.id); c.alir = null; c.pondokAt = c.pondokTik = sekarang(); c.aksiAt = sekarang(); c.tugas = null; c.sibuk = null; c.gunaHari = null;
-      const s = c.pondok; if (s.alas) { const G = gedung(gedungAlas(s.alas)), P = PONDOK[gedungAlas(s.alas)]; if (!G || !P || jauhDari(G, P, c) > 6) s.alas = null; }
+      gedung(''); c.pondok = muat(c.me.id); c.alir = null; c.pondokAt = c.pondokTik = sekarang(); c.aksiAt = sekarang(); c.tugas = null; c.sibuk = null; c.gunaHari = null; c.salat = c.baca = c.sila = null;
+      const s = c.pondok; if (s.alas && gedungAlas(s.alas) === 'masjid') { // sandal dari sebelum Batas Suci dipindah ke tepi halaman ikut dipindahkan
+        const G = gedung('masjid'), t = G && tepiPeta(G, PONDOK.masjid, c), k = titikAlas(s.alas); s.alas = !t || (!t.dalam && t.j > 6) ? null : k ? s.alas : `masjid@${t.x},${t.z}`;
+      } else if (s.alas) { const G = gedung(gedungAlas(s.alas)), P = PONDOK[gedungAlas(s.alas)]; if (!G || !P || jauhDari(G, P, c) > 6) s.alas = null; }
       A.kirim(c, isi(c)); kabari(c); if (guru(c)) A.kirim(c, { t: 'izin-daftar', daftar: daftarIzin() }); if (s.alas) A.siar(c.world, { t: 'alas', id: c.me.id, g: s.alas });
     },
-    keluar(c) { if (!c.pondok) return; if (c.sibuk?.batal) c.sibuk.batal(); c.sibuk = null; alirkan(c, 1e6); for (const [b, p] of [...pegang[c.world]]) if (p.id === c.me.id) { const o = KALI(b); if (o.jenis === 'motor') parkir(c, o); else { matikan(c.world, o); lepas(c.world, o); } } c.tugas = null; if (!c.gone) catat(c); c.pondok = null; },
+    keluar(c) { if (!c.pondok) return; if (c.baca) tutupHalaman(c); berdiri(c); if (c.sibuk?.batal) c.sibuk.batal(); c.sibuk = null; alirkan(c, 1e6); for (const [b, p] of [...pegang[c.world]]) if (p.id === c.me.id) { const o = KALI(b); if (o.jenis === 'motor') parkir(c, o); else { matikan(c.world, o); lepas(c.world, o); } } c.tugas = null; if (!c.gone) catat(c); c.pondok = null; },
     /** Pesan { t: 'aksi', a, ... } dari pemain. Yang tidak dikenal atau tidak masuk akal diabaikan. */
     pesan(c, m) {
       if (!c.pondok || typeof m.a !== 'string' || !Object.hasOwn(aksi, m.a)) return;
@@ -367,22 +493,22 @@ export function buatPondok(A) {
       if (perlu) {
         b = typeof m.b === 'string' ? KALI(m.b) : null; if (!b || ![].concat(perlu).includes(b.jenis) || !bolehKhusus(c, b)) return;
         if (!dekat(c, b)) return tolak(c, `Dekati ${b.nama.toLowerCase()} dulu.`);
-        const p = pegang[c.world].get(b.id); if (p) return p.id === c.me.id ? undefined : tolak(c, `${b.nama} sedang dipakai pemain lain.`);
+        if (b.induk && pegang[c.world].has(b.induk)) return tolak(c, `${b.nama} sedang dipindahkan.`); const p = pegang[c.world].get(b.id); if (p) return p.id === c.me.id ? undefined : tolak(c, `${b.nama} sedang dipakai pemain lain.`);
       }
       c.aksiAt = sekarang(); aksi[m.a](c, m, b);
     },
     /** Dipanggil pada setiap pesan gerak: benda di tangan dianggap masih dipakai selama pemegangnya bergerak. */
-    gerak(c, m, jauhnya) { if (jauhnya > 0.02) c.aksiAt = sekarang(); c.lari = m.r === 1 && m.m ? 1 : 0; },
+    gerak(c, m, jauhnya) { if (jauhnya > 0.02) c.aksiAt = sekarang(); if (jauhnya > 0.4 && (c.salat || c.baca || c.sila)) { const s = !!c.salat; if (c.baca) tutupHalaman(c); berdiri(c); if (s) kabarSalat(c); } c.lari = m.r === 1 && m.m ? 1 : 0; },
     /** Sekali sedetik: status berubah menurut waktu, kegiatan selesai, dan benda yang ditinggal diam kembali ke tempatnya. */
     detak() {
       const t = sekarang();
-      if (hariKe(t, ATURAN.resetJam) !== hariLetak) { hariLetak = hariKe(t, ATURAN.resetJam); for (const w of W) kembalikan(w, [...letak[w].keys()]); }
+      if (hariKe(t, ATURAN.resetJam) !== hariLetak) { hariLetak = hariKe(t, ATURAN.resetJam); for (const w of W) { kembalikan(w, [...letak[w].keys()]); for (const id of [...nyala[w]]) if (KALI(id)?.jenis === 'kipas') matikan(w, KALI(id)); } }
       for (const w of W) for (const c of A.pemain(w)) {
         const s = c.pondok; if (!s) continue;
         const dt = Math.min(5, Math.max(0, (t - (c.pondokTik ?? t)) / 1000)) / 60, h = dipegang(c), dulu = [s.tenaga, s.kenyang, s.rapi].map(Math.round).join(); c.pondokTik = t;
         if (gantiHari(s)) { catat(c); kabari(c); }
         // Berjalan memakai sedikit tenaga, lari lebih banyak, dan diam memulihkan pelan-pelan; duduk paling cepat. Lapar membuat pulihnya separuh.
-        const gerak = t - c.aksiAt < 1500, duduk = h && h.b.jenis === 'duduk', naikMotor = h && h.b.jenis === 'motor', pulih = s.kenyang < ATURAN.rendah ? 0.5 : 1;
+        const gerak = t - c.aksiAt < 1500, duduk = (h && h.b.jenis === 'duduk') || !!(c.sila || c.baca), naikMotor = h && h.b.jenis === 'motor', pulih = s.kenyang < ATURAN.rendah ? 0.5 : 1;
         alirkan(c, dt * 60); ubah(s, 'kenyang', (c.lari ? -1.5 : -1) * dt);
         if (duduk) ubah(s, 'tenaga', 10 * pulih * dt); else if (c.lari) ubah(s, 'tenaga', -5 * dt); else if (gerak) ubah(s, 'tenaga', (naikMotor ? -1 : -0.5) * dt); else if (!c.sibuk) ubah(s, 'tenaga', 2 * pulih * dt);
         if (gerak && !duduk) ubah(s, 'rapi', (c.lari || naikMotor ? -1 : -0.3) * dt);
@@ -391,7 +517,9 @@ export function buatPondok(A) {
           if (sisa <= 0) { turunkan(c, 'Waktu izin motor sudah habis. Motornya diparkir di sini.'); kabari(c); } else if (sisa < 60_000 && !c.izinIngat) { c.izinIngat = 1; A.kirim(c, { t: 'aksi-info', teks: 'Izin motormu tinggal 1 menit. Kembalikan motornya, ya.' }); } else if (t - c.aksiAt > ATURAN.parkir) turunkan(c, 'Motornya diparkir karena kamu diam lama.');
         }
         if (c.sibuk && t >= c.sibuk.sampai) { const k = c.sibuk; c.sibuk = null; k.beres(); }
-        if (h && ['bawa', 'pindah'].includes(h.b.jenis)) { const p = diPeta(w, h.b); if (t - c.aksiAt > ATURAN.diam) selesai(c, `${h.b.nama} kembali ke tempatnya karena kamu diam ${ATURAN.diam / 1000} detik.`); else if (!p || jarak(c, p) > ATURAN.jauh) selesai(c, `${h.b.nama} tidak bisa dibawa sejauh ini, jadi kembali ke tempatnya.`); }
+        if (h && h.b.jenis === 'mushaf' && !diMasjid(c)) { berdiri(c); selesai(c, "Al-Qur'an kembali ke lemari kitab karena kamu keluar masjid."); }
+        else if (h && h.b.jenis === 'toa' && (t > h.p.sampai || !dekat(c, h.b))) selesai(c, t > h.p.sampai ? 'TOA mati sendiri setelah 5 menit.' : 'TOA dimatikan karena kamu menjauh.');
+        else if (h && ['bawa', 'pindah', 'sajadah', 'mushaf'].includes(h.b.jenis) && !c.baca) { const p = diPeta(w, h.b); if (t - c.aksiAt > ATURAN.diam) selesai(c, `${h.b.nama} kembali ke tempatnya karena kamu diam ${ATURAN.diam / 1000} detik.`); else if (!p || jarak(c, p) > ATURAN.jauh) selesai(c, `${h.b.nama} tidak bisa dibawa sejauh ini, jadi kembali ke tempatnya.`); }
         if ([s.tenaga, s.kenyang, s.rapi].map(Math.round).join() !== dulu) { c.pondokKotor = true; kabari(c); }
         if (c.pondokKotor && t - c.pondokAt > 30_000) catat(c);
       }
@@ -404,6 +532,6 @@ export function buatPondok(A) {
     },
     /** Peta resmi berganti: letak benda di peta dikirim ulang ke semua pemain. */
     petaBerganti() { for (const w of W) for (const c of A.pemain(w)) if (c.pondok) A.kirim(c, isi(c)); },
-    tutup, pegang, letak, nyala, daftarIzin, benda: id => KALI(id), status: id => muat(id)
+    tutup, pegang, letak, nyala, sikap, /** Pemain ada di masjid atau halamannya, tempat TOA terdengar. */ diHalamanMasjid(c) { const G = gedung('masjid'); if (!G) return false; const q = keDenah(G, PONDOK.masjid, c.x, c.z); return didalamBatas(q.x, q.z, 2); }, /** Dipanggil saat suara dimatikan atau pemakainya dibisukan. */ lepasToa(w) { const p = pegang[w].get('toa'); if (!p) return; const c = [...A.pemain(w)].find(x => x.me.id === p.id); if (c) selesai(c, 'TOA dimatikan.'); else lepas(w, KALI('toa')); }, daftarIzin, benda: id => KALI(id), status: id => muat(id)
   };
 }

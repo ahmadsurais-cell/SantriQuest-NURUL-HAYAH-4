@@ -25,6 +25,7 @@
   #mb-log b{margin-right:4px}
   #mb-log .sys{color:#7a5a00;font-style:italic}
   #mb-log .mod{margin-left:6px;font-size:10.5px;color:#a33;cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;box-shadow:none}
+  #mb-log .ps{background:#e3f1e8;color:#0b5a3b;border-radius:999px;padding:7px 12px;font-size:12px;box-shadow:none;margin:2px 0}#mb-log .ps.putar{background:#0E7A4F;color:#fff}
   #mb-form{display:flex;border-top:1px solid #e3e8e4}
   #mb-form input{flex:1;min-width:0;border:0;padding:9px 10px;font:inherit;font-size:16px;background:transparent;outline:none}
   #mb-form button{border-radius:0;box-shadow:none;background:#0E7A4F;color:#fff}
@@ -78,11 +79,13 @@
     mute.onclick = () => send({ t: 'bisukan', id: m.id, menit: 10 });
     p.append(del, mute);
   }
+  /** Pesan suara: diputar saat ditekan (web/suara.js). */
+  function tombolSuara(m) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ps'; b.dataset.no = m.suara; b.dataset.detik = m.detik; b.textContent = `▶ Pesan suara ${m.detik} dtk`; b.onclick = () => S.kait?.putarPesan?.(m.suara, b); return b; }
   /** Satu baris obrolan. `lama` berarti pesan dari riwayat saat baru masuk: tidak dimunculkan lagi sebagai gelembung. */
   function chatLine(m, lama) {
     const who = document.createElement('b'); who.textContent = m.name + ':'; who.style.color = ROLE_COL[m.role] || '#333';
     who.title = m.roleLabel;
-    const p = line('', [who, document.createTextNode(m.teks)]);
+    const p = line('', [who, ...(m.suara ? [tombolSuara(m)] : [document.createTextNode(m.teks)])]);
     p.dataset.id = m.id; p.dataset.at = m.at;
     if (me && m.id !== me.id) {
       if (canModerate(m.role)) modButtons(p, m);
@@ -93,7 +96,7 @@
       }
     }
     const o = lama ? null : others.get(m.id);
-    if (o) say(o, m.teks);
+    if (o) say(o, m.suara ? '🎤 Pesan suara' : m.teks);
   }
   const sys = t => line('sys', [t]);
 
@@ -195,7 +198,7 @@
       else if (m.t === 'hapus') { for (const p of log.querySelectorAll('p')) if (p.dataset.id == m.id && p.dataset.at == m.at) { p.textContent = '(pesan dihapus moderator)'; p.className = 'sys'; } }
       else if (m.t === 'laporan') {
         const b = document.createElement('b'); b.textContent = `Laporan dari ${m.oleh}: `;
-        const p = line('sys', [b, document.createTextNode(`${m.name}: "${m.teks}"`)]);
+        const p = line('sys', [b, document.createTextNode(m.suara ? `pesan suara ${m.name} ` : `${m.name}: "${m.teks}"`), ...(m.suara ? [tombolSuara(m)] : [])]);
         if (canModerate(m.role)) modButtons(p, m);
         toast(`Ada laporan obrolan dari ${m.oleh}.`);
       }

@@ -18,7 +18,7 @@ const CODE_RE = /^[A-Za-z0-9._~+/=-]{8,512}$/, VERIFIER_RE = /^[A-Za-z0-9._~-]{4
     (penanda halaman, atau simpanan tanpa sinyal) diantar ke layar masuk. Ini urusan urutan layar; keamanannya tetap di sesi server. */
 const PENJAGA = `<script>(function(){try{var s=sessionStorage;if(location.hash==='#masuk'){s.setItem('sq_main','1');history.replaceState(null,'',location.pathname)}else if(!s.getItem('sq_main'))location.replace('/')}catch(e){}})()</script>\n`;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
+  '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8', '.woff2': 'font/woff2' };
 
 class HttpError extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
 
@@ -120,7 +120,7 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       try { html = await readFile(join(config.root, 'index.html'), 'utf8'); } catch { return send(res, 404, { error: 'tidak_ada' }); }
       const h = html.indexOf('</head>');
       if (h > 0) html = html.slice(0, h) + '<script src="/web/kembali.js"></script>\n' + PENJAGA + '<script>window.SantriQuestServer = true</script>\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/web/ikon/apple-touch-icon.png">\n' + html.slice(h);
-      const i = html.lastIndexOf('</body>'), scripts = ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun', 'pondok', 'kegiatan', 'suara'].map(n => `<script src="/web/${n}.js"></script>\n`).join('');
+      const i = html.lastIndexOf('</body>'), scripts = ['pasang', 'avatar', 'main-bareng', 'misi', 'bangun', 'pondok', 'kegiatan', 'suara', 'mushaf'].map(n => `<script src="/web/${n}.js"></script>\n`).join('');
       html = i < 0 ? html + scripts : html.slice(0, i) + scripts + html.slice(i);
       await sendMampat(res, '/peta', html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN' });
     },
@@ -221,6 +221,12 @@ export function createApp(config, db, { fetchImpl = fetch, realtime = null, plac
       realtime?.drop(p.id, 'Datamu sudah dihapus dari SantriQuest.');
       send(res, 200, { ok: true }, { 'set-cookie': cookie(SESSION, '', 0) });
     },
+    // Pesan suara di Obrol: isinya tidak pernah ditulis ke disk (lihat suara.js).
+    'POST /api/suara': async (req, res) => {
+      const p = needs(req, 'obrolan'); if (req.headers['x-santriquest'] !== '1') throw new HttpError(403, 'csrf'); if ((req.headers['content-type'] || '') !== 'application/octet-stream') throw new HttpError(415, 'suara');
+      let n = 0; const d = []; for await (const c of req) { n += c.length; if (n > 125_000) throw new HttpError(413, 'terlalu_besar'); d.push(c); } const alasan = realtime?.kirimSuara ? realtime.kirimSuara(p.id, Buffer.concat(d)) : 'Belum tersedia.'; send(res, alasan ? 409 : 200, alasan ? { error: 'suara', alasan } : { ok: true });
+    },
+    'GET /api/suara': (req, res, url) => { const p = needs(req, 'obrolan'), isi = realtime?.dengarSuara?.(p.id, Number(url.searchParams.get('no'))); if (!isi) throw new HttpError(404, 'tidak_ada'); send(res, 200, isi, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' }); },
     'GET /privasi': (req, res) => file(res, join(config.root, 'web', 'privasi.html'), page),
     'GET /api/saya': (req, res) => send(res, 200, view(needs(req), config.mudirUsernames), { 'cache-control': 'no-store' }),
 

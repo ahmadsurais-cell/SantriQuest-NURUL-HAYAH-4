@@ -167,6 +167,13 @@ function pasangMotor(peta, repo) {
   return true;
 }
 
+/** Rak sandal masjid sebelum Batas Suci dipindah dari pintu ke tepi halaman: [x, z, rot]. */
+const SANDAL_LAMA = [[25.25, 45.6, 90], [37.2, 57.1, 0], [38.6, 31.25, 180]];
+/** Memindahkan ketiga sandal hiasan ke luar Batas Suci. Yang sudah digeser, diganti, atau dihapus Mudir dibiarkan. */
+function pasangSandal(peta, repo) {
+  let n = 0; SANDAL_LAMA.forEach(([x, z, rot], i) => { const cari = p => p.buildings.find(b => b && b.id === 'hm_sandal_' + (i + 1)), b = cari(peta), r = cari(repo); if (b && r && b.type === 'sandal' && b.x === x && b.z === z && b.rot === rot) { b.x = r.x; b.z = r.z; n++; } }); return n > 0;
+}
+
 export function createWorld(db, root) {
   const sql = db.raw;
   sql.exec(`
@@ -214,6 +221,11 @@ export function createWorld(db, root) {
     const CAT = 'Gazebo, Al-Ghozaly, dan kamar mandi diperbarui sesuai video', peta = JSON.parse(q.latest.get().layout);
     if (Array.isArray(peta.buildings) && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)
       && pasangSekitar(peta, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')))) q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
+  }
+  {
+    const CAT = 'Sandal masjid dipindah ke luar Batas Suci', peta = JSON.parse(q.latest.get().layout);
+    if (Array.isArray(peta.buildings) && !sql.prepare('SELECT 1 FROM layouts WHERE note = ?').get(CAT)
+      && pasangSandal(peta, JSON.parse(readFileSync(join(root, 'SantriQuest - NURUL HAYAH 4 - Tata Letak.json'), 'utf8')))) q.insert.get(JSON.stringify(peta), null, CAT, Date.now());
   }
   {
     const CAT = 'Pos Security diperbarui sesuai video', peta = JSON.parse(q.latest.get().layout);

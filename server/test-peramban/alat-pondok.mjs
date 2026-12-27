@@ -19,7 +19,9 @@ export async function buka(nama, ukuran, peran = 'santri') {
   const c = await browser.newContext({ viewport: ukuran, hasTouch: true, isMobile: true }); if (geser) await c.addInitScript(g => { const d = Date.now.bind(Date); Date.now = () => d() + g; }, geser); const p = await c.newPage(); p.on('pageerror', e => galat.push(nama + ': ' + e.message));
   await p.goto(`${base}/masuk/coba?peran=${peran}&sisi=L&nama=${nama}`); if (!/peta/.test(p.url())) await p.goto(base + '/peta#masuk');
   await p.waitForFunction(() => /Dunia/.test(document.querySelector('#mb-stat')?.textContent || '') && !document.querySelector('#b-tas').hidden, null, { timeout: 60000 }); await p.click('#b-start');
-  await p.evaluate(() => { window.SQ.aturWaktu(Date.UTC(2026, 11, 26, 3)); }); return p;   // selalu pukul 10 pagi, supaya gambarnya terang
+  await p.evaluate(() => { window.SQ.aturWaktu(Date.UTC(2026, 11, 26, 3)); });
+  if (!process.env.GAMBAR) await p.evaluate(() => window.SQ.scene.traverse(o => { if (o.isLight) o.castShadow = false; }));   // tanpa gambar, bayangan tidak perlu dihitung
+  return p;   // selalu pukul 10 pagi, supaya gambarnya terang
 }
 /** Menaruh pemain di titik denah gedung (menunggu server tahu posisinya). */
 export const ke = async (p, g, x, z, d = 0) => { await p.evaluate(([g, x, z, d]) => { const S = window.SQ, b = S.L.buildings.find(q => q.id === g), r = b.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); S.player.target = null; S.player.x = b.x + x * c - z * s; S.player.z = b.z + x * s + z * c; S.player.dir = d - r; }, [g, x, z, d]); await p.waitForTimeout(500); };

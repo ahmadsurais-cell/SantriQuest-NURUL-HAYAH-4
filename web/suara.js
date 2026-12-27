@@ -1,5 +1,6 @@
 /* Obrolan suara jarak dekat di layar pemain. Makin dekat tokohnya makin jelas suaranya; lebih dari 12 meter tidak terdengar.
    Mikrofon selalu mati sampai pemain sendiri menyalakannya, dan mati lagi saat layar ditinggalkan. Suara tidak direkam di mana pun.
+   Dua yang lain ada di sini juga: pesan suara di Obrol (direkam pemain sendiri, paling lama 15 detik), dan TOA masjid.
    Suaranya lewat server (server/src/suara.js), dipadatkan dengan IMA ADPCM 16 kHz: sekitar 8 kB per detik, hanya selama berbicara. */
 (() => {
   const S = window.SQ;
@@ -28,6 +29,8 @@
   body.kidal #b-suara{right:auto;left:calc(var(--ki) + 16px*var(--uk))}
   body.editing #b-suara,body.peta #b-suara,#b-suara[hidden]{display:none}
   .lbl.mb-tag.bicara{box-shadow:0 0 0 2px #F5B301}.lbl.mb-tag.bicara::after{content:'';display:inline-block;width:9px;height:9px;margin-left:5px;background:linear-gradient(#fff,#fff) 0 100%/2px 45% no-repeat,linear-gradient(#fff,#fff) 50% 100%/2px 100% no-repeat,linear-gradient(#fff,#fff) 100% 100%/2px 65% no-repeat}
+  #mb-mik{background:#eef4ef!important;color:#0b5a3b!important;width:46px;padding:0!important;display:flex;align-items:center;justify-content:center}#mb-mik svg{width:20px;height:20px}
+  #mb-rekam{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid #e3e8e4;font-weight:600}#mb-rekam[hidden]{display:none}#mb-rekam span{flex:1}#mb-rekam span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:#d63a3a;margin-right:7px;vertical-align:-1px}#mb-rekam button{min-height:40px;padding:0 12px;font-size:12.5px;box-shadow:none;background:#eef4ef}#mb-rekam button.pri{background:#0E7A4F;color:#fff}
   .sr p{margin:0 0 10px}.sr h3{font-size:13px;margin:14px 0 6px;color:#0E7A4F}.sr-aksi{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}.sr-aksi button{min-height:44px;padding:0 16px}
   .sr-orang{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #e3e8e4;border-radius:12px;padding:8px 12px;margin:0 0 6px}.sr-orang b{flex:1;min-width:110px;color:#123326}.sr-orang button{min-height:40px;padding:0 12px;font-size:12.5px;box-shadow:none;background:#eef4ef}`;
   document.head.appendChild(css);
@@ -44,7 +47,7 @@
   const kuat = j => (j <= 2 ? 1 : Math.pow(Math.max(0, (server.jauh - j) / (server.jauh - 2)), 1.4));
   function letak(id, s) {
     const o = kait.orang?.get(id); if (!o || !ctx) return; const dx = o.x - player.x, dz = o.z - player.z, j = Math.hypot(dx, dz), m = camera.matrixWorld.elements;
-    s.kuat = kuat(j); s.gain.gain.setTargetAtTime(s.kuat, ctx.currentTime, 0.08); if (s.pan) s.pan.pan.setTargetAtTime(j < 0.5 ? 0 : (dx * m[0] + dz * m[2]) / j * Math.min(1, j / 4) * 0.7, ctx.currentTime, 0.08);
+    const T = toa && toa.id === id; s.kuat = T ? 0.9 : kuat(j); s.gain.gain.setTargetAtTime(s.kuat, ctx.currentTime, 0.08); if (s.pan) s.pan.pan.setTargetAtTime(T || j < 0.5 ? 0 : (dx * m[0] + dz * m[2]) / j * Math.min(1, j / 4) * 0.7, ctx.currentTime, 0.08);
   }
   function putar(id, b) {
     if (!server?.nyala || !dengar() || bisu.has(id) || !kait.orang?.has(id)) return; let s = suara.get(id);
@@ -61,25 +64,65 @@
     process(i) { const x = i[0][0]; if (x) for (let a = 0; a < x.length; a++) { this.s += x[a]; this.k++; this.f++; if (this.f >= this.r) { this.f -= this.r; this.o[this.n++] = this.s / this.k; this.s = 0; this.k = 0; if (this.n === ${N}) { this.port.postMessage(this.o.slice()); this.n = 0; } } } return true; } });`;
   /** Hanya bagian yang ada suaranya yang dikirim, supaya hemat kuota dan kipas angin tidak ikut terdengar. */
   function potongan(f) {
-    if (!mik) return; let e = 0; for (const v of f) e += v * v; e = Math.sqrt(e / f.length); const t = performance.now(); bising = e < bising ? bising * 0.8 + e * 0.2 : Math.min(0.02, bising * 1.004); if (e > Math.max(0.008, bising * 2.4)) kerasAt = t;
+    if (!mik) return; if (rekam) { rekam.isi.push(padat(f, rekam.st)); gambarRekam(); if (rekam.isi.length >= PANJANG) kirimRekaman(); } if (mik.diam) return; let e = 0; for (const v of f) e += v * v; e = Math.sqrt(e / f.length); const t = performance.now(); bising = e < bising ? bising * 0.8 + e * 0.2 : Math.min(0.02, bising * 1.004); if (e > Math.max(0.008, bising * 2.4)) kerasAt = t;
     const bicara = t - kerasAt < 450; tombol.classList.toggle('bicara', bicara); if (bicara) kait.kirimBiner?.(padat(f, st));
   }
-  async function nyalakan() {
+  /** `diam` = mikrofon hanya untuk merekam pesan suara; tidak ada yang diteruskan ke pemain di sekitar. */
+  async function nyalakan(diam) {
     if (mik || meminta) return; if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return toast('Peramban ini belum bisa memakai mikrofon. Kamu tetap bisa mendengar.');
     meminta = true;
     try {
       const alir = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }), c = buka(), u = URL.createObjectURL(new Blob([PENGOLAH], { type: 'text/javascript' }));
       if (!c.sqMik) { await c.audioWorklet.addModule(u); c.sqMik = true; } URL.revokeObjectURL(u); if (!server?.nyala || document.hidden) { alir.getTracks().forEach(x => x.stop()); return; }
       const asal = c.createMediaStreamSource(alir), n = new AudioWorkletNode(c, 'sq-mik', { numberOfOutputs: 1 }), sunyi = c.createGain(); sunyi.gain.value = 0; asal.connect(n).connect(sunyi).connect(c.destination); n.port.onmessage = e => potongan(e.data);
-      alir.getAudioTracks()[0].onended = () => matikan('Mikrofon terputus.'); mik = { alir, asal, n, sunyi }; gambar(); toast(`Mikrofon menyala. Terdengar sampai ${server.jauh} meter.`);
+      alir.getAudioTracks()[0].onended = () => matikan('Mikrofon terputus.'); mik = { alir, asal, n, sunyi, diam }; gambar(); if (!diam) toast(toa?.id === aku?.id && toa ? `Mikrofon TOA menyala. Terdengar di ${toa.luas === 'pondok' ? 'seluruh pondok' : 'masjid dan halamannya'}.` : `Mikrofon menyala. Terdengar sampai ${server.jauh} meter.`);
     } catch (e) {
       const lama = /SantriQuestAndroid\/1\.[0-5]\b/.test(navigator.userAgent); toast(lama ? 'Perbarui aplikasi SantriQuest ke versi 1.6 supaya mikrofon bisa dipakai. Kamu tetap bisa mendengar.' : e.name === 'NotAllowedError' ? 'Izin mikrofon belum diberikan. Izinkan di pengaturan peramban atau aplikasi, lalu coba lagi.' : e.name === 'NotFoundError' ? 'Mikrofon tidak ditemukan di perangkat ini.' : 'Mikrofon belum bisa dinyalakan. Coba lagi.');
     } finally { meminta = false; }
   }
-  function matikan(kabar) { if (!mik) return; mik.n.port.onmessage = null; for (const n of [mik.asal, mik.n, mik.sunyi]) n.disconnect(); mik.alir.getTracks().forEach(t => { t.onended = null; t.stop(); }); mik = null; tombol.classList.remove('bicara'); gambar(); if (kabar) toast(kabar); }
+  function matikan(kabar) { batalRekam(); if (!mik) return; mik.n.port.onmessage = null; for (const n of [mik.asal, mik.n, mik.sunyi]) n.disconnect(); mik.alir.getTracks().forEach(t => { t.onended = null; t.stop(); }); mik = null; tombol.classList.remove('bicara'); gambar(); if (kabar) toast(kabar); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) matikan('Mikrofon dimatikan karena layar ditinggalkan.'); });
+  // ---------- pesan suara di Obrol ----------
+  const PANJANG = 250;   // 250 potong x 60 ms = 15 detik
+  let rekam = null; const form = document.getElementById('mb-form'), bMik = document.createElement('button'), kotak = document.createElement('div'); bMik.id = 'mb-mik'; bMik.type = 'button'; bMik.title = 'Kirim pesan suara'; bMik.setAttribute('aria-label', 'Kirim pesan suara'); bMik.innerHTML = tombol.innerHTML.replace(/<path class="mati"[^>]*>/, ''); kotak.id = 'mb-rekam'; kotak.hidden = true;
+  if (form) { form.insertBefore(bMik, form.lastElementChild); form.after(kotak); }
+  /** Suara dimatikan: pemain diberi tahu sebabnya, dan yang berwenang langsung mendapat tombolnya. */
+  function terangkan() {
+    if (!server) return toast('Tunggu sampai gamenya tersambung.'); if (!server.boleh) return toast('Peranmu belum bisa memakai suara.'); if (server.atur !== 'penuh') return toast('Fitur suara sedang dimatikan. Minta Mudir menyalakannya di Menu, Obrolan Suara.');
+    const w = T('div', null, 'sr'), a = T('div', null, 'sr-aksi'); a.append(tb('Nyalakan untuk semua pemain', () => { kait.kirim({ t: 'suara-atur', nyala: true }); closeModal(); }, 'pri'), tb('Nanti saja', () => closeModal())); w.append(T('p', 'Fitur suara masih dimatikan. Kalau dinyalakan, pemain bisa berbicara dengan yang berdekatan, mengirim pesan suara di Obrol, dan memakai TOA masjid.'), T('p', 'Pastikan pengelola pondok dan orang tua santri sudah mengetahuinya.'), a); openModal('Nyalakan fitur suara?', w);
+  }
+  const gambarRekam = () => { if (rekam) kotak.firstChild.textContent = `Merekam ${Math.floor(rekam.isi.length * 0.06)} dari 15 detik`; };
+  async function mulaiRekam() {
+    if (rekam || meminta) return; if (!server?.nyala || !server.boleh) return terangkan(); henti(); if (!mik) await nyalakan(true); if (!mik) return; rekam = { isi: [], st: { i: 0, p: 0 } };
+    kotak.textContent = ''; kotak.append(T('span', ''), tb('Batal', () => { batalRekam(); if (mik?.diam) matikan(); }), tb('Kirim', kirimRekaman, 'pri')); gambarRekam(); form.hidden = true; form.style.display = 'none'; kotak.hidden = false;
+  }
+  function batalRekam() { if (!rekam) return; rekam = null; kotak.hidden = true; form.hidden = false; form.style.display = ''; }
+  async function kirimRekaman() {
+    const r = rekam; if (!r) return; batalRekam(); if (mik?.diam) matikan(); if (r.isi.length < 9) return toast('Rekamannya terlalu pendek. Coba bicara lebih lama.');
+    const b = new Uint8Array(r.isi.length * 484); r.isi.forEach((p, i) => b.set(p, i * 484));
+    try { const j = await fetch('/api/suara', { method: 'POST', headers: { 'x-santriquest': '1', 'content-type': 'application/octet-stream' }, body: b }); if (!j.ok) { const m = await j.json().catch(() => ({})); toast(m.alasan || 'Pesan suaranya belum terkirim. Coba lagi.'); } } catch (e) { toast('Pesan suaranya belum terkirim. Periksa sambungan internetmu.'); }
+  }
+  bMik.onclick = () => { let tahu = false; try { tahu = localStorage.getItem('sq_pesan_tahu') === '1'; } catch (e) { /* ditanya lagi lain kali */ } if (tahu || !server?.nyala || !server.boleh) return mulaiRekam();
+    const w = T('div', null, 'sr'), a = T('div', null, 'sr-aksi'); a.append(tb('Mulai merekam', () => { try { localStorage.setItem('sq_pesan_tahu', '1'); } catch (e) { /* ditanya lagi lain kali */ } closeModal(); mulaiRekam(); }, 'pri'), tb('Nanti saja', () => closeModal())); w.append(T('p', 'Pesan suaramu, paling lama 15 detik, bisa didengar semua pemain di duniamu.'), T('p', 'Server menyimpannya sementara, paling lama satu jam, lalu dihapus. Jaga adab, dan jangan menyebut nomor HP atau alamat.'), a); openModal('Pesan suara', w); };
+  let main = null;
+  function henti() { if (!main) return; const m = main; main = null; try { m.n.stop(); } catch (e) { /* sudah selesai */ } m.b.classList.remove('putar'); m.b.textContent = `▶ Pesan suara ${m.b.dataset.detik} dtk`; }
+  kait.putarPesan = async (no, b) => {
+    if (main && main.b === b) return henti(); henti(); const c = buka(); if (!c) return toast('Peramban ini belum bisa memutar suara.');
+    try { const r = await fetch('/api/suara?no=' + no); if (!r.ok) { b.disabled = true; b.textContent = 'Pesan suara sudah dihapus'; return; } const d = new Uint8Array(await r.arrayBuffer()), k = Math.floor(d.length / 484), q = c.createBuffer(1, k * N, LAJU), f = q.getChannelData(0); for (let i = 0; i < k; i++) f.set(urai(d.subarray(i * 484, i * 484 + 484)), i * N); const n = c.createBufferSource(); n.buffer = q; n.connect(c.destination); main = { n, b }; b.classList.add('putar'); b.textContent = `■ Berhenti (${b.dataset.detik} dtk)`; n.onended = () => { if (main && main.n === n) henti(); }; n.start(); } catch (e) { toast('Pesan suaranya belum bisa diputar. Coba lagi.'); }
+  };
+
+  // ---------- TOA masjid ----------
+  let toa = null, micToa = false;
+  /** Untuk web/pondok.js: null bila peran ini tidak bisa memakai suara; selain itu fungsi yang menyiapkan lalu memanggil `lanjut`. */
+  kait.toa = () => (server && server.boleh ? lanjut => {
+    if (!server.nyala) return terangkan(); const luas = aku?.can.includes('moderasi') ? 'seluruh pondok' : 'masjid dan halamannya', w = T('div', null, 'sr'), a = T('div', null, 'sr-aksi'); a.append(tb('Pakai TOA', () => { closeModal(); buka(); lanjut(); }, 'pri'), tb('Batal', () => closeModal())); w.append(T('p', `Suaramu akan terdengar di ${luas}, dan tidak direkam. TOA mati sendiri setelah 5 menit atau saat kamu menjauh.`), a); openModal('Pakai TOA masjid', w);
+  } : null);
+  function terapkanToa(m) {
+    toa = m.id ? { id: m.id, luas: m.luas } : null; const ku = toa && aku && toa.id === aku.id; if (ku) { if (mik?.diam) matikan(); if (!mik) { micToa = true; nyalakan(); } } else { if (micToa) matikan(); micToa = false; if (toa) { const o = kait.orang?.get(toa.id); if (o) toast(`${o.p.name} memakai TOA masjid.`); } }
+  }
+
   function tekan() {
-    if (mik) return matikan('Mikrofon mati.'); let tahu = false; try { tahu = localStorage.getItem('sq_suara_tahu') === '1'; } catch (e) { /* ditanya lagi lain kali */ } if (tahu) return nyalakan();
+    if (mik && !mik.diam) return matikan('Mikrofon mati.'); let tahu = false; try { tahu = localStorage.getItem('sq_suara_tahu') === '1'; } catch (e) { /* ditanya lagi lain kali */ } if (tahu) return nyalakan();
     const w = T('div', null, 'sr'), a = T('div', null, 'sr-aksi'), b = T('button', 'Nyalakan mikrofon', 'pri'), c = T('button', 'Nanti saja'); b.type = c.type = 'button';
     w.append(T('p', `Suaramu terdengar oleh pemain yang tokohnya berada dalam ${server.jauh} meter. Makin dekat makin jelas.`), T('p', 'Suara tidak direkam. Jaga adab: jangan berkata kasar, dan jangan menyebut nomor HP atau alamat.'), a); a.append(b, c);
     b.onclick = () => { try { localStorage.setItem('sq_suara_tahu', '1'); } catch (e) { /* ditanya lagi lain kali */ } closeModal(); nyalakan(); }; c.onclick = () => closeModal(); openModal('Obrolan suara', w);
@@ -92,7 +135,7 @@
   function isi() {
     if (!panel) return; panel.textContent = ''; const a = T('div', null, 'sr-aksi');
     if (!server.nyala) panel.append(T('p', 'Obrolan suara sedang dimatikan untuk semua pemain.')); else {
-      panel.append(T('p', `Suara terdengar sampai ${server.jauh} meter, dan tidak direkam.`)); if (server.boleh) a.append(tb(mik ? 'Matikan mikrofon' : 'Nyalakan mikrofon', () => { closeModal(); tekan(); }, mik ? '' : 'pri'));
+      panel.append(T('p', `Suara terdengar sampai ${server.jauh} meter, dan tidak direkam.`)); if (server.boleh) a.append(tb(mik && !mik.diam ? 'Matikan mikrofon' : 'Nyalakan mikrofon', () => { closeModal(); tekan(); }, mik ? '' : 'pri'));
       a.append(tb(dengar() ? 'Jangan dengarkan suara' : 'Dengarkan suara', () => { try { localStorage.setItem('sq_dengar', dengar() ? '0' : '1'); } catch (e) { /* hanya selama halaman terbuka */ } isi(); }));
     }
     if (server.atur && (server.nyala || server.atur === 'penuh')) a.append(tb(server.nyala ? 'Matikan untuk semua pemain' : 'Nyalakan untuk semua pemain', () => kait.kirim({ t: 'suara-atur', nyala: !server.nyala }), server.nyala ? '' : 'pri')); panel.append(a);
@@ -101,12 +144,13 @@
     for (const [id] of d) { const o = kait.orang.get(id), r = T('div', null, 'sr-orang'); r.append(T('b', o.p.name), tb(bisu.has(id) ? 'Dengarkan lagi' : 'Senyapkan', () => { if (bisu.has(id)) bisu.delete(id); else { bisu.add(id); suara.get(id)?.gain?.disconnect(); suara.delete(id); } isi(); }), tb('Laporkan', () => { kait.kirim({ t: 'lapor-suara', id }); })); if (aku?.can.includes('moderasi')) r.append(tb('Bisukan 10 menit', () => kait.kirim({ t: 'bisukan', id, menit: 10 }))); panel.append(r); }
   }
   bMenu.onclick = () => { if (!server) return; panel = T('div', null, 'sr'); isi(); openModal('Obrolan Suara', panel); };
-  function gambar() { const v = !!server?.nyala && server.boleh; tombol.hidden = !v; tombol.classList.toggle('on', !!mik); tombol.title = mik ? 'Matikan mikrofon' : 'Nyalakan mikrofon'; tombol.setAttribute('aria-pressed', String(!!mik)); bMenu.hidden = !server || !server.boleh || (!server.nyala && server.atur !== 'penuh'); if (panel && panel.isConnected && !document.getElementById('modal').hidden) isi(); }
+  function gambar() { const v = !!server?.nyala && server.boleh; tombol.hidden = !v; const on = !!mik && !mik.diam; tombol.classList.toggle('on', on); tombol.title = on ? 'Matikan mikrofon' : 'Nyalakan mikrofon'; tombol.setAttribute('aria-pressed', String(on)); bMik.style.opacity = server?.nyala ? '' : '.55'; bMenu.hidden = !server || !server.boleh || (!server.nyala && server.atur !== 'penuh'); if (panel && panel.isConnected && !document.getElementById('modal').hidden) isi(); }
 
   addEventListener('sq:pesan', e => {
     const m = e.detail; if (!m) return;
-    if (m.t === 'halo') { aku = m.saya; for (const s of suara.values()) s.gain?.disconnect(); suara.clear(); }
+    if (m.t === 'halo') { aku = m.saya; toa = null; if (micToa) { micToa = false; matikan(); } for (const s of suara.values()) s.gain?.disconnect(); suara.clear(); }
     else if (m.t === 'suara') { server = m; if (!m.nyala) matikan(); gambar(); }
+    else if (m.t === 'toa') terapkanToa(m);
     else if (m.t === 'suara-tolak') { matikan(); toast(m.alasan); }
     else if (m.t === 'keluar') { suara.get(m.id)?.gain?.disconnect(); suara.delete(m.id); }
   });

@@ -33,14 +33,19 @@ export const GUNA = {
   toren: { aksi: 'Periksa isi air', kata: 'Memeriksa isi air', lama: 4000, pose: 'periksa', xp: 1, selesai: 'Airnya cukup untuk hari ini.' },
   papannama: { aksi: 'Lap papan', kata: 'Mengelap papan', lama: 6000, pose: 'tinggi', efek: { tenaga: -3 }, xp: 2, koin: 1, selesai: 'Tulisannya terbaca jelas lagi.' },
   piring: { aksi: 'Cuci piring', kata: 'Mencuci piring', lama: 7000, efek: { tenaga: -3 }, xp: 3, koin: 1, selesai: 'Piring bersih dan tersusun di rak.' },
+  lapsatir: { aksi: 'Lap satir', kata: 'Mengelap satir', lama: 6000, pose: 'tinggi', efek: { tenaga: -3 }, xp: 2, koin: 1, selesai: 'Satirnya bersih dari debu.' },
+  sapusajadah: { aksi: 'Bersihkan sajadah', kata: 'Membersihkan sajadah', lama: 7000, pose: 'jongkok', efek: { tenaga: -3 }, xp: 3, koin: 1, selesai: 'Sajadahnya bersih, siap dipakai salat.' },
+  lapkaca: { aksi: 'Lap kaca', kata: 'Mengelap kaca', lama: 6000, pose: 'tinggi', efek: { tenaga: -3 }, xp: 2, koin: 1, selesai: 'Kacanya bening lagi.' },
+  rapikitab: { aksi: 'Rapikan kitab', kata: 'Merapikan kitab', lama: 6000, pose: 'bawa', efek: { tenaga: -2 }, xp: 2, koin: 1, selesai: 'Kitab-kitab tersusun lagi.' },
+  kultum: { aksi: 'Latihan kultum', kata: 'Berlatih kultum', lama: 12000, pose: 'periksa', xp: 4, kali: 1, selesai: 'Latihan kultum selesai. Semoga makin lancar.' },
   salam: { aksi: 'Beri salam', kata: "Assalamu'alaikum", lama: 2500, pose: 'melambai', selesai: "Wa'alaikumussalam warahmatullah." }
 };
 
 /** Kelompok di daftar Kegiatan (Menu). Setiap kegiatan baru di GUNA perlu masuk ke salah satunya. */
 export const KELOMPOK = {
   diri: ['cuci', 'sikatgigi', 'cermin', 'keran', 'gayung', 'istirahat'],
-  kerja: ['sikat', 'pel', 'lap', 'lapkomputer', 'gudang', 'papan', 'kasur', 'lemari', 'lipat', 'ember', 'sandal', 'jemur', 'siram', 'pungut', 'papannama', 'piring'],
-  belajar: ['kitab', 'server', 'cetak', 'piala', 'bukutamu', 'toren', 'salam']
+  kerja: ['sikat', 'pel', 'lap', 'lapkomputer', 'gudang', 'papan', 'kasur', 'lemari', 'lipat', 'ember', 'sandal', 'jemur', 'siram', 'pungut', 'papannama', 'piring', 'lapsatir', 'sapusajadah', 'lapkaca', 'rapikitab'],
+  belajar: ['kitab', 'kultum', 'server', 'cetak', 'piala', 'bukutamu', 'toren', 'salam']
 };
 
 const g = (guna, nama, x, z, o) => ({ jenis: 'guna', guna: [].concat(guna), nama, x, z, a: 0, ...o }), duduk = (nama, x, z, a, o) => ({ jenis: 'duduk', nama, x, z, a, ...o });
@@ -65,7 +70,9 @@ export const PERABOT = {
     g('lap', 'Meja alat', -0.3, -6, { r: 0.8 }), duduk('Kursi alat', -0.9, -5.25, M), duduk('Kursi alat', 0.3, -5.2, M + 0.35), g('gudang', 'Kardus', 10.7, 4.6, { r: 0.6 })
   ],
   pos: [duduk('Kursi jaga', -0.5, 0.95, M), g(['bukutamu', 'lap'], 'Meja jaga', -0.55, 1.72, { r: 0.5 }), air(1.95, 1.75, { r: 0.2 }), g('pel', 'Sapu dan pel', -2.1, 1.85, { r: 0.2 }), g('lemari', 'Lemari kecil', -0.9, -1.95, { r: 0.3 })],
-  masjid: [g('kitab', 'Lemari kitab', -1.42, -9.5, { r: 0.4 }), ...[[-4.6, 9.2], [4.9, 9], [8.2, 6], [8.9, -5.6]].map(([x, z]) => g('papan', 'Papan tulis', x, z, { r: 0.8 }))],
+  // satir, sajadah, Al-Qur'an, kipas, dan lainnya yang punya cara pakai sendiri ada di masjid.js
+  masjid: [g(['kitab', 'rapikitab'], 'Lemari kitab', -1.42, -9.5, { r: 0.4 }), g('kultum', 'Podium', 1.4, -9.3, { r: 0.4 }), g('lap', 'Meja mihrab', -0.35, -10.75, { r: 0.4 }), g('rapikitab', 'Rak buku', -9.45, 9, { r: 0.3 }),
+    ...[[-6.4, 10.9], [4.1, 10.9], [6.4, 10.9]].map(([x, z]) => g('lapkaca', 'Jendela kaca', x, z, { r: 0.5 })), ...[-5.2, 5.3].flatMap(z => [-9.7, 9.7].map(x => g('lapkaca', 'Jendela kaca', x, z, { r: 0.4 })))],
   wudhu: kamarMandiMasjid(1, 1), km_masjid: kamarMandiMasjid(-1, 0),
   ghozaly: [
     ...kamarMandiAsrama(0), g('lap', 'Meja saji', 1.75, -0.6, { r: 0.9 }), g('lap', 'Meja saji', -0.52, -3.1, { r: 0.8 }),

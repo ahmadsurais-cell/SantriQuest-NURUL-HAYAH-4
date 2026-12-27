@@ -66,7 +66,7 @@ DEV_LOGIN=1 npm start
 Buka http://localhost:8080, pilih nama, peran, dan putra atau putri di bagian "Login coba".
 Login coba tidak pernah aktif jika `NODE_ENV=production`.
 
-Uji otomatis: `npm test` (server, tanpa paket tambahan). Uji peta 3D asli di peramban tiruan: `npm install`, lalu `npm run test:klien`. Uji cara masuk di Chrome sungguhan: `npm run test:peramban`. Uji obrolan suara dengan mikrofon tiruan: `npm run test:suara`. Uji kunci saja: `npm run test:kunci`.
+Uji otomatis: `npm test` (server, tanpa paket tambahan). Uji peta 3D asli di peramban tiruan: `npm install`, lalu `npm run test:klien`. Uji cara masuk di Chrome sungguhan: `npm run test:peramban`. Uji suara dengan mikrofon tiruan: `npm run test:suara`. Uji isi masjid, ibadah, dan perabot: `npm run test:masjid`, `npm run test:ibadah`, dan `npm run test:perabot`. Uji kunci saja: `npm run test:kunci`.
 
 Pengaturan yang salah ketik (`PORT`, `SESSION_DAYS`, `DATA_RETENTION_DAYS`, `PUBLIC_URL`, `CARIOS_URL`) ditolak saat server dinyalakan, dengan pesan yang menyebut nama pengaturannya.
 Permintaan yang rusak (alamat tak sah, isi POST yang bukan objek JSON) dijawab 400 dan tidak pernah menghentikan server.
@@ -134,7 +134,15 @@ Peta di `/peta` memuat `web/main-bareng.js`, yang menyambung ke `/ws` (WebSocket
 - Mati sampai Mudir menyalakannya di Menu > Obrolan Suara (tersimpan di tabel `setelan`). Asatidz dan Mudir bisa mematikannya.
 - Klien mengirim potongan biner 60 ms (IMA ADPCM 16 kHz, sekitar 8 kB per detik, hanya selama berbicara). Server (`src/suara.js`) meneruskannya ke pemain dalam 12 meter, di dunia dan lantai yang sama, dengan nomor pemain di depannya; paling banyak lima pembicara terdekat. Tidak ada yang disimpan.
 - Yang dibisukan tidak terdengar. Laporan suara hanya menyebut nama pembicaranya. Tamu tidak bisa berbicara atau mendengar.
+- TOA masjid: selama mikrofonnya dipegang (benda `toa`, `src/masjid.js`), suara pemakainya dikirim ke seluruh dunianya (guru dan pengurus) atau ke masjid dan halamannya (peran lain). Pesan `toa` memberi tahu klien siapa pemakainya.
+- Pesan suara di Obrol: `POST /api/suara` (paling besar 121 kB, 15 detik) dan `GET /api/suara?no=…`. Isinya hanya di ingatan server: 20 terakhir tiap dunia, paling lama satu jam, dan hilang saat dimulai ulang, saat dihapus moderator, atau saat suara dimatikan.
 - Mikrofon perlu halaman https (atau localhost). Di aplikasi Android perlu versi 1.6 ke atas.
+
+### Isi masjid, kursi dan meja, dan Al-Qur'an digital
+
+- `src/masjid.js` memuat benda masjid, Batas Suci halaman, saf sajadah, dan urutan gerakan salat. Pesan `sikap` membawa pose yang ditahan (bersila, mengaji, salat) untuk semua pemain.
+- `src/perabot.js` memuat ukuran dan letak semua kursi dan meja, beserta yang menghalanginya. Berkas itu dibuat `node alat/perabot.mjs` dari `sumber/`. Letak baru disimpan di tabel `letak_benda` sampai pukul 03.00.
+- Teks Al-Qur'an ada di `web/mushaf/`. Bawaannya tidak ditampilkan; Mudir menyalakannya di Menu > Al-Qur'an Digital (tabel `setelan`, kunci `mushaf`).
 
 ### Karakter saat tidak bermain
 

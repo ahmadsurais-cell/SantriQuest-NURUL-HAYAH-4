@@ -55,3 +55,19 @@ test('suara lewat sambungan sungguhan: diteruskan selama dekat, dan banjir poton
     b.send(JSON.stringify({ t: 'gerak', x: 2, z: 0, d: 0, m: 1 })); await new Promise(r => setTimeout(r, 60)); for (let i = 0; i < 400; i++) a.send(bingkai); await new Promise(r => setTimeout(r, 250)); assert.equal(a.readyState, 1); assert.ok(b.suara.length < 80, 'yang berlebih dibuang: ' + b.suara.length);
   } finally { rt.close(); server.close(); db.close(); }
 });
+
+test('KUNCI TOA: hanya saat suara menyala, dan terdengar di seluruh pondok atau di masjid saja menurut perannya', () => {
+  const raw = new DatabaseSync(':memory:'), dunia = { L: [], P: [] }; let padam = 0; const S = buatSuara({ raw, pemain: w => dunia[w], bisuSampai: () => 0, diMasjid: c => c.masjid === 1, padam: () => { padam++; }, sekarang: () => 1e12 }); let no = 0;
+  const orang = (role, x, masjid = 0, world = 'L') => { const c = { me: { id: ++no, name: role + no, role }, world, x, z: 0, l: 0, masjid, pesan: [], paket: [], send(m) { this.pesan.push(m); }, biner(b) { this.paket.push(b); } }; dunia[world].push(c); S.masuk(c); return c; };
+  const m = orang('mudir', 200), a = orang('santri', 0, 1), dalam = orang('santri', 30, 1), jauh = orang('santri', 80), putri = orang('santri', 1, 1, 'P'), tamu = orang('tamu', 1, 1); assert.match(S.bolehToa(a), /dimatikan/); S.atur(m, { nyala: true }); assert.equal(S.bolehToa(a), null); assert.match(S.bolehToa(tamu), /Peranmu/);
+  S.toa('L', { id: a.me.id, luas: 'masjid' }); S.terima(a, bingkai); assert.deepEqual([dalam, jauh, m, putri, tamu].map(c => c.paket.length), [1, 0, 0, 0, 0]); S.toa('L', { id: m.me.id, luas: 'pondok' }); S.terima(m, bingkai); assert.deepEqual([a, dalam, jauh, putri].map(c => c.paket.length), [1, 2, 1, 0]);
+  S.toa('L', null); S.terima(m, bingkai); assert.equal(jauh.paket.length, 1); assert.deepEqual(jauh.pesan.at(-1), { t: 'toa', id: null }); S.atur(m, { nyala: false }); assert.equal(padam, 1);
+});
+
+test('KUNCI pesan suara: hanya di ingatan, paling lama satu jam dan 15 detik, dan hilang saat suara dimatikan', () => {
+  const { S, orang, raw, maju, bisu } = siap(), m = orang('mudir', 100), a = orang('santri'), b = orang('santri', 60), putri = orang('santri', 0, { world: 'P' }), isi = n => Buffer.alloc(SUARA.potong * n, 9);
+  assert.match(S.simpan(a, isi(20)).alasan, /dimatikan/); S.atur(m, { nyala: true }); const r = S.simpan(a, isi(20)); assert.equal(r.detik, 1); assert.deepEqual(S.ambil(b, r.no), isi(20)); assert.equal(S.ambil(putri, r.no), null, 'dunia lain tidak bisa mendengar');
+  assert.match(S.simpan(a, isi(20)).alasan, /Terlalu cepat/); maju(4000); assert.match(S.simpan(a, isi(251)).alasan, /tidak bisa dibaca/); assert.match(S.simpan(a, Buffer.alloc(100)).alasan, /tidak bisa dibaca/); bisu.set(a.me.id, 9e12); assert.match(S.simpan(a, isi(20)).alasan, /dibisukan/);
+  assert.equal(JSON.stringify(raw.prepare('SELECT * FROM setelan').all()).length < 60, true); assert.equal(raw.prepare("SELECT count(*) n FROM sqlite_master WHERE type = 'table'").get().n, 1, 'tidak ada tabel untuk suara');
+  maju(SUARA.umur + 1); assert.equal(S.ambil(b, r.no), null); const r2 = S.simpan(b, isi(30)); S.lupakan(b.me.id); assert.equal(S.ambil(a, r2.no), null); maju(4000); const r3 = S.simpan(b, isi(30)); S.atur(m, { nyala: false }); S.atur(m, { nyala: true }); assert.equal(S.ambil(a, r3.no), null);
+});

@@ -33,13 +33,13 @@ const DENAH = {
     isi(T) {
       // Lab komputer: 15 murid (3 baris, 5 komputer) menghadap pintu depan; meja guru menghadap murid, PC Server di pojoknya
       for (const z of [-4.9, -3.15, -1.4]) { for (const x of [3.4, 4.65, 7.05, 8.3, 9.55]) { T.mejaKomputer(x, z); T.bangku(x, z - 0.58, Math.PI); } T.kabel(2.85, 10.1, z + 0.4); }
-      T.meja(9.3, 0.2, 1.7, 0.68, Math.PI, '#4a3426'); T.monitor(9, 0.14, 0.81, 0); T.papanTik(9, 0.42, 0.81); T.kursi(9.1, 0.86, Math.PI, '#23262b'); T.server(11.3, 0.72);
+      T.mejaTetap(9.3, 0.2, 1.7, 0.68, Math.PI, '#4a3426'); T.monitor(9, 0.14, 0.81, 0); T.papanTik(9, 0.42, 0.81); T.kursi(9.1, 0.86, Math.PI, '#23262b'); T.server(11.3, 0.72);
       // Kantor
-      T.meja(-11.45, 3.2, 1.8, 0.75, Math.PI / 2, '#c79a63'); T.monitor(-11.58, 2.85, 0.8, Math.PI / 2); T.pencetak(-11.45, 3.75, 0.8);
+      T.mejaTetap(-11.45, 3.2, 1.8, 0.75, Math.PI / 2, '#c79a63'); T.monitor(-11.58, 2.85, 0.8, Math.PI / 2); T.pencetak(-11.45, 3.75, 0.8);
       T.kursi(-10.5, 3.05, -Math.PI / 2, '#2b3038'); T.kursi(-7.85, 5.7, Math.PI, '#2b3038');
       T.rak(-10.1, 6.16, 2.5, 0.42, 0.92, '#d8b27a'); T.monitor(-10.85, 6.18, 0.94, Math.PI); T.monitor(-10.05, 6.18, 0.94, Math.PI); T.piala(-9.25, 6.16, 0.94);
       // Ruang alat
-      T.meja(-0.5, -6, 1.9, 0.65, 0, '#c79a63'); T.laptop(-0.9, -5.98, 0.8, 0); T.kipas(0.1, -6.03, 0.8);
+      T.mejaTetap(-0.5, -6, 1.9, 0.65, 0, '#c79a63'); T.laptop(-0.9, -5.98, 0.8, 0); T.kipas(0.1, -6.03, 0.8);
       T.kursi(-0.9, -5.25, Math.PI, '#33507f'); T.kursi(0.3, -5.2, Math.PI + 0.35, '#33507f');
       T.kotak(-2.8, -6.1, 0.6, 1.75, 0.6, '#eef0ee'); T.galon(1.4, -1.65);
       // Kamar mandi: WC jongkok di pojok belakang, bak air dengan keran dan gayung di pojok depan
@@ -71,9 +71,9 @@ const DENAH = {
       [2.2, -11.2, 2.2, -8.8, [[-10.7, -9.4, 'tinggi']], 1]
     ],
     /** Lantai keramik krem besar yang mengilap dan tiga saf karpet hijau bertepi bunga. */
-    gambar(g, X, Z, S, petak) {
+    gambar(g, X, Z, S, petak, hidup) {
       petak(-10, -8.8, 10, 11.2, '#e9e2d5', 'rgba(150,140,124,.5)', 0.66); petak(-2.2, -11.2, 2.2, -8.8, '#e9e2d5', 'rgba(150,140,124,.5)', 0.66);
-      for (const z of [-8.35, -6.2, -4.92]) {
+      if (!hidup) for (const z of [-8.35, -6.2, -4.92]) { // di game bersama, sajadahnya benda yang bisa digulung (web/pondok.js)
         const x0 = -9.7, x1 = 9.7, d = 1.24, t = 0.17; g.fillStyle = '#0e5a40'; g.fillRect(X(x0), Z(z), (x1 - x0) * S, d * S);
         g.fillStyle = 'rgba(150,200,160,.5)'; for (let j = 0, v = z + 0.26; v < z + d - 0.2; v += 0.09, j++) for (let x = x0 + 0.1 + (j % 2) * 0.09; x < x1 - 0.05; x += 0.18) g.fillRect(X(x), Z(v), S * 0.022, S * 0.022);
         for (const v of [z, z + d - t]) { g.fillStyle = '#14201b'; g.fillRect(X(x0), Z(v), (x1 - x0) * S, t * S); g.fillStyle = '#d8cda8'; g.fillRect(X(x0), Z(v + 0.012), (x1 - x0) * S, S * 0.014); g.fillRect(X(x0), Z(v + t - 0.026), (x1 - x0) * S, S * 0.014);
@@ -81,12 +81,13 @@ const DENAH = {
         for (const x of [-5.1, 0.3, 5]) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(X(x), Z(z), S * 0.02, d * S); }
       }
     },
-    isi(T) {
+    isi(T, hidup) {
       // Mihrab: lemari kitab, meja kecil, dan podium kayu
       T.lemariKitab(-1.42, -9.5, 0); T.mejaKecil(-0.35, -10.75, 0); T.podium(1.4, -9.3);
-      // Papan tulis beroda di belakang jendela depan, di dekat pintu kanan, dan di dekat saf depan
-      T.papanTulis(-4.6, 9.2, Math.PI, 4.4, 3); T.papanTulis(4.9, 9, Math.PI - 0.25, 2.9, 2); T.papanTulis(8.2, 6, -Math.PI / 2, 2.6, 2); T.papanTulis(8.9, -5.6, -Math.PI / 2, 2.4, 1);
-      T.rakHitam(-9.45, 9, Math.PI / 2); T.kerucut(-8.4, 7.6, '#f0602a'); T.kerucut(1.7, -3.1, '#8a62b8'); T.kerucut(9.2, 3.6, '#d98a94');
+      T.rakHitam(-9.45, 9, Math.PI / 2); if (hidup) return;   // selebihnya bisa dipindah, jadi digambar web/pondok.js menurut letaknya di server
+      // Empat satir (pembatas saf), satu papan tulis beroda, dan tiga road barrier kecil. Letaknya sama dengan server/src/masjid.js.
+      T.satir(-4.6, 9.2, Math.PI, 4.4, 3); T.satir(4.9, 9, Math.PI, 2.9, 2); T.satir(8.2, 6, -Math.PI / 2, 2.6, 2); T.satir(8.9, -5.6, -Math.PI / 2, 2.4, 1); T.papanTulis(-7.5, 5, Math.PI / 2, 1.5, 1);
+      T.kerucut(-8.4, 7.6, '#f0602a'); T.kerucut(1.7, -3.1, '#8a62b8'); T.kerucut(9.2, 3.6, '#d98a94');
     },
     /** Hiasan yang menempel di dinding ke-i; ikut turun bersama dindingnya bila menghalangi pandangan. */
     tempel(i, P) {
@@ -160,6 +161,12 @@ DENAH.ghozaly = root.GHOZALY.BAWAH;
 // Pos Security: satu ruangan jaga; denah dan perabotnya di sumber/pos.js
 DENAH.pos = root.POS_SECURITY.DENAH;
 
+/** Kursi dan meja yang bisa dipindahkan pemain di game bersama. `duduk` = tempat duduknya: geser ke samping dan ke depan, meter. Komputer dan mejanya tidak termasuk. */
+const PINDAH = {
+  kursi: { nama: 'Kursi', duduk: [[0, 0.02]] }, bangku: { nama: 'Bangku', duduk: [[0, 0.02]], balik: 1 }, bangkuPanjang: { nama: 'Bangku panjang', duduk: [[-0.32, 0], [0.32, 0]] }, sofa: { nama: 'Sofa', berat: 1, duduk: [[-0.36, 0.2], [0.36, 0.2]] }, tumpukKursi: { nama: 'Tumpukan kursi', berat: 1 },
+  meja: { nama: 'Meja', berat: 1 }, mejaSaji: { nama: 'Meja saji', berat: 1 }, mejaTumpuk: { nama: 'Tumpukan meja', berat: 1 }, mejaLesehan: { nama: 'Meja lesehan' }, mejaKecil: { nama: 'Meja kecil' }, mejaPos: { nama: 'Meja jaga', berat: 1 }
+};
+root.PINDAH_RUANGAN = PINDAH;
 root.buatRuangan = function (THREE, A) {
   const C = new THREE.Color(), DEG = Math.PI / 180, POTONG = 0.95, KUSEN = '#4a3026', DINDING = '#fdfcf8', R_LUAR = 0.42, R_DALAM = 0.3, R_ISI = 0.24;
   /** Semua pintu masuk dalam koordinat denah: letak di dinding dan arah keluarnya. */
@@ -218,7 +225,7 @@ root.buatRuangan = function (THREE, A) {
       for (let z = z0; z <= z1; z += s) { g.moveTo(X(x0), Z(z)); g.lineTo(X(x1), Z(z)); }
       g.stroke(); g.restore();
     };
-    if (D.gambar) D.gambar(g, X, Z, S, petak); else petak(-D.w / 2, -D.d / 2, D.w / 2, D.d / 2, '#eceeec', 'rgba(120,130,132,.42)', 0.45);
+    if (D.gambar) D.gambar(g, X, Z, S, petak, hidup); else petak(-D.w / 2, -D.d / 2, D.w / 2, D.d / 2, '#eceeec', 'rgba(120,130,132,.42)', 0.45);
     (D.ubin || []).forEach(u => petak(u.x0, u.z0, u.x1, u.z1, u.warna, u.garis, u.s));
     // pantulan jendela luar di keramik
     D.dinding.forEach(([x0, z0, x1, z1, lb, luar]) => { if (luar && z0 === z1) lb.filter(l => l[2] !== 'mihrab').forEach(([a, b]) => {
@@ -263,6 +270,7 @@ root.buatRuangan = function (THREE, A) {
         const [px, pz] = putar(x, z, a, 0, d / 2 - 0.05); K.kotak(px, y0 + 0.34, pz, w - 0.12, 0.42, 0.03, warna, a);
         const m = Math.abs(Math.sin(a)) > 0.7; halang(x, z, m ? d : w, m ? w : d);
       },
+      /** Meja yang ada komputernya: tidak bisa dipindahkan. */ mejaTetap(...a) { T.meja(...a); },
       monitor(x, z, y, a) {
         K.kotak(x, y0 + y, z, 0.24, 0.025, 0.18, '#22252a', a); K.kotak(x, y0 + y, z, 0.05, 0.16, 0.05, '#22252a', a);
         K.kotak(x, y0 + y + 0.12, z, 0.58, 0.37, 0.045, '#1b1e23', a, null, 1);
@@ -372,14 +380,15 @@ root.buatRuangan = function (THREE, A) {
         K.tabung(x + 0.26, y0 + 1.15, z - 0.14, 0.06, 0.05, 0.03, '#26282d', 12); K.batang([x + 0.26, y0 + 1.18, z - 0.14], [x + 0.16, y0 + 1.46, z - 0.02], 0.01, 0.01, '#26282d', 6); K.gumpal(x + 0.155, y0 + 1.48, z - 0.01, 0.035, 0.045, 0.035, '#3a3d44', 8, 6);
         halang(x, z, 0.72, 0.56);
       },
-      /** Papan tulis putih beroda berbingkai hitam, n panel. Mukanya ke arah a. */
-      papanTulis(x, z, a, w, n) {
+      papanTulis(x, z, a, w, n) { T.satir(x, z, a, w, n, 1); },
+      /** Satir atau pembatas saf: panel putih beroda berbingkai hitam, n panel. Dengan `tulis` menjadi papan tulis: ada penghapusnya. */
+      satir(x, z, a, w, n, tulis) {
         const h = 1.36, y = 0.72, f = '#17181b', kt = (px, yy, pz, kw, kh, kd, c, at) => { const [qx, qz] = putar(x, z, a, px, pz); K.kotak(qx, y0 + yy, qz, kw, kh, kd, c, a, at, 1); };
         kt(0, y + 0.32, 0, w - 0.06, h - 0.32, 0.035, '#f2f3f2'); kt(0, y - 0.02, 0, w - 0.06, 0.3, 0.03, '#d9dbdb');
         for (const yy of [y - 0.05, y + 0.29, y + h]) kt(0, yy, 0, w, 0.045, 0.055, f); for (let i = 0; i <= n; i++) kt(-w / 2 + i * w / n, y - 0.05, 0, 0.045, h + 0.09, 0.055, f);
         for (const s of [-1, 1]) { const px = s * (w / 2 - 0.02); kt(px, 0.14, 0, 0.045, y - 0.18, 0.045, f); kt(px, 0.11, 0, 0.045, 0.045, 0.86, f); for (const t of [-1, 1]) { const [ax, az] = putar(x, z, a, px, t * 0.4), [bx, bz] = putar(x, z, a, px, 0); K.batang([ax, y0 + 0.14, az], [bx, y0 + y + 0.05, bz], 0.018, 0.018, f, 6); K.tabung(ax, y0, az, 0.045, 0.045, 0.1, '#33363b', 10); } }
-        const [sx, sz] = putar(x, z, a, -w * 0.28, 0.03); K.kotak(sx, y0 + y + 0.345, sz, 0.16, 0.04, 0.05, '#2f5fae', a);
-        const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); halang(x, z, w * c + 0.5 * s, w * s + 0.5 * c);
+        const [sx, sz] = putar(x, z, a, -w * 0.28, 0.03); if (tulis) K.kotak(sx, y0 + y + 0.345, sz, 0.16, 0.04, 0.05, '#2f5fae', a);
+        const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); halang(x, z, w * c + 0.84 * s, w * s + 0.84 * c);
       },
       /** Rak buku hitam dengan buku yang bertumpuk miring. */
       rakHitam(x, z, a) {
@@ -412,19 +421,30 @@ root.buatRuangan = function (THREE, A) {
       ember(x, z, warna) { K.tabung(x, y0, z, 0.13, 0.17, 0.29, warna, 18); K.tabung(x, y0 + 0.291, z, 0.155, 0.155, 0.003, '#8fd0ea', 18); halang(x, z, 0.32, 0.32); },
       /** Sikat dan serok lantai yang bersandar. */
       sikat(x, z) { K.batang([x, y0 + 0.05, z - 0.2], [x + 0.05, y0 + 1.35, z + 0.08], 0.013, 0.013, '#c8a85c', 6); K.kotak(x, y0, z - 0.2, 0.32, 0.06, 0.07, '#2f7fd0'); K.batang([x + 0.35, y0 + 0.05, z - 0.18], [x + 0.32, y0 + 1.3, z + 0.08], 0.013, 0.013, '#d9dde0', 6); K.kotak(x + 0.35, y0, z - 0.18, 0.38, 0.05, 0.04, '#26282d'); },
-      kerucut(x, z, warna) { K.kotak(x, y0, z, 0.22, 0.02, 0.22, warna); K.tabung(x, y0 + 0.02, z, 0.09, 0.015, 0.26, warna, 14); }
+      kerucut(x, z, warna) { K.kotak(x, y0, z, 0.22, 0.02, 0.22, warna); K.tabung(x, y0 + 0.02, z, 0.09, 0.015, 0.26, warna, 14); halang(x, z, 0.2, 0.2); }
     });
     if (lembar) Object.assign(T, root.GHOZALY.perabot({ K, layar, lembar, cermin, y0, halang, putar, campur: campurkan }));
     Object.assign(T, root.POS_SECURITY.perabot({ K, y0, halang }));
     return { T, benda };
   }
 
+  /** Alat gambar tanpa kursi dan meja yang bisa dipindah: di game bersama semuanya digambar web/pondok.js menurut letaknya di server. */
+  const tetap = T => { const t = Object.create(T); for (const n in PINDAH) t[n] = () => {}; return t; }, isiD = (D, T) => D.isi(hidup ? tetap(T) : T, hidup);
+  const rupaG = new Map();
+  /** Satu kursi atau meja, digambar di titik 0 menghadap +z; `arg` = sisa argumennya. Mengembalikan bentuknya dan ukuran alasnya. */
+  function rupa(nama, arg) {
+    const k = nama + JSON.stringify(arg); if (!rupaG.has(k)) {
+      const K = new Kumpul(), { T } = perabot(K, K, K, K, K, 0, K); T[nama](0, 0, ...arg); let w = 0, d = 0, h = 0; for (let i = 0; i < K.p.length; i += 3) { w = Math.max(w, Math.abs(K.p[i])); h = Math.max(h, K.p[i + 1]); d = Math.max(d, Math.abs(K.p[i + 2])); }
+      rupaG.set(k, { K, w: Math.round(w * 200) / 100, d: Math.round(d * 200) / 100, h, m: null });
+    }
+    return rupaG.get(k);
+  }
   // ---------- merakit satu gedung ----------
   function rakit(D) {
     const M = bahan(), y0 = D.lantai + 0.02, H = D.tinggi, G = new THREE.Group(); G.name = 'dalam';
     const bawah = new Kumpul(), kacaB = new Kumpul(), layar = new Kumpul(), teralis = new Kumpul(), cermin = new Kumpul(), papan = new Kumpul(), GZ = D.lt == null ? null : root.GHOZALY.gambar(THREE), lembarP = new Kumpul(), daun = [];
-    const { T, benda } = perabot(bawah, layar, teralis, cermin, papan, y0, GZ && lembarP); D.isi(T);
-    const naik = [], DD = D.warna || DINDING, KS = D.kusen || KUSEN, LS = D.lis || '#d8cbb0', PC = D.puncak || '#d9c9a8', gb = D.tempel || D.keramik || GZ ? root.gambarBersama(THREE) : null, lembarB = new Kumpul(), kerB = new Kumpul();
+    const { T, benda } = perabot(bawah, layar, teralis, cermin, papan, y0, GZ && lembarP); isiD(D, T);
+    const naik = [], bilah = [], DD = D.warna || DINDING, KS = D.kusen || KUSEN, LS = D.lis || '#d8cbb0', PC = D.puncak || '#d9c9a8', gb = D.tempel || D.keramik || GZ ? root.gambarBersama(THREE) : null, lembarB = new Kumpul(), kerB = new Kumpul();
     /** Batas bawah dan atas tiap jenis lubang dinding. */
     const LUBANG = { pintu: [0, 2.5], utama: [0, D.pintuTinggi || 2.5], mihrab: [0, 3.75], bilik: [0, 2.1], tinggi: [2.1, 2.65], besar: [POTONG, 3.1], jangkung: [POTONG, 4.2], kecil: [1.35, 2.5], khusus: [0, 2.05], tutup: [0, 2.5], ...root.POS_SECURITY.LUBANG };
     D.dinding.forEach(([x0, z0, x1, z1, lb, luar, krm, tgi], di) => {
@@ -497,7 +517,9 @@ root.buatRuangan = function (THREE, A) {
           kipas(x, y, z, a) {
             const s = Math.sin(a), c = Math.cos(a), P = (u, n) => [x + u * c + n * s, z - u * s + n * c]; let [px, pz] = P(0, 0.03); atas.kotak(px, y, pz, 0.12, 0.3, 0.06, '#eceeef', a); [px, pz] = P(0, 0.16); atas.kotak(px, y + 0.14, pz, 0.07, 0.07, 0.24, '#dfe3e6', a);
             [px, pz] = P(0, 0.36); atas.gumpal(px, y + 0.17, pz, 0.075, 0.075, 0.075, '#f4f5f6', 10, 6); for (let i = 0; i < 20; i++) { const t = i / 20 * Math.PI * 2, u = i / 20 * Math.PI * 2 + 0.31, r = 0.27, [ax, az] = P(Math.cos(t) * r, 0.33), [bx, bz] = P(Math.cos(u) * r, 0.33); atas.batang([ax, y + 0.17 + Math.sin(t) * r, az], [bx, y + 0.17 + Math.sin(u) * r, bz], 0.011, 0.011, '#f2f4f5', 5); if (i % 2) atas.batang([px, y + 0.17, pz], [ax, y + 0.17 + Math.sin(t) * r, az], 0.004, 0.004, '#cfd5d9', 4); }
-            for (let i = 0; i < 3; i++) { const t = i * 2.094 + 0.4, [qx, qz] = P(Math.cos(t) * 0.13, 0.3); atas.gumpal(qx, y + 0.17 + Math.sin(t) * 0.13, qz, 0.09, 0.09, 0.09 * 0.9, '#b9c6d0', 8, 4); }
+            // baling-balingnya terpisah supaya bisa berputar; ikut turun bersama dindingnya
+            const K = new Kumpul(), rumah = new THREE.Group(), bl = new THREE.Group(); for (let i = 0; i < 3; i++) { const t = i * 2.094 + 0.4; K.gumpal(Math.cos(t) * 0.13, Math.sin(t) * 0.13, 0, 0.1, 0.1, 0.02, i ? '#8fb3cf' : '#7ba4c4', 10, 5); }
+            const [qx, qz] = P(0, 0.3); K.jadi(M.padat, bl); rumah.add(bl); rumah.position.set(qx, y + 0.17 - y0 - POTONG, qz); rumah.rotation.y = a; g.add(rumah); bilah.push(bl);
           },
           pengeras(x, y, z, a) { atas.kotak(x, y, z, 0.3, 0.44, 0.24, '#26262a', a); const s = Math.sin(a), c = Math.cos(a); atas.kotak(x + s * 0.122, y + 0.03, z + c * 0.122, 0.25, 0.38, 0.01, '#3b3c42', a); } });
         lembar.jadi(D.bahanLembar ? D.bahanLembar(THREE) : gb.lembar, g); pola.jadi(gb.pola, g);
@@ -520,12 +542,12 @@ root.buatRuangan = function (THREE, A) {
     if (D.sekat) { const K = new Kumpul(), dn = new THREE.Group(), q = D.sekat; q.isi(perabot(K, K, K, K, K, 0, K).T); K.jadi(M.padat, dn, true); dn.position.set(q.x, y0, q.z); G.add(dn); daun.push({ g: dn, s: 0, jenis: q.jenis, x: q.x - 0.85, z: q.z, arah: -1.5 }); }
     // isi ruangan pribadi tidak diperlihatkan kepada pemain lain: ruangnya tampak sebagai kotak tertutup
     let tutup = null; if (D.rahasia) { const K = new Kumpul(), [x0, x1, z0, z1, h] = D.rahasia.kotak; K.kotak((x0 + x1) / 2, y0 + 0.02, (z0 + z1) / 2 - 0.04, x1 - x0 - 0.16, h, z1 - z0 - 0.12, '#d8ccb4', 0, '#cdbfa5'); tutup = K.jadi(M.padat, G, false); tutup.userData.jenis = D.rahasia.jenis; }
-    G.userData = { naik, pl, lantai, tanda, daun, tutup };
+    G.userData = { naik, pl, lantai, tanda, daun, tutup, bilah };
     return G;
   }
 
   // ---------- keadaan ----------
-  let di = null, ruang = null, waktu = 0, terbuka = 0, lt = 0, diingatkan = false, ditahan = false;   // lt = tingkat pemain: 0 lantai bawah, 1 lantai atas, 2 di tangga
+  let di = null, ruang = null, hidup = false, waktu = 0, terbuka = 0, lt = 0, diingatkan = false, ditahan = false;   // lt = tingkat pemain: 0 lantai bawah, 1 lantai atas, 2 di tangga
   /** Kelompok bagian luar menurut tandanya: dinding bawah, balok dan balkon, dinding atas, atap, lalu tiga bagian tangga. */
   const NAUNG = { muka: 0, tengah: 1, muka2: 2, atap: 3, tangga: 4, dindingtangga: 5, naiktangga: 6 }, bertingkat = () => A.L().buildings.find(b => { const D = denahOf(b); if (!D || !D.atas || terlarang(b)) return false; const q = lokal(b, A.player.x, A.player.z); return Math.abs(q.x) < D.w / 2 + 0.2 && Math.abs(q.z) < D.d / 2 + 0.12; });
   /** Boleh tidaknya peran pemain membuka ruangan pribadi itu ('mudir' atau 'ustadz'). */
@@ -539,6 +561,15 @@ root.buatRuangan = function (THREE, A) {
   const berdenah = () => A.L().buildings.filter(denahOf), bisa = () => berdenah().filter(b => !terlarang(b));
 
   const API = {
+    /** Di game bersama, benda yang bisa dipindah digambar menurut letaknya di server, jadi bagian dalam gedungnya dibuat ulang tanpa benda itu. */
+    /** Kursi atau meja berpindah: jalan kaki di dalam gedung itu dihitung ulang. */ segarJalur(id) { const D = denahOf(A.L().buildings.find(b => b.id === id)); if (D) for (const k of Object.keys(D)) if (k.startsWith('_H')) delete D[k]; },
+    hidupkan(v) { if (hidup === v) return; hidup = v; for (const b of berdenah()) { const D = denahOf(b), g = A.grup(b.id), U = g && g.userData; for (const k of Object.keys(D)) if (k.startsWith('_H')) delete D[k]; if (U && U.dalam) { U.dalam.children.forEach(c => { const m = c.userData.lantai.material; m.map.dispose(); m.dispose(); c.traverse(o => o.geometry && o.geometry.dispose()); }); U.dalam.removeFromParent(); U.dalam = null; } } },
+    /** Bentuk satu kursi atau meja yang bisa dipindah, dan ukuran alasnya (sumber server/alat/perabot.mjs juga). */ rupa(nama, arg) { const r = rupa(nama, arg), g = new THREE.Group(); if (!r.m) r.m = r.K.jadi(bahan().padat, g, true); else { const m = r.m.clone(); g.add(m); } return g; }, ukuran(nama, arg) { const { w, d, h } = rupa(nama, arg); return { w, d, h }; },
+    /** Baling-baling kipas dinding gedung itu, berurutan seperti di denahnya. */ kipas(id) { const g = A.grup(id), d = g && g.userData.dalam; return d ? d.children[0].userData.bilah : []; },
+    /** Semua panggilan perabot satu lantai, menurut urutannya: [nama, x, z, ...argumen]. Untuk alat/perabot.mjs dan pemeriksaan bagian yang tembus. */
+    rekam(D) { const d = []; D.isi(new Proxy({}, { get: (_, n) => (...a) => { d.push([n, ...a]); } }), false); return d; },
+    /** Bentuk dan penghalang satu panggilan perabot, untuk memeriksa bagian yang tembus. */
+    periksa(D, n, a) { const K = new Kumpul(), { T, benda } = perabot(K, K, K, K, K, 0, K); T[n](...a); return { p: K.p, benda }; }, pecahan,
     DENAH, /** Gedung yang ruangannya memuat titik itu, atau null. */ dalamDi(x, z) { const b = bisa().find(q => Math.abs(q.x - x) + Math.abs(q.z - z) < q.w + q.d && didalamDenah(denahOf(q), lokal(q, x, z), -0.05)); return b ? b.id : null; },
     get di() { return di; }, get ruang() { return ruang; }, /** Seberapa terbuka gedung di dekat pemain: 0 = tampak luar, 1 = ruangannya tampak penuh. */ get buka() { return terbuka; }, bisa: b => !!denahOf(b) && !terlarang(b),
     /** Gedung yang tertutup bagi pemain ini menjadi padat sesuai bentuk denahnya, terasnya juga. */
@@ -563,7 +594,7 @@ root.buatRuangan = function (THREE, A) {
     /** Penghalang jalan di dalam gedung, dalam koordinat gedung; r = jarak badan pemain dari benda itu. */
     halangan(b) {
       const D0 = denahOf(b), sx = b.w / D0.w, sz = b.d / D0.d, ke = (p, r, l) => ({ dx: p.x * sx, dz: p.z * sz, w: p.w * sx, d: p.d * sz, r, ...(l == null ? {} : { lt: l }), ...(p.khusus ? { khusus: p.khusus } : {}) });
-      const satu = D => { const K = new Kumpul(), { T, benda } = perabot(K, K, K, K, K, 0, D.lt == null ? null : K); D.isi(T); return pecahan(D).concat((D.halang || []).map(p => ({ ...p, luar: 1 }))).map(p => ke(p, p.r || (p.luar ? R_LUAR : R_DALAM), D.lt)).concat(benda.map(p => ke(p, R_ISI, D.lt))); };
+      const satu = D => { const K = new Kumpul(), { T, benda } = perabot(K, K, K, K, K, 0, D.lt == null ? null : K); isiD(D, T); return pecahan(D).concat((D.halang || []).map(p => ({ ...p, luar: 1 }))).map(p => ke(p, p.r || (p.luar ? R_LUAR : R_DALAM), D.lt)).concat(benda.map(p => ke(p, R_ISI, D.lt))); };
       return D0.atas ? satu(D0).concat(satu(D0.atas), D0.halangTangga.map(p => ke(p, p.r, 2))) : satu(D0);
     },
     /** Tingkat pemain sekarang: 0 lantai bawah (atau di luar), 1 lantai atas, 2 di tangga. */ get tingkat() { return lt; },
@@ -595,7 +626,7 @@ root.buatRuangan = function (THREE, A) {
     jalur(b, x, z, tuju) {
       const D = denahOf(b); if (!D) return null;
       const s = 0.2, tp = D.tepi || { x: 1.4, z0: 1.2, z1: 5.2 }, X0 = -D.w / 2 - tp.x, Z0 = -D.d / 2 - tp.z0, nx = Math.round((D.w + tp.x * 2) / s), nz = Math.round((D.d + tp.z0 + tp.z1) / s), N = nx * nz, q = lokal(b, A.player.x, A.player.z), nl = D.atas ? 3 : 1, l0 = D.atas ? lt : 0, l1 = D.atas ? tuju || 0 : 0;
-      const kunci = '_H' + ['mudir', 'ustadz'].filter(izin).join(), S = D[kunci] || (D[kunci] = { H: (h => Array.from({ length: nl }, (_, l) => h.filter(p => (p.lt || 0) === l && !(p.khusus && izin(p.khusus)))))(API.halangan({ ...b, w: D.w, d: D.d })), sel: new Int8Array(N * nl) });
+      const kunci = '_H' + ['mudir', 'ustadz'].filter(izin).join(), S = D[kunci] || (D[kunci] = { H: (h => (h = h.concat(((A.pindah && A.pindah(b.id)) || []).map(p => ({ dx: p.x, dz: p.z, w: p.w, d: p.d, r: R_ISI, lt: p.lt }))), Array.from({ length: nl }, (_, l) => h.filter(p => (p.lt || 0) === l && !(p.khusus && izin(p.khusus))))))(API.halangan({ ...b, w: D.w, d: D.d })), sel: new Int8Array(N * nl) });
       const kosong = (u, v, l) => (!D.atas || D.sah(l, u, v)) && S.H[l].every(h => Math.abs(u - h.dx) >= h.w / 2 + h.r + 0.03 || Math.abs(v - h.dz) >= h.d / 2 + h.r + 0.03), sel = S.sel, X = i => X0 + (i % N % nx) * s, Z = i => Z0 + Math.floor(i % N / nx) * s, L = i => Math.floor(i / N);
       const bebas = i => { if (!sel[i]) sel[i] = kosong(X(i), Z(i), L(i)) ? 1 : 2; return sel[i] === 1; };
       const petak = (u, v, l) => { // petak kosong terdekat dari titik itu

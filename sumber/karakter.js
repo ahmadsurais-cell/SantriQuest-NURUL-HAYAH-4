@@ -757,6 +757,21 @@ function poseGerak(nama, t) {
     P.ay = -.73; P.kakiL = [-1.5, 2.45, -.3]; P.kakiR = [-1.62, 2.4, -.3]; P.dada = [.05 + s(t * 1.6) * .015, 0, 0]; P.kepala = [.08 + s(t * .8) * .03, s(t * .5) * .1, 0]; for (const k of ['L', 'R']) P[k] = { t: [.19, 1.02 + napas, .27], k: [.8, -.2, -1], j: [-.2, -.2, 1], p: [0, -1, -.1], c: .15 };
   } else if (nama === 'motor') { // duduk di jok, tangan di setang
     P.ay = -.33; P.kakiL = [-1.12, 1.18, .12]; P.kakiR = [-1.12, 1.18, .12]; P.perut = [.12, 0, 0]; P.dada = [.18, 0, 0]; P.kepala = [-.2, 0, 0]; for (const k of ['L', 'R']) P[k] = { t: [.41, 1.443, .456], k: [.7, -1, -.2], j: [-.1, .1, 1], p: [0, -1, .1], c: .8 };
+  } else if (nama === 'mengaji') { // bersila sambil memegang Al-Qur'an yang terbuka di depan dada
+    P.ay = -.73; P.kakiL = [-1.5, 2.45, -.3]; P.kakiR = [-1.62, 2.4, -.3]; for (const k of ['L', 'R']) P[k] = { t: [.118, 1.245 + napas, .285], k: [.8, -1, -.2], j: [-.35, .35, .85], p: [-.25, .85, -.45], c: .22 }; P.kepala = [.3, s(t * .95) * .07, 0]; P.leher = [.1, 0, 0]; P.dada = [.05, 0, 0];
+  // ---- gerakan salat. `ruang: 1` = letak tangan dihitung dari lantai, bukan dari dada, supaya tepat di lutut dan di tempat sujud.
+  } else if (nama === 'takbir') { for (const k of ['L', 'R']) P[k] = { t: [.255, 1.6 + napas, .07], k: [.8, -1, -.25], j: [0, 1, .06], p: [0, .05, 1], c: .02 }; P.kepala = [.1, 0, 0];
+  } else if (nama === 'sedekap') { // tangan kanan di atas pergelangan kiri, di bawah dada dan di atas pusar
+    P.L = { t: [.05, 1.2 + napas, .185], k: [.9, -.5, -.35], j: [-1, .06, .1], p: [-.1, 0, -1], c: .2 }; P.R = { t: [.055, 1.225 + napas, .225], k: [.9, -.5, -.35], j: [-1, .02, .05], p: [-.1, 0, -1], c: .3 }; P.kepala = [.26, 0, 0]; P.leher = [.06, 0, 0];
+  } else if (nama === 'itidal') { for (const k of ['L', 'R']) P[k] = { t: [.27, .985 + napas, .02], k: [.3, 0, -1], j: [.04, -1, .06], p: [-1, 0, 0], c: .1 }; P.kepala = [.16, 0, 0];
+  } else if (nama === 'qunut') { for (const k of ['L', 'R']) P[k] = { t: [.07, 1.36 + napas, .27], k: [.8, -1, -.1], j: [-.08, .55, .85], p: [-.1, .85, -.5], c: .12 }; P.kepala = [.12, 0, 0];
+  } else if (nama === 'rukuk') { // punggung rata, kedua tangan memegang lutut
+    P.ruang = 1; P.pinggul = [1.02, 0, 0]; P.perut = [.2, 0, 0]; P.dada = [.3, 0, 0]; P.kakiL = P.kakiR = [-1.02, .02, .05]; P.leher = [-.1, 0, 0]; P.kepala = [-.12, 0, 0]; P.geser = -.12; for (const k of ['L', 'R']) P[k] = { t: [.13, .57, -.02], k: [.8, .2, -.6], j: [.02, -1, .16], p: [-.1, -.1, -1], c: .3 };
+  } else if (nama === 'sujud') { // dahi, kedua telapak tangan, lutut, dan ujung kaki di lantai
+    P.ruang = 1; P.ay = -.46; P.pinggul = [1.62, 0, 0]; P.perut = [.24, 0, 0]; P.dada = [.2, 0, 0]; P.kakiL = P.kakiR = [-1.78, 1.72, .06]; P.leher = [-.32, 0, 0]; P.kepala = [-.3, 0, 0]; P.jinjit = -.9; P.geser = -.2; for (const k of ['L', 'R']) P[k] = { t: [.235, .055, .44], k: [.9, .5, -.6], j: [0, -.06, 1], p: [0, -1, -.05], c: .02 };
+  } else if (nama === 'iftirasy' || nama === 'tawarruk' || nama === 'salamkanan' || nama === 'salamkiri') { // duduk di atas tumit, kedua tangan di atas paha
+    const w = nama !== 'iftirasy', a = nama === 'salamkanan' ? -1 : nama === 'salamkiri' ? 1 : 0; P.ruang = 1; P.ay = w ? -.72 : -.66; P.kakiL = [-1.5, 2.72, w ? -.12 : .1]; P.kakiR = [-1.5, 2.72, .1]; P.jinjit = -.7; P.geser = -.1; P.dada = [.03, 0, 0]; P.leher = [.06, a * .5, 0]; P.kepala = [.14 - Math.abs(a) * .1, a * .62, 0];
+    P.L = { t: [.13, w ? .36 : .42, .24], k: [.8, -.1, -.8], j: [0, -.12, 1], p: [0, -1, -.1], c: .08 }; P.R = { t: [.13, w ? .36 : .42, .24], k: [.8, -.1, -.8], j: [0, -.12, 1], p: [0, -1, -.1], c: nama === 'iftirasy' ? .08 : .75 };
   } else if (nama === 'membaca') {
     for (const k of ['L', 'R']) P[k] = { t: [.118, 1.245 + napas, .285], k: [.8, -1, -.2], j: [-.35, .35, .85], p: [-.25, .85, -.45], c: .22 }; P.kepala = [.3, s(t * .95) * .07, 0]; P.leher = [.1, 0, 0]; P.dada = [.05, 0, 0];
   }
@@ -813,26 +828,29 @@ function buatKarakter(jk, opsi, dari) {
     },
     segitiga() { let n = 0; for (const k in mesh) n += mesh[k].geometry.index.count / 3; return n; },
     /** Terapkan pose; halus = 1 langsung, lebih kecil = menyusul perlahan. */
-    pose(nama, t, halus) {
-      const P = poseGerak(nama, t); if ((nama === 'jalan' || nama === 'lari') && (f || o.bawahan === 'sarung' || o.model === 'gamis')) for (const n of ['kakiL', 'kakiR']) P[n] = o.model === 'gamis' && !f ? [P[n][0] * .46, P[n][1] * .22, P[n][2]] : [P[n][0] * .56, P[n][1] * (nama === 'lari' ? .28 : .6), P[n][2]]; // langkah lebih pendek bila memakai rok atau sarung
+    pose(nama, t, halus, bawa) {
+      const P = poseGerak(nama, t); if (bawa === 'peluk') { P.L = { t: [.06, 1.26, .2], k: [.9, -.7, -.2], j: [-.85, .45, .3], p: [-.1, .1, -1], c: .3 }; P.R = { t: [.03, 1.17, .23], k: [.9, -.6, -.3], j: [-.9, .3, .3], p: [-.1, .1, -1], c: .3 }; } else if (bawa === 'gotong') for (const k of ['L', 'R']) P[k] = { t: [.21, 1.06, .33], k: [.6, -.8, -.6], j: [-.1, .1, 1], p: [-.4, 1, 0], c: .45 }; if ((nama === 'jalan' || nama === 'lari') && (f || o.bawahan === 'sarung' || o.model === 'gamis')) for (const n of ['kakiL', 'kakiR']) P[n] = o.model === 'gamis' && !f ? [P[n][0] * .46, P[n][1] * .22, P[n][2]] : [P[n][0] * .56, P[n][1] * (nama === 'lari' ? .28 : .6), P[n][2]]; // langkah lebih pendek bila memakai rok atau sarung
       const b = rk.R.bones, h = halus == null ? 1 : halus, set = (n, q) => h >= 1 ? b[B[n]].quaternion.copy(q) : b[B[n]].quaternion.slerp(q, h);
-      b[B.pinggul].position.y = mix(b[B.pinggul].position.y, .98 + P.ay, h);
+      b[B.pinggul].position.y = mix(b[B.pinggul].position.y, .98 + P.ay, h); b[B.pinggul].position.z = mix(b[B.pinggul].position.z, P.geser || 0, h);
       const Q = {}; for (const n of ['pinggul', 'perut', 'dada', 'leher', 'kepala']) { Q[n] = e2q(...P[n]); set(n, Q[n]); }
-      for (const [s, n] of [[1, 'L'], [-1, 'R']]) { const k = P['kaki' + n]; set('paha' + n, e2q(k[0], 0, s * k[2])); set('lutut' + n, e2q(k[1], 0, 0)); set('kaki' + n, e2q(-k[0] * .55 - k[1] * .55, 0, -s * k[2])); }
+      for (const [s, n] of [[1, 'L'], [-1, 'R']]) { const k = P['kaki' + n]; set('paha' + n, e2q(k[0], 0, s * k[2])); set('lutut' + n, e2q(k[1], 0, 0)); set('kaki' + n, e2q(P.jinjit != null ? P.jinjit : -k[0] * .55 - k[1] * .55, 0, -s * k[2])); }
       // lengan: hitung siku dari letak tangan
-      const qd = Q.pinggul.clone().multiply(Q.perut).multiply(Q.dada), qi = qd.clone().invert(), D = new V3(0, 1.32, 0);
+      const qd = Q.pinggul.clone().multiply(Q.perut).multiply(Q.dada), qi = qd.clone().invert(), D = new V3(0, 1.32, 0), R0 = new THREE.Matrix4(), S1 = new V3(1, 1, 1);
+      if (P.ruang) { // rangka pinggul sampai dada pada pose ini, untuk memindahkan letak tangan dari ruang lantai ke ruang dada
+        R0.compose(new V3(0, .98 + P.ay, P.geser || 0), Q.pinggul, S1); for (const n of ['perut', 'dada']) R0.multiply(new THREE.Matrix4().compose(b[B[n]].position, Q[n], S1)); R0.invert();
+      }
       for (const [s, n] of [[1, 'L'], [-1, 'R']]) {
-        const A = P[n], v = a => new V3(a[0] * s, a[1], a[2]), bahu = new V3(s * rk.bahu, 1.53, -.005), tj = v(A.t), l1 = .29, l2 = .27;
-        const sel = tj.clone().sub(bahu); let d = clamp(sel.length(), .12, l1 + l2 - .004); const ar = sel.normalize(), ct = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), pole = v(A.k); pole.addScaledVector(ar, -pole.dot(ar)).normalize();
+        const A = P[n], v = a => new V3(a[0] * s, a[1], a[2]), bahu = new V3(s * rk.bahu, 1.53, -.005), tj = P.ruang ? v(A.t).applyMatrix4(R0).add(D) : v(A.t), l1 = .29, l2 = .27;
+        const sel = tj.clone().sub(bahu); let d = clamp(sel.length(), .12, l1 + l2 - .004); const ar = sel.normalize(), ct = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), pole = P.ruang ? v(A.k).applyQuaternion(qi) : v(A.k); pole.addScaledVector(ar, -pole.dot(ar)).normalize();
         const siku = ar.clone().multiplyScalar(ct * l1).addScaledVector(pole, Math.sqrt(Math.max(0, 1 - ct * ct)) * l1), a1 = siku.clone().normalize(), a2 = ar.clone().multiplyScalar(d).sub(siku).normalize(), bw = new V3(0, -1, 0);
         const w1 = new THREE.Quaternion().setFromUnitVectors(bw, a1), t2 = a2.clone().applyQuaternion(w1.clone().invert()), l = new THREE.Quaternion().setFromUnitVectors(bw, t2), w2 = w1.clone().multiply(l);
         set('lengan' + n, w1); set('siku' + n, l);
         // tangan: sumbu istirahat jari -y, telapak -x*s
-        const jr = v(A.j).normalize(), tp = v(A.p); tp.addScaledVector(jr, -tp.dot(jr)).normalize(); const X = tp.clone().multiplyScalar(-s), Y = jr.clone().negate(), Z = new V3().crossVectors(X, Y);
+        const jr = v(A.j).normalize(), tp = v(A.p); if (P.ruang) { jr.applyQuaternion(qi); tp.applyQuaternion(qi); } tp.addScaledVector(jr, -tp.dot(jr)).normalize(); const X = tp.clone().multiplyScalar(-s), Y = jr.clone().negate(), Z = new V3().crossVectors(X, Y);
         const wt = new THREE.Quaternion().setFromRotationMatrix(M.makeBasis(X, Y, Z)); set('tangan' + n, w2.clone().invert().multiply(wt)); set('jari' + n, e2q(0, 0, -s * A.c));
       }
-      if (nama === 'membaca' && !kitab) { kitabContoh = kitabContoh || buatKitab(); kitab = kitabContoh.clone(); b[B.dada].add(kitab); } // tokoh di dalam game memakai rangka salinan, jadi kitabnya baru dipasang saat dibaca
-      if (kitab) kitab.visible = nama === 'membaca';
+      if (/^(membaca|mengaji)$/.test(nama) && !kitab) { kitabContoh = kitabContoh || buatKitab(); kitab = kitabContoh.clone(); b[B.dada].add(kitab); } // tokoh di dalam game memakai rangka salinan, jadi kitabnya baru dipasang saat dibaca
+      if (kitab) kitab.visible = nama === 'membaca' || nama === 'mengaji';
     }
   };
   return K.bangun();

@@ -29,7 +29,7 @@ Tiga belas aturan ini berlaku di semua tempat dan untuk semua peran.
 9. **Hadiah dihitung server.** Aplikasi di HP hanya mengirim tindakan, bukan jumlah hadiah.
 10. **Aurat dan adab dijaga.** Mandi dan ganti pakaian terjadi di balik pintu tertutup sambil layar memudar.
 11. **Isi agama diperiksa Asatidz** sebelum tampil ke santri.
-12. **Data secukupnya.** Game tidak merekam suara atau foto (obrolan suara jarak dekat hanya diteruskan, tidak disimpan), dan tidak menanyakan alasan pemain tidak ikut shalat atau mengaji.
+12. **Data secukupnya.** Game tidak merekam suara atau foto (obrolan suara dan TOA hanya diteruskan, tidak disimpan). Satu-satunya pengecualian adalah pesan suara di Obrol yang direkam dan dikirim pemain sendiri: paling lama 15 detik, hanya diingat server paling lama satu jam, dan tidak pernah ditulis ke disk. Game juga tidak menanyakan alasan pemain tidak ikut shalat atau mengaji.
 13. **Tokoh nyata perlu izin.** Sebelum ada izin, tokoh memakai nama tugas, misalnya Penjaga Kedai atau Pembina OSPEN.
 
 ## Waktu dan Jeda Shalat
@@ -179,7 +179,7 @@ Pemain yang belum melepas alas kaki berhenti di garis dan mendapat pengingat, ta
 
 | Tempat | Alas kaki | Pakaian |
 | --- | --- | --- |
-| Masjid | Dilepas di tiga teras | Putra: koko atau kemeja dengan sarung, atau gamis. Putri: mukena atau gamis |
+| Masjid | Dilepas di tepi halaman depan dan samping (Batas Suci masjid mulai dari halaman, bukan pintu; permintaan Ahmad, 27 Desember 2026) | Putra: koko atau kemeja dengan sarung, atau gamis. Putri: mukena atau gamis |
 | Lab Komputer dan ruang lain di Gedung Multimedia | Dilepas di rak Aula Masuk | Seragam atau pakaian harian |
 | Ruang kelas sekolah | Dilepas di depan kelas | Seragam |
 | Ruang kelas diniyah | Dilepas di depan kelas | Sarung, gamis, atau tunik |
@@ -265,7 +265,7 @@ Masjid menjadi tempat menata perlengkapan dan berlatih shalat. Ruangannya sudah 
 ### Urutan masuk
 
 1. Berwudhu di Tempat Wudhu dengan memilih anggota wudhu secara berurutan. Tanda **Suci** menyala.
-2. Melepas alas kaki di teras dan memakai pakaian shalat.
+2. Melepas alas kaki di tepi halaman dan memakai pakaian shalat.
 3. Memilih tempat di saf, lalu menggelar sajadah.
 4. Berlatih shalat atau mengaji.
 5. Melipat sajadah dan mengembalikannya ke rak sebelum keluar.
@@ -282,7 +282,9 @@ Tanda Suci padam setelah tidur atau memakai kamar mandi, jadi pemain berwudhu la
 | Papan tulis beroda | Kajian | Didorong | Ruang shalat, kecuali di depan saf pertama | Tingkat 3 |
 | Kerucut | Tanda lantai basah atau batas | Dibawa | Seluruh masjid | Semua santri |
 
-Santri di bawah Tingkat 3 boleh memindahkan semuanya bila ditemani OSPEN atau Asatidz. Papan tulis dan kerucut sudah ada di ruangan game, tetapi belum bisa dipindah. Satir, road barrier, dan sajadah perlu dibuat dulu.
+Santri di bawah Tingkat 3 boleh memindahkan semuanya bila ditemani OSPEN atau Asatidz.
+
+Sejak 27 Desember 2026, atas permintaan Ahmad, isi masjid sudah bisa dipakai semua santri tanpa syarat Tingkat: empat satir, dua belas sajadah gulung, tiga road barrier kecil (kerucut), satu papan tulis, sapu, pel, delapan kipas, tiga Al-Qur'an, dan mikrofon TOA. Batas Tingkat 3 di tabel ini belum dipasang; menunggu keputusan pengelola.
 
 **Misi Siapkan Shalat Berjamaah:** Asatidz memilih susunan Shalat, Kajian, atau Ruang Kosong. Pemain menata benda sampai cocok dengan bayangan susunan itu.
 
@@ -301,11 +303,13 @@ Latihan terbuka di luar Jeda Shalat, untuk lima shalat fardhu dan shalat sunnah 
 - Selama latihan, obrolan mati dan pemain lain tidak bisa melintas di depan saf.
 - Siapa pun boleh memilih **Duduk Menyimak** tanpa menyebut alasan.
 - Urutan dan bacaan mengikuti madzhab Syafi’i, sama dengan kuis Fardhu Wudhu, dan diperiksa Asatidz.
-- Gerakan takbir, rukuk, i’tidal, sujud, duduk, dan salam belum ada di karakter, jadi perlu dibuat.
+- Gerakan takbir, sedekap, rukuk, i’tidal, qunut, sujud, duduk, dan salam sudah ada di karakter. Yang sudah jalan baru mode Belajar tanpa bacaan: pemain memilih salat, lalu menekan Lanjut untuk tiap gerakan. Bacaan dan artinya ditambahkan setelah diperiksa Asatidz.
 
 ## Mengaji dan Al-Qur’an
 
 Pemain mengambil mushaf dari lemari kitab, duduk, membaca di layar penuh, lalu mengembalikannya. Mengaji bisa dilakukan di Masjid, Gazebo, Ruang Kelas Diniyah, dan kamar.
+
+Sekarang baru di Masjid. Teksnya dari Qur’an Kemenag (asalnya dicatat di `web/mushaf/SUMBER.md`), dan **mati sampai Mudir menyalakannya**, setelah teksnya diperiksa pondok dan urusan tanda tashih dari Lajnah Pentashihan Mushaf Al-Qur’an jelas.
 
 1. Tanda Suci harus menyala dan pakaian pemain rapi.
 2. Pemain mengambil mushaf dengan tangan kanan, lalu duduk menghadap meja ngaji.

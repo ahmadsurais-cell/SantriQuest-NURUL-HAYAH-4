@@ -18,7 +18,10 @@
     "test:peramban": "node test-peramban/masuk.mjs && node test-peramban/kembali.mjs",
     "test:pondok": "node test-peramban/pondok.mjs",
     "test:motor": "node test-peramban/motor.mjs",
-    "test:suara": "node test-peramban/suara.mjs"
+    "test:suara": "node test-peramban/suara.mjs",
+    "test:masjid": "node test-peramban/masjid.mjs",
+    "test:ibadah": "node test-peramban/ibadah.mjs",
+    "test:perabot": "node test-peramban/perabot.mjs"
   },
   "devDependencies": {
     "jsdom": "^26.0.0",
