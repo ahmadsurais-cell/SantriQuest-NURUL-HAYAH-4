@@ -3,10 +3,13 @@
 Diperbarui 20 Desember 2026, pagi. Tata letak sama dengan versi 3; yang baru adalah editor, POV 360, dan perbaikan.
 
 ## Baru 27 Desember 2026: isi masjid, kursi dan meja, dan suara
-- Batas Suci masjid mulai dari tepi halaman depan dan samping, bukan dari pintu. Gedung lain tetap di pintunya.
+- Batas Suci masjid ada di depan pintunya, seperti gedung lain. Halamannya bebas dilewati bersandal.
 - Panel putih di masjid sekarang satir (pembatas saf) yang bisa dipindah. Papan tulisnya satu saja, sama bentuknya dengan yang di ruang serbaguna.
-- Sajadah bisa digulung, dipindahkan, dan digelar lagi lurus dengan saf. Road barrier kecil bisa dipindah, lantai bisa disapu dan dipel, dan kipas bisa dinyalakan satu per satu atau semuanya.
-- Al-Qur'an diambil dari lemari kitab, dibawa duduk, lalu dibuka di layar: 604 halaman, 114 surah, dan terjemah, dari Qur'an Kemenag. Teksnya mati sampai Mudir menyalakannya.
+- Sajadah panjang (satu lembar menutup dua saf) bisa digulung, diputar, dirapatkan, ditumpuk, dan digelar lagi lurus dengan saf.
+- Tangga di halaman masjid bisa dipindahkan, disandarkan ke tepi atap, lalu dipanjat sampai ke atap.
+- Alat marawis dan hadroh ada di belakang lemari kitab dan bisa dimainkan. Bentuk dan jumlahnya masih perkiraan.
+- Road barrier kecil bisa dipindah, lantai bisa disapu dan dipel, dan kipas bisa dinyalakan satu per satu atau semuanya.
+- Al-Qur'an diambil dari lemari kitab atau meja kecil, dibawa duduk, lalu dibuka di layar: 604 halaman, 114 surah, dan terjemah, dari Qur'an Kemenag. Teksnya mati sampai Mudir menyalakannya.
 - Latihan gerakan salat di atas sajadah, dari takbiratul ihram sampai salam, untuk lima salat wajib dan sunnah dua rakaat.
 - Mikrofon TOA di mimbar masjid, dan pesan suara di Obrol (paling lama 15 detik, hilang sesudah satu jam). Semua fitur suara mati sampai Mudir menyalakannya.
 - Semua kursi, bangku, sofa, dan meja bisa dipindah, kecuali komputer dan mejanya. Yang duduk ikut di tempat barunya. Asatidz dan Mudir bisa merapikannya kembali, dan pukul 03.00 semuanya kembali ke susunan resmi.

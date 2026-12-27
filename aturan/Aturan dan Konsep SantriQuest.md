@@ -137,8 +137,8 @@ Tombol Aksi muncul saat pemain berada dalam jarak 1,5 meter dari benda. Bila ada
 | --- | --- | --- | --- |
 | Dipakai di tempat | Komputer, keran, kasur, bangku, jemuran | Pakai, Selesai | Satu pemain untuk satu tempat |
 | Dikendarai | Motor | Naik, Turun | Santri dan OSPEN wajib mendapat izin guru dulu |
-| Dibawa | Sapu, ember, mushaf, kitab, nampan | Ambil, Kembalikan | Hanya satu benda di tangan; mushaf tidak bisa ditaruh di lantai |
-| Dipindahkan | Satir, road barrier, sajadah, papan tulis beroda, kursi | Angkat, Putar, Taruh | Hanya di dalam area miliknya |
+| Dibawa | Sapu, ember, mushaf, kitab, nampan | Ambil, Kembalikan | Hanya satu benda di tangan; mushaf hanya disimpan di lemari kitab atau meja kecil |
+| Dipindahkan | Satir, road barrier, sajadah, papan tulis beroda, kursi, tangga | Angkat, Putar, Taruh | Hanya di dalam area miliknya |
 | Disimpan | Baju, sandal, jajanan | Masukkan, Keluarkan | Tas berisi paling banyak 12 benda |
 
 ![Diagram: Benda selalu punya satu pemegang dan satu tempat sah (Perjalanan satu benda yang dipindahkan)](images/chart-c36a81900660b0fd.png)
@@ -284,7 +284,7 @@ Tanda Suci padam setelah tidur atau memakai kamar mandi, jadi pemain berwudhu la
 
 Santri di bawah Tingkat 3 boleh memindahkan semuanya bila ditemani OSPEN atau Asatidz.
 
-Sejak 27 Desember 2026, atas permintaan Ahmad, isi masjid sudah bisa dipakai semua santri tanpa syarat Tingkat: enam satir, 64 sajadah (12 digelar dan 52 digulung; jumlahnya pas menutup seluruh lantai ruang salat, 16 saf berisi empat lembar), tiga road barrier kecil (kerucut), satu papan tulis, sapu, pel, delapan kipas, tiga Al-Qur'an, dan mikrofon TOA. Batas Tingkat 3 di tabel ini belum dipasang; menunggu keputusan pengelola.
+Sejak 27 Desember 2026, atas permintaan Ahmad, isi masjid sudah bisa dipakai semua santri tanpa syarat Tingkat: enam satir, 32 sajadah panjang (8 digelar dan 24 digulung; satu lembar menutup dua saf, dan jumlahnya pas menutup seluruh lantai ruang salat), tiga road barrier kecil (kerucut), satu papan tulis, sapu, pel, delapan kipas, delapan Al-Qur'an (enam di lemari kitab, dua di meja kecil), alat marawis dan hadroh di belakang lemari, dan mikrofon TOA. Gulungan sajadah bisa diputar, dirapatkan, dan ditumpuk sampai tiga tingkat. Tangga di halaman bisa dipindahkan, disandarkan ke tepi atap, lalu dipanjat sampai ke atap masjid; turunnya lewat tangga itu juga. Batas Tingkat 3 di tabel ini belum dipasang; menunggu keputusan pengelola.
 
 **Misi Siapkan Shalat Berjamaah:** Asatidz memilih susunan Shalat, Kajian, atau Ruang Kosong. Pemain menata benda sampai cocok dengan bayangan susunan itu.
 
@@ -307,7 +307,7 @@ Latihan terbuka di luar Jeda Shalat, untuk lima shalat fardhu dan shalat sunnah 
 
 ## Mengaji dan Al-Qur’an
 
-Pemain mengambil mushaf dari lemari kitab, duduk, membaca di layar penuh, lalu mengembalikannya. Mengaji bisa dilakukan di Masjid, Gazebo, Ruang Kelas Diniyah, dan kamar.
+Pemain mengambil mushaf dari lemari kitab, duduk, membaca di layar penuh, lalu menyimpannya lagi di lemari atau di meja kecil. Mengaji bisa dilakukan di Masjid, Gazebo, Ruang Kelas Diniyah, dan kamar.
 
 Sekarang baru di Masjid. Teksnya dari Qur’an Kemenag (asalnya dicatat di `web/mushaf/SUMBER.md`), dan **mati sampai Mudir menyalakannya**, setelah teksnya diperiksa pondok dan urusan tanda tashih dari Lajnah Pentashihan Mushaf Al-Qur’an jelas.
 

@@ -25,8 +25,9 @@ export function tepiBatas(x, z, keluar = 0.45) {
 }
 
 // ---------- sajadah ----------
-/* Seluruh lantai ruang salat (19,8 x 19,8 m) terbagi menjadi 16 saf, masing-masing empat sajadah: 64 sajadah yang ukurannya sama. */
-export const LEBAR = 1.238, PANJANG = 4.95, SAF = Array.from({ length: 16 }, (_, i) => Math.round((-8.09 + i * LEBAR) * 1000) / 1000), LAJUR = [-7.425, -2.475, 2.475, 7.425];
+/* Seluruh lantai ruang salat (19,8 x 19,8 m) tertutup 32 sajadah yang ukurannya sama: delapan baris, masing-masing empat sajadah. Satu sajadah memuat dua saf,
+   jadi gulungannya sepanjang 2,48 m (permintaan Ahmad, 27-12-2026: gulungannya lebih panjang). */
+export const LEBAR = 2.476, PANJANG = 4.95, SAF = Array.from({ length: 8 }, (_, i) => Math.round((-7.471 + i * LEBAR) * 1000) / 1000), LAJUR = [-7.425, -2.475, 2.475, 7.425];
 /** Tempat kosong terdekat untuk menggelar sajadah: { x, z }, atau null bila tidak ada dalam jangkauan. `lain` = sajadah lain yang sedang digelar. */
 export function gelarSajadah(x, z, lain, jangkau = 3) {
   let h = null, jd = jangkau;
@@ -36,14 +37,11 @@ export function gelarSajadah(x, z, lain, jangkau = 3) {
   }
   return h;
 }
-const sajadah = [0, 2, 3].flatMap(i => LAJUR.map(x => [x, SAF[i]])).map(([x, z], i) => ({ id: `sajadah-${i + 1}`, x, z, s: 'gelar' }));
-/* Sisanya digulung dan ditumpuk rapi di dekat dinding: delapan tumpukan, empat berisi tujuh gulungan (4 + 3) dan empat berisi enam (3 + 2 + 1).
-   `y` = tinggi gulungan dari lantai, `bawah` = gulungan yang menopangnya: yang di bawah baru bisa diambil setelah yang di atasnya diambil. */
-export const GULUNG = { w: 0.28, d: LEBAR }, TUMPUKAN = [[1, 8.05, 4], [1, 9.4, 4], [-1, 4.95, 4], [-1, 6.3, 4], [1, -3.1, 3], [1, -1.75, 3], [-1, -3.1, 3], [-1, -1.75, 3]];
-for (const [s, z, n] of TUMPUKAN) {
-  let bawah = null;
-  for (let t = 0; t < (n === 4 ? 2 : 3); t++) { const baris = []; for (let i = 0; i < n - t; i++) { const id = `sajadah-${sajadah.length + 1}`; baris.push(id); sajadah.push({ id, x: Math.round(s * (9.74 - 0.14 * t - 0.28 * i) * 1000) / 1000, z, s: 'gulung', ...(t && { y: Math.round(0.2425 * t * 1000) / 1000, bawah: [bawah[i], bawah[i + 1]] }) }); } bawah = baris; }
-}
+const sajadah = [0, 1].flatMap(i => LAJUR.map(x => [x, SAF[i]])).map(([x, z], i) => ({ id: `sajadah-${i + 1}`, x, z, s: 'gelar' }));
+/* Sisanya digulung dan ditumpuk rapi di dekat dinding: empat tumpukan, masing-masing enam gulungan (3 + 2 + 1).
+   `y` = tinggi gulungan dari lantai: yang di bawah baru bisa diambil setelah yang di atasnya diambil (web/gulungan.js). */
+export const TUMPUKAN = [[1, 8.725], [-1, 5.625], [1, -2.425], [-1, -2.425]];
+for (const [s, z] of TUMPUKAN) for (let t = 0; t < 3; t++) for (let i = 0; i < 3 - t; i++) sajadah.push({ id: `sajadah-${sajadah.length + 1}`, x: Math.round(s * (9.74 - 0.14 * t - 0.28 * i) * 1000) / 1000, z, s: 'gulung', ...(t && { y: Math.round(0.2425 * t * 1e4) / 1e4 }) });
 
 // ---------- latihan salat ----------
 /** Macam salat dan jumlah rakaatnya. Urutannya menurut madzhab Syafi'i; bacaan lengkapnya menunggu diperiksa Asatidz. */
@@ -58,6 +56,13 @@ export function gerakanSalat(jenis) {
   L.push(['Salam ke kanan', 'salamkanan', n], ['Salam ke kiri', 'salamkiri', n]); return L;
 }
 
+// ---------- Al-Qur'an ----------
+/* Al-Qur'an punya tempat sendiri dan tidak pernah berada di lantai (permintaan Ahmad, 27-12-2026): rak tengah lemari kitab (6 tempat, berdiri, sampulnya ke depan)
+   dan meja kecil di belakangnya (4 tempat, rebah). Tempat ditulis 'rak:0' sampai 'rak:5' dan 'meja:0' sampai 'meja:3'. Mejanya bisa dipindah; Al-Qur'an di atasnya ikut. */
+export const MEJA_QURAN = 'p-masjid-mejaKecil-1', TEMPAT_QURAN = { rak: 6, meja: 4 };
+export const tempatQuran = s => { const [j, i] = String(s).split(':'), n = +i; if (!Object.hasOwn(TEMPAT_QURAN, j) || !(Number.isInteger(n) && n >= 0 && n < TEMPAT_QURAN[j])) return null; return j === 'rak' ? { x: Math.round((-1.895 + n * 0.19) * 1000) / 1000, z: -9.36, a: 0, y: 1.43 } : { induk: MEJA_QURAN, u: Math.round((-0.3 + n * 0.2) * 10) / 10, v: 0, y: 0.545 }; };
+const MUSHAF = ['rak:0', 'rak:1', 'rak:2', 'rak:3', 'rak:4', 'rak:5', 'meja:1', 'meja:2'];
+
 const benda = [
   // Satir: panjangnya mengikuti yang tampak di video. `w` dan `d` = ukuran alasnya, dipakai untuk menghalangi jalan dan memeriksa tempatnya.
   ...[[-4.6, 9.2, PI, 4.4], [4.9, 9, PI, 2.9], [8.2, 6, -PI / 2, 2.6], [8.9, -5.6, -PI / 2, 2.4], [-4.4, 6.4, PI, 4.4], [4.4, 6.4, PI, 4.4]].map(([x, z, a, p], i) => ({ id: `satir-${i + 1}`, jenis: 'pindah', rupa: 'satir', nama: 'Satir', area: 'masjid', berat: 1, guna: ['lapsatir'], w: p, d: 0.84, x, z, a })),
@@ -67,7 +72,7 @@ const benda = [
   ...[-8.9, -8.6].map((x, i) => ({ id: `sapu-m${i + 1}`, jenis: 'bawa', alat: 'sapu', nama: 'Sapu dan pengki', x, z: 10.75, a: 0 })),
   ...[-8.25, -7.95].map((x, i) => ({ id: `pel-m${i + 1}`, jenis: 'bawa', alat: 'pel', nama: 'Pel', x, z: 10.75, a: 0 })),
   { id: 'tong-m', jenis: 'tong', nama: 'Tempat sampah', x: -7.5, z: 10.75, a: 0 },
-  ...[0, 1, 2].map(i => ({ id: `mushaf-${i + 1}`, jenis: 'mushaf', rupa: 'mushaf', nama: "Al-Qur'an", x: -1.72 + i * 0.3, z: -9.35, a: 0, r: 0.35 })),
+  ...MUSHAF.map((s, i) => ({ id: `mushaf-${i + 1}`, jenis: 'mushaf', rupa: 'mushaf', nama: "Al-Qur'an", s, r: 0.3 })),
   { id: 'toa', jenis: 'toa', nama: 'Mikrofon TOA', x: 1.4, z: -9.3, a: 0, r: 0.4 },
   // Kipas dinding: urutannya sama dengan yang digambar sumber/ruangan.js
   ...[[-2.27, -8.35], [2.27, -8.35], ...[-9.6, 9.6].flatMap(x => [-6.55, 3.4, 9].map(z => [x, z]))].map(([x, z], i) => ({ id: `kipas-${i + 1}`, jenis: 'kipas', nama: 'Kipas dinding', x, z, a: 0, r: 0.25 }))

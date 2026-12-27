@@ -1290,6 +1290,7 @@ function rebuildColliders() {
 }
 const R = 0.55;
 function collide(p) {
+  if (p === player && ruangan.tingkat === 3) { if (kait.batasAtap) kait.batasAtap(p); return; }   // di atas atap masjid: tidak jatuh dari tepinya
   const lt = p === player ? ruangan.tingkat : 0;   // di lantai atas dan di tangga hanya penghalang tingkat itu yang berlaku
   for (const c of colliders) {
     if ((c.lt || 0) !== lt || (c.khusus && bolehMasuk(c.khusus))) continue;
@@ -1584,9 +1585,9 @@ function naikMotor(K, mx, mz, mag, dt) {
 function lewatPintu() { const n = ruangan.tangga(); if (n) { jalani(ruangan.lewatTangga(n)); return; } const p = ruangan.pintu(); if (p && p.masuk && kait.sebelumMasuk && !kait.sebelumMasuk(p.b)) return; if (p) { jalani(ruangan.lewat(p.b, p.masuk)); lewatT = pov === 'mata' ? 8 : 0; } }
 /** Satu langkah untuk bagian dalam gedung: membuka dan menutup mengikuti langkah pemain, dinding yang turun, tombol pintu, dan nama ruangan. */
 function bingkaiRuangan(dt) {
-  ruangan.bingkai(dt, mode === 'follow' && !editing, mode === 'follow' && pov === 'mata', camPos);
+  ruangan.bingkai(dt, mode === 'follow' && !editing && ruangan.tingkat !== 3, mode === 'follow' && pov === 'mata', camPos);
   if (Math.abs(ruangan.buka - bukaLalu) > 0.004 || (ruangan.buka !== bukaLalu && (ruangan.buka === 0 || ruangan.buka === 1))) { bukaLalu = ruangan.buka; kotakBayang(); applyLight(); }
-  groundPlane.constant = ruangan.di ? -0.02 - ruangan.tinggi(player.x, player.z, ruangan.tingkat) : 0;
+  groundPlane.constant = ruangan.di || ruangan.tingkat === 3 ? -0.02 - ruangan.tinggi(player.x, player.z, ruangan.tingkat) : 0;
   if (lewatT > 0) { lewatT -= dt; if (!player.target || pov !== 'mata') lewatT = 0; else { let da = player.dir + Math.PI - camYaw; da = Math.atan2(Math.sin(da), Math.cos(da)); camYaw += da * (1 - Math.exp(-dt * 5)); } }
   sorotKegiatan(dt);
   gambarAksi();
@@ -1600,7 +1601,7 @@ function sorotKegiatan(dt) {
 }
 /** Tombol pintu dan tangga. Nama gedungnya cukup di keterangan tombol. */
 function aksiPintu() {
-  const p = mode === 'follow' && !editing ? ruangan.pintu() : null, n = p && ruangan.tangga(); if (!p) return null;
+  const p = mode === 'follow' && !editing && ruangan.tingkat !== 3 && !kait.panjat ? ruangan.pintu() : null, n = p && ruangan.tangga(); if (!p) return null;
   const t = n ? (n.naik ? 'Naik ke lantai 2' : 'Turun ke lantai 1') : p.masuk ? (kait.labelMasuk && kait.labelMasuk(p.b)) || 'Masuk' : 'Keluar gedung';
   // Di dalam gedung, Keluar baru menjadi tombol besar di dekat pintunya; di tempat lain cukup sebagai pilihan kecil.
   const dekat = n || p.masuk || ruangan.pintuSemua(p.b.id).some(q => Math.hypot(q.x - player.x, q.z - player.z) < 2.4);
@@ -1627,7 +1628,7 @@ function gambarAksi() {
   const t = !u ? '' : buka ? 'Tutup' : u.utama ? u.utama[0] : u.nama || 'Aksi', tanda = [t, u && u.redup ? 1 : 0, u && u.judul, buka && buka.ket, ...lain.map(x => x[0])].join('|');
   aksiKini = !u ? null : buka ? () => { daftarAksi = null; if (buka.tutup) buka.tutup(); } : u.utama ? u.utama[1] : () => { daftarAksi = u.kunci; };
   pilihanLain = lain; if (tanda === tandaAksi) return; tandaAksi = tanda;
-  e.hidden = !u; if (u) { e.textContent = t; e.title = (u.judul || t) + ' (F)'; e.classList.toggle('sedang', t.length > 6 && t.length <= 13); e.classList.toggle('panjang', t.length > 13); e.classList.toggle('redup', !!u.redup); }
+  e.hidden = !u; if (u) { e.textContent = t; e.title = (u.judul || t) + ' (F)'; const pj = t.length > 13 || /[^\s-]{9}/.test(t); e.classList.toggle('sedang', t.length > 6 && !pj); e.classList.toggle('panjang', pj); e.classList.toggle('redup', !!u.redup); }
   L2.textContent = ''; L2.hidden = !lain.length; if (buka && buka.ket) L2.append(el('small', { text: buka.ket }));
   lain.slice(0, 5).forEach(([n], i) => L2.append(el('button', { type: 'button', text: n, onclick: () => { const f = pilihanLain[i]; if (buka && buka.tutup) buka.tutup(); daftarAksi = null; if (f) f[1](); gambarAksi(); } })));
 }
@@ -2625,7 +2626,7 @@ function tick() {
   }
   if (layarTerbuka()) mx = mz = 0;   // jendela atau Menu terbuka: tokoh diam
   if (kait.duduk && (mx || mz)) kait.bangun();
-  if (kait.duduk || kait.sibuk) { mx = mz = 0; player.target = null; }
+  if (kait.duduk || kait.sibuk || kait.panjat) { mx = mz = 0; player.target = null; }
   const mag = Math.min(1, Math.hypot(mx, mz));
   if (kait.kendara) naikMotor(kait.kendara, mx, mz, mag, dt);
   else if (mag > 0.05) {
@@ -2643,10 +2644,10 @@ function tick() {
     let da = want - player.dir; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
     player.dir += da * Math.min(1, dt * 12);
     player.walk += dt * (6 + 6 * mag); player.speed = mag;
-  } else { player.speed *= 0.8; berlari = false; if (kait.duduk) { player.x = kait.duduk.x; player.z = kait.duduk.z; player.dir = kait.duduk.a; } else { collide(player); ruangan.langkah(); } }
+  } else { player.speed *= 0.8; berlari = false; if (kait.panjat) { player.x = kait.panjat.x; player.z = kait.panjat.z; player.dir = kait.panjat.a; } else if (kait.duduk) { player.x = kait.duduk.x; player.z = kait.duduk.z; player.dir = kait.duduk.a; } else { collide(player); ruangan.langkah(); } }
   bingkaiRuangan(dt); penunjuk(dt);
   ruangan.langkah();
-  lantaiY += (ruangan.tinggi(player.x, player.z, ruangan.tingkat) - lantaiY) * (1 - Math.exp(-dt * 18));
+  if (kait.panjat) lantaiY = kait.panjat.y; else lantaiY += (ruangan.tinggi(player.x, player.z, ruangan.tingkat) - lantaiY) * (1 - Math.exp(-dt * 18));
   if (charObj) {
     charObj.position.set(player.x, lantaiY, player.z);
     charObj.rotation.set(0, player.dir, kait.kendara ? -kait.kendara.miring : 0);
@@ -2710,7 +2711,7 @@ window.SQ = Object.freeze({
   // Untuk bangun.js: isi peta di layar sebagai teks, menyimpannya di perangkat, dan apakah peta ini dimuat dari simpanan.
   /** Tinggi lantai di satu titik (teras dan ruangan gedung lebih tinggi dari tanah), dan gedung yang sedang dimasuki pemain. */
   kait, get berlari() { return berlari; }, dalamDi: (x, z) => ruangan.dalamDi(x, z), pintuSemua: id => ruangan.pintuSemua(id), jarakGedung(id) { const b = L.buildings.find(q => q.id === id); return b ? distToBuilding(b, player.x, player.z) : Infinity; },
-  tinggi: (x, z, l) => ruangan.tinggi(x, z, l), get tingkat() { return ruangan.tingkat; }, get didalam() { return ruangan.di; }, get ruang() { return ruangan.ruang; }, lewatPintu,
+  tinggi: (x, z, l) => ruangan.tinggi(x, z, l), get tingkat() { return ruangan.tingkat; }, aturAtap(v) { ruangan.atap = !!v; player.target = null; rute = []; }, get didalam() { return ruangan.di; }, get ruang() { return ruangan.ruang; }, lewatPintu,
   /** Menggeser satu titik { x, z } keluar dari semua yang menghalangi jalan; untuk uji bagian yang tembus. */ geser(p) { collide(p); return p; },
   segarkanHalang: rebuildColliders, hidupkan(v) { ruangan.hidupkan(v); rebuildColliders(); }, kipas: id => ruangan.kipas(id), rupa: (n, arg) => ruangan.rupa(n, arg), segarJalur: id => ruangan.segarJalur(id), asetGrup: id => bGroups[id], jarakAset(id, x, z) { const b = L.buildings.find(q => q.id === id); return b ? distToBuilding(b, x, z) : Infinity; }, layarTerbuka, bukaMenu, lepasTuju() { tuju = null; }, /** Gedung itu bisa dimasuki pemain ini (gedung tanpa ruangan dianggap bisa didatangi). */ bolehKe(id) { const b = L.buildings.find(q => q.id === id); return !!b && (!ruangan.pintuSemua(id).length || ruangan.bisa(b)); }, /** Titik-titik jalan kaki di dalam gedung ke satu titik denah, atau null. */ jalur(id, x, z, l) { const b = L.buildings.find(q => q.id === id); return b ? ruangan.jalur(b, x, z, l) : null; },
   snapshot, save, get hasSaved() { return hasSaved; },

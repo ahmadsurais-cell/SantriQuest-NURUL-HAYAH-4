@@ -755,6 +755,12 @@ function poseGerak(nama, t) {
     const a = s(t * 8); P.dada = [.2, 0, 0]; P.kepala = [.32, s(t * .9) * .08, 0]; P.L = { t: [.13, 1.13, .3], k: [.7, -.6, -.6], j: [-.5, 0, .9], p: [0, .9, -.2], c: .25 }; P.R = { t: [.03 + a * .022, 1.2, .33], k: [.9, -.6, -.4], j: [-.3, -.5, .8], p: [-.7, -.5, 0], c: .7 };
   } else if (nama === 'lesehan') { // duduk bersila di lantai
     P.ay = -.73; P.kakiL = [-1.5, 2.45, -.3]; P.kakiR = [-1.62, 2.4, -.3]; P.dada = [.05 + s(t * 1.6) * .015, 0, 0]; P.kepala = [.08 + s(t * .8) * .03, s(t * .5) * .1, 0]; for (const k of ['L', 'R']) P[k] = { t: [.19, 1.02 + napas, .27], k: [.8, -.2, -1], j: [-.2, -.2, 1], p: [0, -1, -.1], c: .15 };
+  } else if (nama === 'panjat') { // menaiki tangga aluminium: tangan dan kaki bergantian
+    const a = s(t * 5.2); P.dada = [.1, a * .05, 0]; P.kepala = [-.22, 0, 0]; P.kakiL = [-.72 - a * .5, .95 + a * .55, .06]; P.kakiR = [-.72 + a * .5, .95 - a * .55, .06];
+    P.L = { t: [.17, 1.5 - a * .17, .3], k: [.8, -.8, -.3], j: [-.1, 1, .4], p: [0, 0, 1], c: .75 }; P.R = { t: [.17, 1.5 + a * .17, .3], k: [.8, -.8, -.3], j: [-.1, 1, .4], p: [0, 0, 1], c: .75 };
+  } else if (nama === 'rebana') { // bersila, tangan kiri memegang rebana dan tangan kanan menabuhnya: satu pukulan panjang, dua pendek
+    const u = (t * .9) % 1, k = [0, .5, .75].reduce((m, b) => Math.max(m, 1 - Math.min(1, Math.abs(u - b - .06) / .09)), 0); P.ay = -.73; P.kakiL = [-1.5, 2.45, -.3]; P.kakiR = [-1.62, 2.4, -.3]; P.dada = [.06, s(t * 2.8) * .04, s(t * 2.8) * .03]; P.kepala = [.1, 0, s(t * 2.8) * .06];
+    P.L = { t: [.16, 1.2 + napas, .24], k: [.8, -.8, -.4], j: [-.6, .5, .5], p: [-.3, .3, -1], c: .5 }; P.R = { t: [.13 - k * .07, 1.27 + napas, .3 + k * .05 - .03], k: [.9, -.7, -.3], j: [-.7, .25, .6], p: [-.35, -.3, 1], c: .12 };
   } else if (nama === 'motor') { // duduk di jok, tangan di setang
     P.ay = -.33; P.kakiL = [-1.12, 1.18, .12]; P.kakiR = [-1.12, 1.18, .12]; P.perut = [.12, 0, 0]; P.dada = [.18, 0, 0]; P.kepala = [-.2, 0, 0]; for (const k of ['L', 'R']) P[k] = { t: [.41, 1.443, .456], k: [.7, -1, -.2], j: [-.1, .1, 1], p: [0, -1, .1], c: .8 };
   } else if (nama === 'mengaji') { // bersila sambil memegang Al-Qur'an yang terbuka di depan dada

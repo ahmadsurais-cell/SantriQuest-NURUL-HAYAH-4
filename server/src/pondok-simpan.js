@@ -13,6 +13,7 @@ export function simpanPondok(raw) {
     CREATE INDEX IF NOT EXISTS izin_hari ON izin (hari);`);
   // keadaan benda, misalnya sajadah yang sedang digulung; kolomnya ditambahkan pada basis data lama
   if (!raw.prepare('PRAGMA table_info(letak_benda)').all().some(k => k.name === 's')) raw.exec('ALTER TABLE letak_benda ADD COLUMN s TEXT');
+  if (!raw.prepare('PRAGMA table_info(letak_benda)').all().some(k => k.name === 'y')) raw.exec('ALTER TABLE letak_benda ADD COLUMN y REAL');   // tinggi gulungan sajadah di tumpukannya
   const q = {
     status: raw.prepare('SELECT data FROM pondok WHERE player_id = ?'),
     simpan: raw.prepare('INSERT INTO pondok (player_id, data, at) SELECT id, ?, ? FROM players WHERE id = ? ON CONFLICT (player_id) DO UPDATE SET data = excluded.data, at = excluded.at'),
@@ -20,7 +21,7 @@ export function simpanPondok(raw) {
     tambah: raw.prepare('INSERT INTO kegiatan (player_id, hari, jenis, n) VALUES (?, ?, ?, 1) ON CONFLICT (player_id, hari, jenis) DO UPDATE SET n = n + 1'),
     pangkas: raw.prepare('DELETE FROM kegiatan WHERE hari > 0 AND hari < ?'),
     letak: raw.prepare('SELECT l.*, p.name AS oleh FROM letak_benda l LEFT JOIN players p ON p.id = l.player_id WHERE l.dunia = ?'),
-    taruh: raw.prepare('INSERT INTO letak_benda (dunia, benda, x, z, a, player_id, hari, at, s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (dunia, benda) DO UPDATE SET x = excluded.x, z = excluded.z, a = excluded.a, player_id = excluded.player_id, hari = excluded.hari, at = excluded.at, s = excluded.s'),
+    taruh: raw.prepare('INSERT INTO letak_benda (dunia, benda, x, z, a, player_id, hari, at, s, y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (dunia, benda) DO UPDATE SET x = excluded.x, z = excluded.z, a = excluded.a, player_id = excluded.player_id, hari = excluded.hari, at = excluded.at, s = excluded.s, y = excluded.y'),
     angkat: raw.prepare('DELETE FROM letak_benda WHERE dunia = ? AND benda = ?'),
     izinBaru: raw.prepare('INSERT INTO izin (player_id, dunia, alasan, hari, at, status) VALUES (?, ?, ?, ?, ?, ?) RETURNING no'),
     izinUbah: raw.prepare('UPDATE izin SET status = ?, sampai = ?, oleh_id = ?, jawab_at = ? WHERE no = ?'),
@@ -34,7 +35,7 @@ export function simpanPondok(raw) {
     hitung: (id, hari, jenis) => q.hitung.get(id, hari, jenis)?.n ?? 0,
     tambah(id, hari, jenis) { q.pangkas.run(hari - 60); q.tambah.run(id, hari, jenis); },
     letak: w => q.letak.all(w),
-    simpanLetak(w, l) { q.taruh.run(w, l.benda, l.x, l.z, l.a, l.pemain, l.hari, l.at, l.s ?? null); },
+    simpanLetak(w, l) { q.taruh.run(w, l.benda, l.x, l.z, l.a, l.pemain, l.hari, l.at, l.s ?? null, l.y || null); },
     hapusLetak(w, ids) { for (const b of ids) q.angkat.run(w, b); },
     izinBaru(i) { q.izinPangkas.run(i.hari - 90); return q.izinBaru.get(i.pemain, i.dunia, i.alasan, i.hari, i.at, i.status).no; },
     izinUbah(no, u) { q.izinUbah.run(u.status, u.sampai ?? null, u.olehId ?? null, u.jawabAt ?? null, no); },

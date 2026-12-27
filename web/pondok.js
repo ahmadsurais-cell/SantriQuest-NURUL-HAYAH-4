@@ -77,28 +77,39 @@
     if (karpetM) return karpetM; const c = document.createElement('canvas'), q = 200; c.width = 104; c.height = 248; const g = c.getContext('2d'), t = 34; g.fillStyle = '#0e5a40'; g.fillRect(0, 0, 104, 248); g.fillStyle = 'rgba(150,200,160,.55)';
     for (let j = 0, v = 50; v < 208; v += 18, j++) for (let x = (j % 2) * 17 + 8; x < 104; x += 34.67) g.fillRect(x, v, 5, 5);
     for (const v of [0, 248 - t]) { g.fillStyle = '#14201b'; g.fillRect(0, v, 104, t); g.fillStyle = '#d8cda8'; g.fillRect(0, v + 3, 104, 3); g.fillRect(0, v + t - 6, 104, 3); for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(13 + i * 26, v + t / 2 + (i % 2 ? 3 : -3), 9, 4, i % 2 ? 0.7 : -0.7, 0, 7); g.fill(); } }
-    const m = new THREE.CanvasTexture(c); m.wrapS = THREE.RepeatWrapping; m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 4; return (karpetM = new THREE.MeshLambertMaterial({ map: m }));
+    const m = new THREE.CanvasTexture(c); m.wrapS = m.wrapT = THREE.RepeatWrapping; m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 4; return (karpetM = new THREE.MeshLambertMaterial({ map: m }));
   }
-  let gulungG = null; const gulungM = new THREE.MeshLambertMaterial({ vertexColors: true });
+  let gulungG = null, lenturG = null; const gulungM = new THREE.MeshLambertMaterial({ vertexColors: true });
   /** Semua bagian gulungan dilebur menjadi satu bentuk, supaya puluhan gulungan tetap ringan digambar HP. */
   function lebur(g) {
     const P = [], N = [], C = []; g.updateMatrixWorld(true);
     for (const m of g.children) { m.updateMatrix(); const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); q.applyMatrix4(m.matrix); P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); const c = m.material.color; for (let i = 0; i < q.attributes.position.count; i++) C.push(c.r, c.g, c.b); }
     const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); h.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); h.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return h;
   }
-  const SJ = 1.238;   // lebar sajadah, sama dengan server/src/masjid.js
+  const TG = window.SQTangga, GL = window.SQGulungan, SJ = GL.L, LENGKUNG = 0.3;   // panjang gulungan = lebar sajadahnya, dua saf (server/src/masjid.js, web/gulungan.js); LENGKUNG = turunnya ujung gulungan yang dibawa
+  /** Badan gulungan berpenampang satu; `ruas` = banyaknya ruas memanjang, supaya bisa melentur. */
+  function badanGulungan(o, ruas = 1) {
+    const r = new THREE.Group(), e = SJ / 2; pasang(r, ruas > 1 ? new THREE.CylinderGeometry(1, 1, 1, 16, ruas) : bulatG, '#0e5a40', 0, 0, 0, 1, SJ, 1, o).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) { pasang(r, bulatG, '#14201b', 0, 0, s * (e - 0.079), 1.012, 0.16, 1.012, o).rotation.x = Math.PI / 2; for (const [k, c] of [[0.8, '#e6dcc0'], [0.5, '#0e5a40'], [0.2, '#e6dcc0']]) pasang(r, bulatG, c, 0, 0, s * (e + 0.002), k, 0.006 + (1 - k) * 0.03, k, o).rotation.x = Math.PI / 2; }
+    return r;
+  }
+  /** Gulungan yang sedang dibawa: kedua ujungnya melentur ke bawah seperti karpet sungguhan. */
+  function bentukLentur() {
+    if (lenturG) return lenturG; const h = lebur(badanGulungan(0, 14)), p = h.attributes.position, d = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) d[i * 3 + 1] = -LENGKUNG / GL.R * (p.getZ(i) / (SJ / 2)) ** 2;
+    h.morphAttributes.position = [new THREE.Float32BufferAttribute(d, 3)]; h.morphTargetsRelative = true; return (lenturG = h);
+  }
   function gambarSajadah(g, b, o) {
-    const n = Math.max(4, Math.round(b.p / 0.13)), geo = new THREE.PlaneGeometry(b.p, SJ, n, 1), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * b.p / 0.52);
-    const l = new THREE.Mesh(geo, bahanKarpet()); l.rotation.x = -Math.PI / 2; l.position.y = 0.022; l.receiveShadow = true; let r = new THREE.Group(); const t = pasang(r, bulatG, '#0e5a40', 0, 0, 0, 1, SJ, 1, o); t.rotation.x = Math.PI / 2;
+    const n = Math.max(4, Math.round(b.p / 0.13)), geo = new THREE.PlaneGeometry(b.p, SJ, n, 1), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * b.p / 0.52, uv.getY(i) * 2);
+    const l = new THREE.Mesh(geo, bahanKarpet()); l.rotation.x = -Math.PI / 2; l.position.y = 0.022; l.receiveShadow = true; let r = badanGulungan(o);
     for (const z of [-0.54, 0.54]) pasang(r, bulatG, '#14201b', 0, 0, z, 1.012, 0.16, 1.012, o).rotation.x = Math.PI / 2; for (const z of [-0.621, 0.621]) for (const [k, c] of [[0.8, '#e6dcc0'], [0.5, '#0e5a40'], [0.2, '#e6dcc0']]) pasang(r, bulatG, c, 0, 0, z, k, 0.006 + (1 - k) * 0.03, k, o).rotation.x = Math.PI / 2;
-    if (!o) { r = new THREE.Mesh(gulungG ||= lebur(r), gulungM); r.castShadow = r.receiveShadow = true; }
+    if (!o) { r = new THREE.Mesh(gulungG ||= lebur(r), gulungM); r.name = 'gulungan'; r.castShadow = r.receiveShadow = true; }
     g.add(l, r); g.userData.karpet = { l, r, n, p: b.p }; bentangkan(g, o || b.s === 'gulung' ? 0 : 1, -1);
   }
   /** f = bagian yang terbentang (0 sampai 1), s = ujung yang menjadi pangkalnya (-1 kiri, 1 kanan). Gulungannya mengecil selama digelar. */
   function bentangkan(g, f, s) { const { l, r, n, p } = g.userData.karpet, k = Math.round(n * f), j = 0.05 + 0.09 * Math.sqrt(1 - f); l.visible = f > 0; l.geometry.setDrawRange(s < 0 ? 0 : (n - k) * 6, k * 6); r.visible = f < 1; r.scale.set(j, j, 1); r.position.set(f > 0 ? s * p / 2 - s * p * f : 0, j, 0); }
   /** Bentuk satu benda; `o` = kebeningannya, untuk bayangan tempat menaruh. */
   function buat(b, o) {
-    const n = rupaOf(b); if (!(b.arg || b.rupa === 'satir')) { const g = new THREE.Group(); BENTUK[n](g, o, b); return g; }
+    const n = rupaOf(b); if (!(b.arg || b.rupa === 'satir')) { const g = new THREE.Group(); if (n === 'mushaf') g.name = 'quran'; BENTUK[n](g, o, b); return g; }
     const g = S.rupa(n, b.arg || [0, b.w, b.w > 4 ? 3 : b.w > 2.5 ? 2 : 1]); g.traverse(m => { if (!m.isMesh) return; if (o) m.material = new THREE.MeshLambertMaterial({ color: '#2fbf6b', transparent: true, opacity: o, depthWrite: false }); else { m.castShadow = true; m.receiveShadow = true; } }); return g;
   }
   const rupaOf = b => b.rupa || b.alat || (BENTUK[b.jenis] ? b.jenis : null);
@@ -111,13 +122,27 @@
     if (id != null && b.jenis !== 'duduk') {
       if (!t) { b.obj.visible = false; return; }
       if (b.jenis === 'mushaf') { if (b.obj.parent !== t) t.add(b.obj); b.obj.visible = sikap.get(id) !== 'mengaji'; b.obj.position.set(0.015, 0.9, 0.205); b.obj.rotation.set(Math.PI / 2 - 0.12, 0, 0.1); b.siap = true; return; }
-      if (b.jenis === 'sajadah') { if (b.obj.parent !== t) t.add(b.obj); b.obj.visible = true; bentangkan(b.obj, 0, -1); b.obj.position.set(0, 0.66, 0.36); b.obj.rotation.set(0, Math.PI / 2, 0); b.siap = true; return; }
+      if (b.jenis === 'sajadah') { if (b.obj.parent !== t) t.add(b.obj); b.obj.visible = true; bentangkan(b.obj, 0, -1); b.arah = arahBawa(b, t); b.siap = true; return; }
       if (b.obj.parent !== t) t.add(b.obj); b.obj.visible = true;
       if (b.alat) { b.obj.position.set(-0.27, 0.04, 0.1); b.obj.rotation.set(0.1, 0, 0.05); } else { b.obj.position.set(0, b.rupa === 'papan' ? 0.03 : 0.42, b.rupa === 'papan' ? 0.62 : 0.5); b.obj.rotation.set(0, 0, 0); }
-    } else { if (b.obj.parent !== G) G.add(b.obj); b.obj.position.set(b.x, tinggi(b) + (b.y || 0), b.z); b.obj.rotation.set(0, b.a, 0); if (b.jenis === 'sajadah' && !b.gulir) bentangkan(b.obj, b.s === 'gulung' ? 0 : 1, -1); }
+    } else if (b.meja && benda.get(b.meja)?.obj) { const m = benda.get(b.meja).obj; if (b.obj.parent !== m) m.add(b.obj); b.obj.visible = true; b.obj.position.set(b.u, b.y, b.v); b.obj.rotation.set(0, 0, 0);   // Al-Qur'an di meja kecil ikut mejanya
+    } else { if (b.obj.parent !== G) G.add(b.obj); b.obj.position.set(b.x, tinggi(b) + (b.y || 0), b.z); b.obj.rotation.set(0, b.a, 0); if (b.jenis === 'mushaf') { b.obj.rotation.order = 'YXZ'; b.obj.rotation.x = Math.PI / 2 - 0.12; } if (b.jenis === 'sajadah' && !b.gulir) bentangkan(b.obj, b.s === 'gulung' ? 0 : 1, -1); }
     b.siap = true;
   }
   /** Sajadah berganti antara digulung dan digelar: gulungannya berjalan dari pangkal ke ujung. */
+  /** Gulungan dibawa melintang di depan badan, dan berputar menyamping bila ujungnya akan menembus dinding atau perabot. */
+  function arahBawa(b, t) {
+    const lama = b.arah || 0, halang = [...benda.values()].filter(o => bertikar(o) && o.g === b.g && !pegang.has(o.id)), D = gedung.get(b.g).denah.halang, R = rotG(b.g), kena = y => { const h = t.rotation.y, a = h + y, x = t.position.x + Math.sin(a) * 0.36, z = t.position.z + Math.cos(a) * 0.36, k = { ...keDenah(b.g, x, z), a: a + Math.PI / 2 + R, w: 0.3, d: SJ }; return D.some(q => !q[4] && bertindih(k, { x: q[0], z: q[1], w: q[2], d: q[3], a: 0 })) || halang.some(o => bertindih(k, { ...keDenah(b.g, o.x, o.z), a: o.a + R, w: o.w, d: o.d })); };
+    for (const y of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, Math.PI / 2, -Math.PI / 2].sort((m, n) => (m ? Math.abs(m) + (m * lama < 0 ? 0.9 : 0) : 0) - (n ? Math.abs(n) + (n * lama < 0 ? 0.9 : 0) : 0))) if (!kena(y)) return y; return lama;
+  }
+  /** Lenturan gulungan yang dibawa, dan ayunan kecilnya saat diangkat, dibawa berjalan, lalu ditaruh. */
+  function lenturkan(b, t, dt) {
+    const r = b.obj.userData.karpet.r, bawa = pegang.has(b.id) && b.obj.parent !== G; if (!b.len) { if (!bawa) return; b.len = { k: 0, v: 0, y: b.arah || 0, x: 0, z: 0, at: 0 }; }
+    if (r.geometry !== bentukLentur()) { r.geometry = lenturG; r.updateMorphTargets(); } const E = b.len; let mau = 0;
+    if (bawa) { const o = b.obj.parent.position, laju = Math.min(1, Math.hypot(o.x - E.x, o.z - E.z) / Math.max(dt, 0.004) / 2.4); E.x = o.x; E.z = o.z; mau = 1 + 0.32 * Math.sin(t / 95) * laju; E.at = t; E.y += ((b.arah || 0) - E.y) * Math.min(1, dt * 9); b.obj.position.set(Math.sin(E.y) * 0.36, 0.72, Math.cos(E.y) * 0.36); b.obj.rotation.set(0, E.y + Math.PI / 2, 0); }
+    E.v += ((mau - E.k) * 130 - E.v * 11) * dt; E.k += E.v * dt; r.morphTargetInfluences[0] = E.k; if (!bawa) { b.obj.position.y = tinggi(b) + (b.y || 0) + Math.max(0, E.k) * LENGKUNG; if (t - E.at > 900 || b.gulir) lurus(b); }
+  }
+  function lurus(b) { b.len = null; b.arah = 0; const r = b.obj.userData.karpet.r; r.geometry = gulungG; r.updateMorphTargets(); if (!b.gulir && !pegang.has(b.id)) letakkan(b); }
   function gulirkan(b, dari) { if (!b.obj || dari.s === b.s) return; if (b.obj.parent !== G) { G.add(b.obj); b.obj.rotation.set(0, b.a, 0); b.obj.visible = true; } const g = b.s === 'gelar' ? b : dari, r = b.s === 'gelar' ? dari : b, D = keDenah(b.g, r.x, r.z).x - keDenah(b.g, g.x, g.z).x; b.gulir = { at: performance.now(), buka: b.s === 'gelar', sisi: D < 0 ? -1 : 1, x: g.x, z: g.z }; }
   function gulirLanjut(b, t) { const G1 = b.gulir, u = Math.min(1, (t - G1.at) / 1100), f = u * u * (3 - 2 * u); if (pegang.has(b.id) || u >= 1) { b.gulir = null; letakkan(b); return; } b.obj.position.set(G1.x, tinggi(b), G1.z); bentangkan(b.obj, G1.buka ? f : 1 - f, G1.sisi); }
   /** Kursi, meja, dan satir yang sedang dibawa ada di depan pembawanya, dan tertahan di depan dinding: tidak pernah menembusnya. */
@@ -142,17 +167,18 @@
     if (b.aset) return halangLuar(b, { x, z, a, w: b.w, d: b.d }); const D = gedung.get(b.g)?.denah, q = { ...keDenah(b.g, x, z), a: a + rotG(b.g), w: b.w, d: b.d }, lt = b.lt || 0; if (!D) return false;
     return D.halang.some(h => h[4] === lt && bertindih(q, { x: h[0], z: h[1], w: h[2], d: h[3], a: 0 })) || lainnya(b).some(o => bertindih(q, { ...keDenah(b.g, o.x, o.z), a: o.a + rotG(b.g), w: o.w, d: o.d }));
   }
-  /** Gulungan sajadah di lantai, sebagai kotak yang menghalangi jalan dan perabot. */
-  const gulungan = (g, kecuali) => [...benda.values()].filter(o => o.jenis === 'sajadah' && o.s === 'gulung' && !o.y && o.g === g && o !== kecuali && !pegang.has(o.id)).map(o => ({ x: o.x, z: o.z, a: o.a, w: 0.28, d: SJ }));
+  /** Gulungan sajadah yang tidak sedang dibawa; `gulungan` = yang di lantai saja, sebagai kotak yang menghalangi jalan dan perabot. */
+  const semuaGulungan = (g, kecuali) => [...benda.values()].filter(o => o.jenis === 'sajadah' && o.s === 'gulung' && o.g === g && o !== kecuali && !pegang.has(o.id)), denahGulungan = (g, kecuali) => semuaGulungan(g, kecuali).map(o => ({ ...keDenah(g, o.x, o.z), a: o.a + rotG(g), y: o.y || 0 }));
+  const gulungan = g => semuaGulungan(g).filter(o => !o.y).map(GL.kotak);
   const lainnya = b => (b.aset || b.lt ? [] : gulungan(b.g)).concat([...benda.values()].filter(o => bertikar(o) && o !== b && o.g === b.g && !!o.aset === !!b.aset && (o.lt || 0) === (b.lt || 0) && !pegang.has(o.id)));
   const DATAR = new Set(['lapangan', 'area', 'pavingblok', 'jalanbatu', 'taman', 'kosong', 'parkir', 'sandal', 'motor']);
   const halangLuar = (b, q) => S.L.buildings.some(o => o.id !== b.aset && o.solid !== false && !DATAR.has(o.type) && !benda.has('p:' + o.id) && Math.hypot(o.x - q.x, o.z - q.z) < 40 && bertindih(q, { x: o.x, z: o.z, w: o.w, d: o.d, a: -(o.rot || 0) * DEG })) || lainnya(b).some(o => bertindih(q, o));
-  function bolehDitaruh(b, q) {   // q menurut denah gedungnya, atau titik peta untuk benda halaman
-    if (b.aset) return !halangLuar(b, q); const P = gedung.get(b.g), D = P.denah, lt = b.lt || 0, A = b.area && P.area[b.area], c = Math.cos(q.a), s = Math.sin(q.a);
+  function bolehDitaruh(b, q, lain = lainnya(b), A = b.area && gedung.get(b.g).area[b.area]) {   // q menurut denah gedungnya, atau titik peta untuk benda halaman
+    if (b.aset) return !halangLuar(b, q); const P = gedung.get(b.g), D = P.denah, lt = b.lt || 0, c = Math.cos(q.a), s = Math.sin(q.a);
     if (![[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].every(([u, v]) => { const t = { x: q.x + u * b.w / 2 * c + v * b.d / 2 * s, z: q.z - u * b.w / 2 * s + v * b.d / 2 * c }; return D.bentuk.some(k => dalam(k, t)); })) return false;
     if (A && !dalam(A.kotak, q)) return false; if ((D.khusus.find(r => r[4] === lt && dalam(r, q))?.[5] || null) !== (b.khusus || null)) return false;
     if (D.kosong.some(k => k[4] === lt && bertindih(q, kotakDari(k))) || (A && A.kosong.some(k => bertindih(q, kotakDari(k))))) return false;
-    return !D.halang.some(h => h[4] === lt && bertindih(q, { x: h[0], z: h[1], w: h[2], d: h[3], a: 0 })) && !lainnya(b).some(o => bertindih(q, { ...keDenah(b.g, o.x, o.z), a: o.a + rotG(b.g), w: o.w, d: o.d }));
+    return !D.halang.some(h => h[4] === lt && bertindih(q, { x: h[0], z: h[1], w: h[2], d: h[3], a: 0 })) && !lain.some(o => bertindih(q, { ...keDenah(b.g, o.x, o.z), a: o.a + rotG(b.g), w: o.w, d: o.d }));
   }
   // Layar komputer gelap sampai pemain yang duduk di depannya menyalakannya
   const layarG = new THREE.PlaneGeometry(0.54, 0.33), layarM = new THREE.MeshBasicMaterial({ color: '#0d1116' });
@@ -162,6 +188,28 @@
       const q = keDenah(b.g, ...(b.asal || [b.x, b.z])), p = lab ? kePeta(b.g, q.x + 0.06, q.z + 0.58 + 0.13 - 0.034) : kePeta(b.g, 9, 0.14 + 0.034), m = new THREE.Mesh(layarG, layarM); m.name = 'layar'; m.position.set(p.x, tinggi(b) + 0.95 + 0.16, p.z); m.rotation.y = -(bangunan(b.g).rot || 0) * DEG + (lab ? Math.PI : 0); m.visible = false; G.add(m); b.layar = m;
     }
   }
+  // ---------- tangga dan atap masjid: hitungannya di web/tangga.js, sama dengan server ----------
+  /** Tangga yang tersandar di tepi atap: { bawah, kaki, tepi, atas } menurut denah masjid, atau null. */
+  const sandaran = b => { if (!b.tangga || pegang.has(b.id) || !bangunan('masjid') || !gedung.has('masjid')) return null; return TG.tersandar({ ...keDenah('masjid', b.x, b.z), a: b.a + rotG('masjid') }); };
+  /** Tangga sorong: pendek saat dibawa atau berdiri di halaman, memanjang sampai melewati tepi atap saat tersandar. */
+  function panjangkan(o, v) {
+    let p = o.getObjectByName('panjang'); if (!p) { if (!v) return; p = new THREE.Group(); p.name = 'panjang'; const y = 6.5, z0 = TG.KAKI - TG.SANDAR, dz = (TG.KAKI - TG.PUNCAK) / TG.LIS, L = Math.hypot(y, y * dz), g = new THREE.Group(); g.position.z = z0; g.rotation.x = -Math.atan(dz); p.add(g);
+      for (const x of [-0.27, 0.27]) { pasang(g, bulatG, '#8d9094', x, L / 2, 0, 0.032, L, 0.032); pasang(g, bulatG, '#a6a9ad', x * 0.86, L * 0.3, 0.05, 0.026, L * 0.56, 0.026); } for (let i = 1; i < 20; i++) { const r = pasang(g, bulatG, '#b9bcc0', 0, i * L / 20, 0, 0.02, 0.54, 0.02); r.rotation.z = Math.PI / 2; } for (const x of [-0.27, 0.27]) kt(g, '#2b2d30', x, 0.03, 0, 0.09, 0.06, 0.09); o.add(p); }
+    if (p.visible === v && o.userData.panjang === v) return; o.userData.panjang = v; for (const c of o.children) c.visible = (c === p) === v;
+  }
+  /** Pemain yang sedang memanjat: letak, tinggi, dan arahnya pada saat ini. */
+  const panjatan = new Map();
+  function titikPanjat(P, t) {
+    const T = P.T, u = Math.min(1, (t - P.at) / P.lama), k = P.naik ? u : 1 - u, L = (a, b, f) => a + (b - a) * f, A = TG.tinggi(T.atas.x, T.atas.z), dasar = P.dasar; let j, y; const n = p => (p.x * T.n[0] + (p.z - 1.2) * T.n[1]);
+    if (k < 0.1) { j = L(n(T.bawah), TG.KAKI + 0.24, k / 0.1); y = dasar; } else if (k < 0.86) { const f = (k - 0.1) / 0.76; j = L(TG.KAKI + 0.24, TG.PUNCAK + 0.2, f); y = L(dasar, TG.LIS - 0.12, f); } else { const f = (k - 0.86) / 0.14; j = L(TG.PUNCAK + 0.2, n(T.atas), f); y = L(TG.LIS - 0.12, A, Math.min(1, f * 1.4)); }
+    const d = n(T.atas), q = kePeta('masjid', T.atas.x + T.n[0] * (j - d), T.atas.z + T.n[1] * (j - d)); return { x: q.x, z: q.z, y, a: T.a + Math.PI - rotG('masjid'), u };
+  }
+  kait.tinggiPanjat = id => { const P = panjatan.get(id); if (!P) return null; const q = titikPanjat(P, performance.now()); if (q.u >= 1) { if (performance.now() - P.at > P.lama + 500) panjatan.delete(id); } return q.y; };
+  kait.batasAtap = p => { if (!gedung.has('masjid') || !bangunan('masjid')) return; const q = keDenah('masjid', p.x, p.z), r = TG.batasi(q.x, q.z); if (Math.abs(r.x - q.x) + Math.abs(r.z - q.z) > 1e-6) { const k = kePeta('masjid', r.x, r.z); p.x = k.x; p.z = k.z; } };
+  function mulaiPanjat(m) { const b = benda.get(m.b), T = b && sandaran(b); if (!T) return; const k = kePeta('masjid', T.kaki.x, T.kaki.z); panjatan.set(m.id, { T, naik: m.naik, lama: m.lama, at: performance.now(), dasar: S.tinggi(k.x, k.z, 0) || 0 }); if (me && m.id === me.id) { if (!m.naik) S.aturAtap(false); kait.panjat = titikPanjat(panjatan.get(m.id), performance.now()); } }
+  function panjatLanjut(t) { if (!kait.panjat || !me) return; const P = panjatan.get(me.id); if (!P) { kait.panjat = null; return; } const q = titikPanjat(P, t); kait.panjat = q; if (q.u >= 1) { panjatan.delete(me.id); player.x = q.x; player.z = q.z; kait.panjat = null; if (P.naik) S.aturAtap(true); segera(); } }
+  /** Kembali ke tanah tanpa memanjat: tangganya ditarik, atau sambungannya terputus selagi di atas. */
+  function turunLangsung(x, z) { if (!kait.panjat && S.tingkat !== 3) return; if (me) panjatan.delete(me.id); kait.panjat = null; S.aturAtap(false); if (x != null) { player.x = x; player.z = z; } else { const q = keDenah('masjid', player.x, player.z), s = TG.sandar(q.x, q.z, 40), k = s && kePeta('masjid', s.x + s.n[0], s.z + s.n[1]); if (k) { player.x = k.x; player.z = k.z; } } }
   // Motor memakai gambar aslinya di peta; letaknya mengikuti server, atau menempel pada pengendaranya. Helm dipasang di tulang kepala selama berkendara.
   const helm = () => { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.SphereGeometry(0.185, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), W('#c4161c')); m.scale.set(1, 1.02, 1.1); m.castShadow = true; g.add(m); const k = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 6, Math.PI * 0.2, Math.PI * 0.6, Math.PI * 0.36, Math.PI * 0.2), W('#20262b', 0.8)); k.scale.set(1, 1.02, 1.1); g.add(k); return g; }, helmOf = new Map();
   function gambarMotor() {
@@ -169,8 +217,8 @@
     for (const b of benda.values()) {
       if (!(b.aset && b.jenis === 'pindah')) continue; const o = S.asetGrup(b.aset); if (!o) continue; const id = pegang.get(b.id), t = id == null ? null : tokohOf(id);
       if (sunting) { const r = S.L.buildings.find(q => q.id === b.aset); if (r) { o.position.x = r.x; o.position.z = r.z; o.rotation.y = -(r.rot || 0) * DEG; } continue; }
-      if (t) { b.bawa = didepan(b, t, me && id === me.id ? putar : 0, 0.35 + b.d / 2); o.position.set(b.bawa.x, (S.tinggi(b.bawa.x, b.bawa.z, 0) || 0) + 0.08, b.bawa.z); o.rotation.y = b.bawa.a; }
-      else { b.bawa = null; if (o.position.x !== b.x || o.position.z !== b.z || o.rotation.y !== b.a) { o.position.set(b.x, S.tinggi(b.x, b.z, 0) || 0, b.z); o.rotation.y = b.a; } }
+      if (t) { if (b.tangga) panjangkan(o, false); b.bawa = didepan(b, t, me && id === me.id ? putar : 0, 0.35 + b.d / 2); o.position.set(b.bawa.x, (S.tinggi(b.bawa.x, b.bawa.z, 0) || 0) + 0.08, b.bawa.z); o.rotation.y = b.bawa.a; }
+      else { b.bawa = null; if (b.tangga) panjangkan(o, !!sandaran(b)); if (o.position.x !== b.x || o.position.z !== b.z || o.rotation.y !== b.a) { o.position.set(b.x, S.tinggi(b.x, b.z, 0) || 0, b.z); o.rotation.y = b.a; } }
     }
     for (const b of benda.values()) {
       if (b.jenis !== 'motor') continue; const o = S.asetGrup(b.aset), id = pegang.get(b.id), t = id == null ? null : tokohOf(id); if (!o) continue;
@@ -213,23 +261,33 @@
   let bayang = null, bayangRupa = null, putar = 0;
   function gambarBayang(b) {
     const mau = b && (b.jenis === 'pindah' || b.jenis === 'sajadah') ? b.id : null; if (mau !== bayangRupa) { if (bayang) G.remove(bayang); bayang = mau ? (b.aset ? kotakBayang(b) : buat(b, 0.42)) : null; bayangRupa = mau; if (bayang) { bayang.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); } }); G.add(bayang); } }
-    if (!bayang) return null; if (bertikar(b)) return bayangTikar(b);
+    if (!bayang) return null; if (bertikar(b)) return bayangTikar(b); if (b.jenis === 'sajadah') return bayangGulungan(b);
     const g = b.g, P = gedung.get(g), s = aturan.garis || 0.5, m = 0.95, q = keDenah(g, player.x + Math.sin(player.dir) * m, player.z + Math.cos(player.dir) * m), x = Math.round(q.x / s) * s, z = Math.round(q.z / s) * s, p = kePeta(g, x, z), A = P.area[b.area];
     let boleh = dalam(A.kotak, { x, z }) && !A.kosong.some(k => dalam(k, { x, z }));
-    if (boleh && b.jenis === 'sajadah') { const k = { x, z, a: 0, w: 0.28, d: SJ }, R = rotG(g); boleh = ![...gulungan(g, b), ...[...benda.values()].filter(o => bertikar(o) && o.g === g && !pegang.has(o.id))].some(o => bertindih(k, { ...keDenah(g, o.x, o.z), a: o.a + R, w: o.w, d: o.d })); }
-    if (boleh && b.jenis !== 'sajadah') for (const o of benda.values()) if (o.jenis === b.jenis && !bertikar(o) && o.g === g && o !== b && !pegang.has(o.id)) { const u = keDenah(g, o.x, o.z); if (Math.hypot(u.x - x, u.z - z) < aturan.rapat) boleh = false; }
+    if (boleh) for (const o of benda.values()) if (o.jenis === b.jenis && !bertikar(o) && o.g === g && o !== b && !pegang.has(o.id)) { const u = keDenah(g, o.x, o.z); if (Math.hypot(u.x - x, u.z - z) < aturan.rapat) boleh = false; }
     if (boleh && kait.orang) for (const o of kait.orang.values()) if (!o.p?.bot && Math.hypot(o.x - p.x, o.z - p.z) < 0.45) boleh = false;
-    const h = b.jenis === 'sajadah' ? -rotG(g) : Math.round((player.dir + Math.PI + putar + (bangunan(g).rot || 0) * DEG) / (Math.PI / 4)) * (Math.PI / 4) - (bangunan(g).rot || 0) * DEG;
+    const h = Math.round((player.dir + Math.PI + putar + (bangunan(g).rot || 0) * DEG) / (Math.PI / 4)) * (Math.PI / 4) - (bangunan(g).rot || 0) * DEG;
     bayang.position.set(p.x, S.tinggi(p.x, p.z, 0) || 0, p.z); bayang.rotation.y = h; bayang.traverse(o => { if (o.isMesh) o.material.color.set(boleh ? '#2fbf6b' : '#e04a3f'); });
     return { x: p.x, z: p.z, h, boleh };
   }
-  const kotakBayang = b => { const g = new THREE.Group(); kt(g, '#2fbf6b', 0, 0.42, 0, b.w, 0.84, b.d, 0.42); return g; };
+  /** Bayangan gulungan: searah gulungan yang dibawa, merapat ke gulungan lain atau naik ke atasnya. Tempatnya dihitung web/gulungan.js, sama dengan server. */
+  let cari = null;
+  function bayangGulungan(b) {
+    const t = performance.now(), g = b.g, R = rotG(g);
+    if (!cari || cari.b !== b || t - cari.t > 80) {
+      const x0 = player.x + Math.sin(player.dir) * 0.8, z0 = player.z + Math.cos(player.dir) * 0.8, P = gedung.get(g), A0 = P.area[b.area], A = { ...A0, kotak: A0.kotak.map((v, i) => v + (i % 2 ? 0.4 : -0.4)) }, k = { ...b, w: 2 * GL.R, d: SJ }, lain = lainnya(b).filter(bertikar);
+      const orang = [player, ...(kait.orang ? [...kait.orang.values()].filter(o => !o.p?.bot) : [])].filter(o => Math.hypot(o.x - x0, o.z - z0) < 4).map(o => ({ ...keDenah(g, o.x, o.z), a: 0, w: 0.4, d: 0.4 })), q = { ...keDenah(g, x0, z0), a: player.dir + Math.PI / 2 + putar + R };
+      const h = GL.tempat(q, denahGulungan(g, b), n => bolehDitaruh(k, n, lain, A) && !orang.some(o => bertindih(n, o)), bertindih), p = h ? kePeta(g, h.x, h.z) : { x: x0, z: z0 }; cari = { b, t, x: p.x, z: p.z, y: h ? h.y : 0, h: (h ? h.a : q.a) - R, boleh: !!h };
+    }
+    const c = cari; bayang.position.set(c.x, (S.tinggi(c.x, c.z, 0) || 0) + c.y, c.z); bayang.rotation.y = c.h; bayang.traverse(o => { if (o.isMesh) o.material.color.set(c.boleh ? '#2fbf6b' : '#e04a3f'); }); return { x: c.x, z: c.z, h: c.h, boleh: c.boleh };
+  }
+  const kotakBayang = b => { const g = new THREE.Group(); if (b.tangga) { kt(g, '#2fbf6b', 0, 1.7, 0, b.w, 3.4, 0.08, 0.42).rotation.x = -0.26; panjangkan(g, true); g.getObjectByName('panjang').traverse(m => { if (m.isMesh) m.material = W('#2fbf6b', 0.42); }); return g; } kt(g, '#2fbf6b', 0, 0.42, 0, b.w, 0.84, b.d, 0.42); return g; };
   /** Bayangan kursi, meja, dan satir: melompat per 25 cm dan 45 derajat, hijau bila boleh ditaruh. */
   function bayangTikar(b) {
     const m = 0.42 + b.d / 2 + (putar % Math.PI ? Math.max(0, b.w - b.d) / 2 : 0), r = b.aset ? 0 : rotG(b.g), x0 = player.x + Math.sin(player.dir) * m, z0 = player.z + Math.cos(player.dir) * m, per = v => Math.round(v * 4) / 4, a = Math.round((player.dir + Math.PI + putar + r) / (Math.PI / 4)) * (Math.PI / 4);
-    const d = b.aset ? { x: x0, z: z0 } : keDenah(b.g, x0, z0), q = { x: per(d.x), z: per(d.z), a, w: b.w, d: b.d }, p = b.aset ? q : kePeta(b.g, q.x, q.z); let boleh = (S.tingkat || 0) === (b.lt || 0) && bolehDitaruh(b, q);
+    const d = b.aset ? { x: x0, z: z0 } : keDenah(b.g, x0, z0), q = { x: per(d.x), z: per(d.z), a, w: b.w, d: b.d }, s = b.tangga && gedung.has('masjid') && bangunan('masjid') && TG.sandar(...Object.values(keDenah('masjid', x0, z0))), ps = s && kePeta('masjid', s.x, s.z); if (ps) { q.x = ps.x; q.z = ps.z; q.a = s.a - rotG('masjid'); } const p = b.aset ? q : kePeta(b.g, q.x, q.z), av = q.a; let boleh = (S.tingkat || 0) === (b.lt || 0) && bolehDitaruh(b, q);
     if (boleh && kait.orang) for (const o of kait.orang.values()) if (!o.p?.bot && (o.l || 0) === (b.lt || 0) && Math.hypot(o.x - p.x, o.z - p.z) < 6 && bertindih({ x: p.x, z: p.z, a: a - r, w: b.w, d: b.d }, { x: o.x, z: o.z, a: 0, w: 0.4, d: 0.4 })) boleh = false;
-    bayang.position.set(p.x, S.tinggi(p.x, p.z, b.lt || 0) || 0, p.z); bayang.rotation.y = a - r; bayang.traverse(o => { if (o.isMesh) o.material.color.set(boleh ? '#2fbf6b' : '#e04a3f'); }); return { x: p.x, z: p.z, h: a - r, boleh };
+    bayang.position.set(p.x, S.tinggi(p.x, p.z, b.lt || 0) || 0, p.z); bayang.rotation.y = av - r; if (b.tangga) panjangkan(bayang, !!s); bayang.traverse(o => { if (o.isMesh) o.material.color.set(boleh ? '#2fbf6b' : '#e04a3f'); }); return { x: p.x, z: p.z, h: av - r, boleh };
   }
   // Sandal di depan pintu, satu pasang untuk tiap pemain yang sedang tanpa alas kaki di gedung itu
   const sandal = new Map();
@@ -312,7 +370,7 @@
   // ---------- aksi yang mungkin sekarang ----------
   const jarak = p => Math.hypot(p.x - player.x, p.z - player.z), DEKAT = () => aturan.jarak || 1.5;
   /** Jarak ke tepi benda, sama dengan hitungan server. */
-  const jarakBenda = b => { if (b.jenis === 'motor') { const dx = player.x - b.x, dz = player.z - b.z, s = Math.sin(b.a), c = Math.cos(b.a), u = Math.max(-0.7, Math.min(0.7, dx * s + dz * c)); return Math.max(0, Math.hypot(dx - s * u, dz - c * u) - 0.25); } const kk = b.jenis === 'sajadah' ? (b.s === 'gelar' ? [b.p / 2, 0.62, -b.a] : null) : b.w ? [b.w / 2, b.d / 2, -b.a] : b.induk && b.kotak ? [b.kotak[0], b.kotak[1], -b.a] : b.kotak; if (!kk) return Math.max(0, jarak(b) - (b.r || 0)); const [w, d, r] = kk, dx = player.x - b.x, dz = player.z - b.z, c = Math.cos(r), s = Math.sin(r); return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - w), Math.max(0, Math.abs(-dx * s + dz * c) - d)); };
+  const jarakBenda = b => { if (b.jenis === 'motor') { const dx = player.x - b.x, dz = player.z - b.z, s = Math.sin(b.a), c = Math.cos(b.a), u = Math.max(-0.7, Math.min(0.7, dx * s + dz * c)); return Math.max(0, Math.hypot(dx - s * u, dz - c * u) - 0.25); } const kk = b.jenis === 'sajadah' ? [b.s === 'gelar' ? b.p / 2 : GL.R, SJ / 2, -b.a] : b.w ? [b.w / 2, b.d / 2, -b.a] : b.induk && b.kotak ? [b.kotak[0], b.kotak[1], -b.a] : b.kotak; if (!kk) return Math.max(0, jarak(b) - (b.r || 0)); const [w, d, r] = kk, dx = player.x - b.x, dz = player.z - b.z, c = Math.cos(r), s = Math.sin(r); return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - w), Math.max(0, Math.abs(-dx * s + dz * c) - d)); };
   const bolehKhusus = b => !b.khusus || me.role === 'mudir' || (b.khusus === 'ustadz' && me.role === 'asatidz');
   let sasaran = null;   // tujuan yang diberi cincin emas
   const tamu = () => !!me && !me.can.includes('main');
@@ -320,13 +378,17 @@
   const diKomputer = b => { const p = b.asal && kePeta(b.g, ...b.asal); return !p || Math.hypot(p.x - b.x, p.z - b.z) < 0.6; };
   /** Daftar aksi: yang pertama untuk Tombol Aksi. `samping` tampil sebagai tombol kecil di atasnya; pilihan setara membuka daftar pendek. */
   function pilihan() {
-    sasaran = null; const h = punyaku(); if (!me || !status || sampai > performance.now() || S.mode !== 'follow') return null;
+    sasaran = null; const h = punyaku(); if (!me || !status || sampai > performance.now() || S.mode !== 'follow' || kait.panjat) return null;
+    if (S.tingkat === 3) { // di atas atap: turun lewat ujung tangga
+      let d = null, jd = 1e9; for (const b of benda.values()) { const T = b.tangga && sandaran(b); if (!T) continue; const p = kePeta('masjid', T.atas.x, T.atas.z), j = jarak(p); if (j < jd) { jd = j; d = p; } } sasaran = d && { ...d, lt: 3 };
+      return d && jd < DEKAT() + 0.4 ? { satu: ['Turun lewat tangga', () => kirim('turunatap')], pakai: 1 } : { samping: [], ket: 'Turunnya lewat tangga.', pakai: 1 };
+    }
     if (h && h.jenis === 'duduk') return { satu: ['Berdiri', () => kirim('selesai')], pakai: 1, samping: h.layar && diKomputer(h) ? [[nyala.has(h.id) ? 'Matikan komputer' : 'Nyalakan komputer', () => kirim('komputer')]] : [] };
     const pose = sikapku(); if (salat) return { satu: [salat.i + 1 < salat.n ? 'Lanjut' : 'Selesai', lanjutSalat], samping: [[otomatis ? 'Tanpa otomatis' : 'Otomatis', () => { otomatis = !otomatis; salatAt = performance.now(); segera(); }], ['Berhenti', () => kirim('berdiri')]], pakai: 1 };
-    if (h && h.jenis === 'mushaf') return pose === 'mengaji' ? { satu: ['Baca lagi', bukaMushaf], samping: [['Berdiri', () => kirim('berdiri')], ['Kembalikan', () => kirim('letakkan')]], pakai: 1 } : { satu: S.didalam === h.g ? ['Duduk dan baca', () => { bukaNanti = performance.now(); kirim('baca'); }] : null, samping: [['Kembalikan', () => kirim('letakkan')]], pakai: 1 };
+    if (h && h.jenis === 'mushaf') return pose === 'mengaji' ? { satu: ['Baca lagi', bukaMushaf], samping: [['Berdiri', () => kirim('berdiri')], ['Kembalikan', () => kirim('letakkan')]], pakai: 1 } : { satu: S.didalam === h.g ? ['Duduk dan baca', () => { bukaNanti = performance.now(); kirim('baca'); }] : null, samping: simpanQuran(h), pakai: 1 };
     if (h && h.jenis === 'toa') { sasaran = h; return { satu: ['Matikan TOA', () => kirim('letakkan')], pakai: 1 }; }
     if (pose && !h) return { satu: ['Berdiri', () => kirim('berdiri')], samping: tikarku() ? [['Latihan salat', () => bukaSalat(tikarku())]] : [], pakai: 1 };
-    if (h && (h.jenis === 'pindah' || h.jenis === 'sajadah')) { const p = gambarBayang(h); return { satu: ['Taruh', () => { const q = gambarBayang(h); if (q) kirim('taruh', { x: q.x, z: q.z, h: q.h }); }], samping: [...(h.jenis === 'sajadah' ? [['Gelar di sini', () => kirim('gelar', { b: h.id })]] : [['Putar', () => { putar += Math.PI / 4; }]]), ['Batal', () => kirim('letakkan')]], redup: p && !p.boleh, pakai: 1 }; }
+    if (h && (h.jenis === 'pindah' || h.jenis === 'sajadah')) { const p = gambarBayang(h); return { satu: ['Taruh', () => { const q = gambarBayang(h); if (q) kirim('taruh', { x: q.x, z: q.z, h: q.h }); }], samping: [...(h.jenis === 'sajadah' ? [['Gelar di sini', () => kirim('gelar', { b: h.id })]] : []), ['Putar', () => { putar += Math.PI / 4; cari = null; }], ['Batal', () => kirim('letakkan')]], redup: p && !p.boleh, pakai: 1 }; }
     if (h && h.alat) {
       const kata = h.alat === 'pel' ? 'pel' : 'sapu', Kata = h.alat === 'pel' ? 'Pel' : 'Sapu', samping = [[`Kembalikan ${kata}`, () => kirim('letakkan')]], g = gedung.get(h.g), q = keDenah(h.g, player.x, player.z);
       if (!tugas) { const r = Object.entries(g.ruang).find(([, r]) => dalam(r.kotak, q)); return { satu: r && S.didalam === h.g ? [`${Kata} ${r[1].nama}`, () => kirim('mulai', { ruang: r[0] })] : null, samping, pakai: 1 }; }
@@ -337,14 +399,20 @@
     if (h && h.jenis === 'motor') return { satu: ['Turun', () => { kirim('turun', { h: player.dir }); }], pakai: 1 };
     const kg = giatDekat(); if (kg) return kg;
     // Benda terdekat menjadi tombol utama, dan yang kedua (misalnya bangku di sebelah meja) menjadi pilihan kecil.
-    const L = []; for (const o of benda.values()) { if (o.jenis === 'tong' || tertindih(o) || (o.lt || 0) !== (S.tingkat || 0) || pegang.has(o.id) || (tamu() && o.jenis !== 'duduk') || !bolehKhusus(o) || !setempat(o) || (o.induk && pegang.has(o.induk)) || (o.perabot && berkursi.has(o.id)) || (o.jenis === 'toa' && !kait.toa?.())) continue; const n = jarakBenda(o) + (o.jenis === 'guna' ? 0.25 : o.jenis === 'sajadah' && o.s === 'gelar' ? 0.95 : 0); if (n < DEKAT()) L.push([n, o]); }
+    const L = []; for (const o of benda.values()) { if (o.jenis === 'tong' || tertindih(o) || (o.lt || 0) !== (S.tingkat || 0) || pegang.has(o.id) || (tamu() && o.jenis !== 'duduk') || !bolehKhusus(o) || !setempat(o) || (o.induk && pegang.has(o.induk)) || (o.meja && pegang.has(o.meja)) || (o.perabot && berkursi.has(o.id)) || (o.jenis === 'toa' && !kait.toa?.())) continue; const n = jarakBenda(o) + (o.jenis === 'guna' ? 0.25 : o.jenis === 'sajadah' && o.s === 'gelar' ? 0.95 : 0); if (n < DEKAT()) L.push([n, o]); }
     if (!L.length) return null; if (pilih && performance.now() - pilih.t > 6000) pilih = null; L.sort((a, b) => (pilih ? (b[1].id === pilih.id) - (a[1].id === pilih.id) : 0) || a[0] - b[0]); const buka = pilih && L[0][1].id === pilih.id, b = L[0][1], u = tawaran(b), dua = L.find(([, o]) => o !== b && o.nama !== b.nama), v0 = dua && tawaran(dua[1]), v = v0 && !(v0.satu && u.satu && v0.satu[0] === u.satu[0]) && (v0.satu || v0.daftar) ? v0 : null;
     if (buka) return { ...u, buka: true, tutup() { pilih = null; segera(); } };
     return v ? { ...u, samping: [...(u.samping || []), v.satu || [v.nama || dua[1].nama, () => { pilih = { id: dua[1].id, t: performance.now() }; segera(); }]] } : u;
   }
   let pilih = null;
+  /** Pilihan menyimpan Al-Qur'an: di lemari kitab atau di meja kecil bila sedang di dekatnya, atau kembali ke tempat semula. */
+  function simpanQuran(h) {
+    const L = [], meja = [...benda.values()].find(b => b.perabot && b.rupa === 'mejaKecil' && b.g === h.g), rak = kePeta(h.g, -1.42, -9.36);
+    if (Math.hypot(rak.x - player.x, rak.z - player.z) < DEKAT() + 0.5) L.push(['Simpan di lemari', () => kirim('simpanquran', { ke: 'rak' })]); if (meja && !pegang.has(meja.id) && jarakBenda(meja) < DEKAT()) L.push(['Taruh di meja', () => kirim('simpanquran', { ke: 'meja' })]);
+    return L.length ? L : [['Kembalikan', () => kirim('letakkan')]];
+  }
   /** Gulungan yang masih ditindih gulungan lain: yang di atasnya diambil dulu. */
-  const tertindih = b => b.jenis === 'sajadah' && b.s === 'gulung' && [...benda.values()].some(o => o.jenis === 'sajadah' && o.y > (b.y || 0) && o.g === b.g && Math.abs(o.y - (b.y || 0) - 0.243) < 0.05 && Math.hypot(o.x - b.x, o.z - b.z) < 0.2);
+  const tertindih = b => b.jenis === 'sajadah' && b.s === 'gulung' && GL.tertindih(b, semuaGulungan(b.g, b));
   /** Perabot yang punya tempat duduk: tombolnya ikut di tombol Duduk. */
   const berkursi = new Set();
   const GUNA = k => (aturan.guna && aturan.guna[k]) || k;
@@ -364,6 +432,7 @@
     if (b.jenis === 'mandi') return daftar('Kamar mandi', [['Mandi', () => kirim('mandi', { b: k })], ...guna]);
     if (b.jenis === 'motor') { const i = status.izin; if (caraMotor === 'izin' && !(i && i.status === 'setuju' && i.sampai > Date.now())) return i && i.status === 'menunggu' ? { satu: ['Izin menunggu', mintaIzin], redup: true } : { satu: ['Minta izin motor', mintaIzin] }; return caraMotor ? { satu: ['Naik motor', () => kirim('naik', { b: k })] } : {}; }
     if (b.jenis === 'guna') return daftar(b.nama, guna);
+    if (b.tangga) return daftar('Tangga', [sandaran(b) ? ['Naik ke atap', () => kirim('panjat', { b: k })] : ['Sandarkan ke atap masjid', () => kirim('sandarkan', { b: k })], ['Pindahkan tangga', angkat(b)]]);
     if (b.jenis === 'pindah') { const d = [[kataAngkat(b), angkat(b)], ...guna, ...rapi(b)]; return daftar(b.nama, d, oleh.get(k) && `Terakhir dipindah: ${oleh.get(k)}`); }
     return {};
   }
@@ -374,7 +443,7 @@
   const tikarku = () => { for (const b of benda.values()) if (b.jenis === 'sajadah' && b.s === 'gelar' && b.g === S.didalam && !pegang.has(b.id) && jarakBenda(b) < 0.3) return b; return null; };
   const arahKiblat = g => { const a = kePeta(g, 0, 0), b = kePeta(g, 0, -1); return Math.atan2(b.x - a.x, b.z - a.z); };
   /** Berjalan ke tempat berdiri di atas sajadah itu, menghadap kiblat, lalu memulai. */
-  function keTikar(b, lalu) { if (siap || kait.sibuk) return; const q = keDenah(b.g, player.x, player.z), c = keDenah(b.g, b.x, b.z), m = b.p / 2 - 0.45, x = kePeta(b.g, Math.max(c.x - m, Math.min(c.x + m, q.x)), Math.max(c.z + 0.34, -7.5)); siap = { b, x, lalu, sampai: performance.now() + 2600 }; player.target = x; }
+  function keTikar(b, lalu) { if (siap || kait.sibuk) return; const q = keDenah(b.g, player.x, player.z), c = keDenah(b.g, b.x, b.z), m = b.p / 2 - 0.45, saf = c.z + (q.z < c.z ? -SJ / 4 : SJ / 4), x = kePeta(b.g, Math.max(c.x - m, Math.min(c.x + m, q.x)), Math.max(saf + 0.34, -7.5)); siap = { b, x, lalu, sampai: performance.now() + 2600 }; player.target = x; }
   function bukaSalat(b) {
     const w = T('div'), d = T('div'); d.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px'; w.append(T('p', 'Pilih salat yang mau dilatih. Tokohmu bergerak dari takbiratul ihram sampai salam, satu gerakan setiap kamu menekan Lanjut.', 'pk-kecil'));
     for (const [k, n] of aturan.salat || []) { const e = T('button', n); e.type = 'button'; e.dataset.salat = k; e.onclick = () => { S.closeModal(); otomatis = false; keTikar(b, () => kirim('salat', { b: b.id, k })); }; d.append(e); }
@@ -479,14 +548,14 @@
   function lepasAlas(g, lalu) { let p = 0, jd = Infinity; S.pintuSemua(g).forEach((d, i) => { const j = Math.hypot(d.x - player.x, d.z - player.z); if (j < jd) { jd = j; p = i; } }); menunggu = { g, lalu, at: performance.now() }; kirim('alas', { g, p }); }
   /** Sandal sendiri yang masih tertinggal di depan pintu, selama pemain ada di luar. Dipakai lagi dengan menekan tombol, tidak otomatis. */
   const rakku = () => { const a = alasku(); if (!a || S.didalam || !bangunan(gedungAlas(a))) return null; const p = titikRak(a, me.id), n = titikAlas(a) && batasDi(player.x, player.z); return { dalam: !!n && n.dalam && n.j > 1, x: p.x, z: p.z, g: gedungAlas(a), j: Math.hypot(p.x - player.x, p.z - player.z) }; };
-  kait.aksi(() => { const r = me && !kait.kendara && !punyaku() && rakku(); return r && r.j < 2.2 && !r.dalam && !(menunggu && menunggu.lalu) ? { urut: 14, utama: ['Pakai sandal', () => { if (!menunggu) { menunggu = { g: null, at: performance.now() }; player.dir = Math.atan2(r.x - player.x, r.z - player.z); kirim('alas', { g: null }); } }], judul: 'Pakai sandalmu lagi' } : null; });
+  kait.aksi(() => { const r = me && !kait.kendara && !kait.panjat && S.tingkat !== 3 && !punyaku() && rakku(); return r && r.j < 2.2 && !r.dalam && !(menunggu && menunggu.lalu) ? { urut: 14, utama: ['Pakai sandal', () => { if (!menunggu) { menunggu = { g: null, at: performance.now() }; player.dir = Math.atan2(r.x - player.x, r.z - player.z); kirim('alas', { g: null }); } }], judul: 'Pakai sandalmu lagi' } : null; });
   /** Di depan pintu masjid: satu tombol untuk melepas alas kaki. Yang terlanjur di dalam dengan alas kaki juga ditawari. */
-  kait.aksi(() => { if (!me || kait.kendara || punyaku() || alasku() || menunggu || S.didalam || sampai > performance.now() || performance.now() - pintuAt < 400) return null; const n = batasDi(player.x, player.z); return n && (n.dalam || n.j < 1.7) ? { urut: 13, utama: ['Lepas alas kaki', () => { menunggu = { g: n.P.g, at: performance.now() }; kirim('alas', { g: n.P.g }); }], judul: 'Batas Suci' } : null; });
+  kait.aksi(() => { if (!me || kait.kendara || kait.panjat || S.tingkat === 3 || punyaku() || alasku() || menunggu || S.didalam || sampai > performance.now() || performance.now() - pintuAt < 400) return null; const n = batasDi(player.x, player.z); return n && (n.dalam || n.j < 1.7) ? { urut: 13, utama: ['Lepas alas kaki', () => { menunggu = { g: n.P.g, at: performance.now() }; kirim('alas', { g: n.P.g }); }], judul: 'Batas Suci' } : null; });
   /** Dipasang saat main bareng tersambung; tanpa server, pintu tetap seperti biasa. */
   function pasangPintu(v) {
     kait.labelMasuk = v ? b => (kunciPintu(b) && (pintuAt = performance.now()) ? (perlu(b.id) === 'sandal' ? 'Ganti sandal' : 'Lepas alas kaki') : null) : null;
     kait.sebelumMasuk = v ? b => { if (!kunciPintu(b)) return true; lepasAlas(b.id, () => S.lewatPintu()); return false; } : null;
-    kait.tahan = v ? (p, sx, sz) => { if (kait.kendara) { const n = batasDi(p.x, p.z); if (!(n && n.dalam && !batasDi(sx, sz)?.dalam) && !S.dalamDi(p.x, p.z) && (S.tinggi(p.x, p.z, 0) || 0) < 0.3) return false; if (performance.now() - ingat > 3500) { ingat = performance.now(); toast('Motor diparkir di luar, ya.'); } return true; } if (!alasku()) { const n = batasDi(p.x, p.z); if (n && n.dalam && !batasDi(sx, sz)?.dalam) { if (performance.now() - ingat > 3500) { ingat = performance.now(); toast('Batas Suci. Lepas dulu alas kakimu, ya.'); } return true; } } const g = S.dalamDi(p.x, p.z); if (!g || !perlu(g) || alasku() || S.dalamDi(sx, sz) === g) return false; if (performance.now() - ingat > 3500) { ingat = performance.now(); toast(perlu(g) === 'sandal' ? 'Batas Suci. Ganti dulu dengan sandal kamar mandi.' : 'Batas Suci. Lepas dulu alas kakimu, ya.'); } return true; } : null;
+    kait.tahan = v ? (p, sx, sz) => { if (S.tingkat === 3) return false; if (kait.kendara) { const n = batasDi(p.x, p.z); if (!(n && n.dalam && !batasDi(sx, sz)?.dalam) && !S.dalamDi(p.x, p.z) && (S.tinggi(p.x, p.z, 0) || 0) < 0.3) return false; if (performance.now() - ingat > 3500) { ingat = performance.now(); toast('Motor diparkir di luar, ya.'); } return true; } if (!alasku()) { const n = batasDi(p.x, p.z); if (n && n.dalam && !batasDi(sx, sz)?.dalam) { if (performance.now() - ingat > 3500) { ingat = performance.now(); toast('Batas Suci. Lepas dulu alas kakimu, ya.'); } return true; } } const g = S.dalamDi(p.x, p.z); if (!g || !perlu(g) || alasku() || S.dalamDi(sx, sz) === g) return false; if (performance.now() - ingat > 3500) { ingat = performance.now(); toast(perlu(g) === 'sandal' ? 'Batas Suci. Ganti dulu dengan sandal kamar mandi.' : 'Batas Suci. Lepas dulu alas kakimu, ya.'); } return true; } : null;
   }
 
   // ---------- benda yang dipindahkan menghalangi jalan ----------
@@ -494,16 +563,16 @@
   /** Kotak berputar: pemain digeser ke sisi terdekat. */
   function dariKotak(p, b, r) { const c = Math.cos(b.a), s = Math.sin(b.a), dx = p.x - b.x, dz = p.z - b.z; let u = dx * c - dz * s, v = dx * s + dz * c; const eu = b.w / 2 + r, ev = b.d / 2 + r; if (Math.abs(u) >= eu || Math.abs(v) >= ev) return false; if (eu - Math.abs(u) < ev - Math.abs(v)) u = (u < 0 ? -1 : 1) * eu; else v = (v < 0 ? -1 : 1) * ev; p.x = b.x + u * c + v * s; p.z = b.z - u * s + v * c; return true; } let terjepit = 0, bebasSampai = 0;
   kait.benturan = (p, dt) => {
-    if (performance.now() < bebasSampai) return; let kena = false;
+    if (S.tingkat === 3 || performance.now() < bebasSampai) return; let kena = false;
     if (!S.didalam) for (const b of benda.values()) { if (b.jenis !== 'motor' || pegang.has(b.id) || Math.hypot(p.x - b.x, p.z - b.z) > 3) continue; for (const u of [-0.55, 0, 0.55]) { const cx = b.x + Math.sin(b.a) * u, cz = b.z + Math.cos(b.a) * u, dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz), r = 0.62; if (d >= r) continue; kena = true; const k = d < 1e-4 ? 0 : r / d; p.x = k ? cx + dx * k : cx + r; p.z = k ? cz + dz * k : cz; } }
     for (const b of benda.values()) if (bertikar(b) && !pegang.has(b.id) && (b.aset ? !S.didalam : S.didalam === b.g && (b.lt || 0) === (S.tingkat || 0)) && Math.hypot(p.x - b.x, p.z - b.z) < 5 && dariKotak(p, b, b.aset ? 0.4 : 0.24)) kena = true;
-    if (S.didalam) for (const b of benda.values()) if (b.jenis === 'sajadah' && b.s === 'gulung' && !b.y && !b.gulir && b.g === S.didalam && !pegang.has(b.id) && Math.hypot(p.x - b.x, p.z - b.z) < 2 && dariKotak(p, { x: b.x, z: b.z, a: b.a, w: 0.28, d: SJ }, 0.22)) kena = true;
+    if (S.didalam) for (const b of benda.values()) if (b.jenis === 'sajadah' && b.s === 'gulung' && !b.y && !b.gulir && b.g === S.didalam && !pegang.has(b.id) && Math.hypot(p.x - b.x, p.z - b.z) < 2 && dariKotak(p, GL.kotak(b), 0.22)) kena = true;
     if (S.didalam) for (const b of benda.values()) { if (b.jenis !== 'pindah' || bertikar(b) || b.g !== S.didalam || pegang.has(b.id)) continue; const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = JARI[b.rupa]; if (d >= r) continue; kena = true; const k = d < 1e-4 ? 0 : r / d; p.x = k ? b.x + dx * k : b.x + r; p.z = k ? b.z + dz * k : b.z; }
     terjepit = kena ? terjepit + dt : 0; if (terjepit > 3) { terjepit = 0; bebasSampai = performance.now() + 2500; }   // terkurung benda: boleh menembus sebentar
   };
 
   /** Untuk hitungan jalan kaki di dalam gedung (sumber/ruangan.js), menurut denahnya. */
-  kait.pindahan = g => { const d = []; for (const b of benda.values()) if (bertikar(b) && b.g === g && !pegang.has(b.id)) { const q = keDenah(g, b.x, b.z), a = b.a + rotG(g), c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); d.push({ ...q, w: b.w * c + b.d * s, d: b.w * s + b.d * c, lt: b.lt || 0 }); } for (const o of gulungan(g)) { const q = keDenah(g, o.x, o.z); d.push({ ...q, w: o.w, d: o.d, lt: 0 }); } return d; };
+  kait.pindahan = g => { const d = []; for (const b of benda.values()) if (bertikar(b) && b.g === g && !pegang.has(b.id)) { const q = keDenah(g, b.x, b.z), a = b.a + rotG(g), c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); d.push({ ...q, w: b.w * c + b.d * s, d: b.w * s + b.d * c, lt: b.lt || 0 }); } for (const o of gulungan(g)) { const q = keDenah(g, o.x, o.z), a = o.a + rotG(g), c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); d.push({ ...q, w: o.w * c + o.d * s, d: o.w * s + o.d * c, lt: 0 }); } return d; };
   kait.tembusUji = () => { const b = punyaku(); return !!(b && b.bawa && tembus(b, b.bawa.x, b.bawa.z, b.bawa.a)); };   // untuk uji
   kait.lewati = b => benda.has('p:' + b.id);
 
@@ -518,7 +587,7 @@
     if (salat && kait.duduk) kait.sorot = kait.duduk.a + Math.PI * 0.62; else if (kait.sorot != null && !kait.sibuk) kait.sorot = null;
     kait.laju = h && h.berat ? 0.5 : status && status.tenaga < (aturan.rendah || 20) ? 0.8 : 1;
   }
-  function kosongkan() { for (const b of benda.values()) { if (b.obj) b.obj.removeFromParent(); if (b.layar) b.layar.removeFromParent(); } benda.clear(); nyala.clear(); laku.clear(); for (const h of helmOf.values()) h.removeFromParent(); helmOf.clear(); gedung.clear(); pegang.clear(); alas.clear(); oleh.clear(); tugas = null; salat = null; sikap.clear(); berkursi.clear(); gambarDebu(); gambarBayang(null); for (const id of [...sandal.keys()]) hapusSandal(id); terapkanDuduk(); }
+  function kosongkan() { if (gedung.has('masjid')) turunLangsung(); panjatan.clear(); for (const b of benda.values()) { if (b.obj) b.obj.removeFromParent(); if (b.layar) b.layar.removeFromParent(); } benda.clear(); nyala.clear(); laku.clear(); for (const h of helmOf.values()) h.removeFromParent(); helmOf.clear(); gedung.clear(); pegang.clear(); alas.clear(); oleh.clear(); tugas = null; salat = null; sikap.clear(); berkursi.clear(); gambarDebu(); gambarBayang(null); for (const id of [...sandal.keys()]) hapusSandal(id); terapkanDuduk(); }
   addEventListener('sq:pesan', e => {
     const m = e.detail; if (!m) return;
     if (m.t === 'halo') { giat = siap = arah = null; me = m.saya; status = null; izinGuru = []; bGuru.hidden = bIzin.hidden = true; kosongkan(); }
@@ -529,7 +598,9 @@
       pasangLayar(); for (const b of benda.values()) letakkan(b); gambarGaris(); pasangPintu(true); terapkanDuduk(); segera();
     } else if (m.t === 'status') { status = m; if (!punyaku()?.berat) kait.laju = m.tenaga < (aturan.rendah || 20) ? 0.8 : 1; kait.lelah = m.tenaga < (aturan.rendah || 20); if (me) { if (m.alas) alas.set(me.id, m.alas); else alas.delete(me.id); } gambarStatus(); if (panelGiat && panelGiat.isConnected && !document.getElementById('modal').hidden && kegiatanLama !== (kegiatanLama = JSON.stringify([m.guna, m.sapu, m.makan, m.tutup]))) isiKegiatan(); }
     else if (m.t === 'pegang') { const b = benda.get(m.b); if (m.id == null) pegang.delete(m.b); else pegang.set(m.b, m.id); if (b) { b.bawa = null; letakkan(b); if (b.w && b.g) S.segarJalur(b.g); } terapkanDuduk(); if (!punyaku()) gambarBayang(null); segera(); }
-    else if (m.t === 'taruh') { const b = benda.get(m.b); pegang.delete(m.b); if (b) { const dari = { x: b.x, z: b.z, s: b.s }; b.x = m.x; b.z = m.z; b.a = m.a; b.bawa = null; if (m.s) { b.s = m.s; b.y = m.y; gulirkan(b, dari); if (b.g) S.segarJalur(b.g); } letakkan(b); for (const o of m.anak || []) { const q = benda.get(o.b); if (q) { q.x = o.x; q.z = o.z; q.a = o.a; } } if (b.w && b.g) S.segarJalur(b.g); } terapkanDuduk(); if (!punyaku()) gambarBayang(null); segera(); }
+    else if (m.t === 'panjat') { mulaiPanjat(m); segera(); }
+    else if (m.t === 'atap-turun') { turunLangsung(m.x, m.z); segera(); }
+    else if (m.t === 'taruh') { const b = benda.get(m.b); pegang.delete(m.b); if (b) { const dari = { x: b.x, z: b.z, s: b.s }; b.x = m.x; b.z = m.z; b.a = m.a; b.bawa = null; if (b.jenis === 'mushaf') Object.assign(b, { y: m.y, meja: m.meja, u: m.u, v: m.v }); if (m.s) { b.s = m.s; b.y = m.y; gulirkan(b, dari); if (b.g) S.segarJalur(b.g); } letakkan(b); for (const o of m.anak || []) { const q = benda.get(o.b); if (q) { q.x = o.x; q.z = o.z; q.a = o.a; } } if (b.w && b.g) S.segarJalur(b.g); } terapkanDuduk(); if (!punyaku()) gambarBayang(null); segera(); }
     else if (m.t === 'alas') { if (m.g) alas.set(m.id, m.g); else alas.delete(m.id); if (me && m.id === me.id) { const n = menunggu; menunggu = null; if (n && n.g === gedungAlas(m.g) && n.lalu && performance.now() - n.at < 4000) n.lalu(); } }
     else if (m.t === 'keluar') { alas.delete(m.id); sikap.delete(m.id); }
     else if (m.t === 'sikap') { if (m.pose) sikap.set(m.id, m.pose); else sikap.delete(m.id); if (me && m.id === me.id) { if (!m.pose) kait.mushaf?.tutup(); terapkanDuduk(); if (m.pose === 'mengaji' && performance.now() - bukaNanti < 4000) { bukaNanti = 0; bukaMushaf(); } segera(); } }
@@ -570,7 +641,7 @@
     }
     if (tanda.visible) { tanda.rotation.y = t / 500; tanda.scale.setScalar(1 + Math.sin(t / 220) * 0.12); tanda.scale.y *= 1.5; }
     if (cincin.visible) cincin.scale.setScalar(1 + Math.sin(t / 180) * 0.09);
-    if (me && benda.size) gambarMotor(); for (const [id] of pegang) { const b = benda.get(id); if (b && b.obj && bertikar(b)) letakkan(b); } for (const b of benda.values()) if (b.gulir) gulirLanjut(b, t); const h = punyaku(); if (h && (h.jenis === 'pindah' || h.jenis === 'sajadah')) gambarBayang(h); if (h && h.alat && h.obj && ayun > 0) { ayun = Math.max(0, ayun - dt * 2.2); h.obj.rotation.set(0.55 * Math.min(1, ayun * 3), 0, Math.sin(ayun * 14) * 0.35); h.obj.position.z = 0.1 + 0.18 * Math.min(1, ayun * 3); }
+    panjatLanjut(t); if (me && benda.size) gambarMotor(); for (const [id] of pegang) { const b = benda.get(id); if (b && b.obj && bertikar(b)) letakkan(b); } for (const b of benda.values()) if (b.jenis === 'sajadah' && b.obj) { if (b.len || pegang.has(b.id)) lenturkan(b, t, Math.min(dt, 0.033)); if (b.gulir) gulirLanjut(b, t); } const h = punyaku(); if (h && (h.jenis === 'pindah' || h.jenis === 'sajadah')) gambarBayang(h); if (h && h.alat && h.obj && ayun > 0) { ayun = Math.max(0, ayun - dt * 2.2); h.obj.rotation.set(0.55 * Math.min(1, ayun * 3), 0, Math.sin(ayun * 14) * 0.35); h.obj.position.z = 0.1 + 0.18 * Math.min(1, ayun * 3); }
     requestAnimationFrame(putaran);
   }
   requestAnimationFrame(putaran);

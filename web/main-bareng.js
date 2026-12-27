@@ -325,9 +325,9 @@
       if (moving) o.walk += dt * 10;
       const sp = moving ? 1 : 0;
       o.laju = (o.laju || 0) + (sp - (o.laju || 0)) * k;
-      const y = S.tinggi ? S.tinggi(o.x, o.z, o.l) : 0;   // teras dan lantai gedung lebih tinggi dari tanah
+      const yp = S.kait && S.kait.tinggiPanjat ? S.kait.tinggiPanjat(o.p.id) : null, y = yp != null ? yp : S.tinggi ? S.tinggi(o.x, o.z, o.l) : 0;   // teras dan lantai gedung lebih tinggi dari tanah
       // Pemain di lantai bawah tidak melihat orang yang ada di lantai atas gedung yang sama, karena lantai atasnya sedang dibuka.
-      const lain = o.l === 1 && !S.tingkat && !!S.didalam && S.mode === 'follow'; if (o.lain !== lain) { o.lain = lain; o.tag.style.visibility = lain ? 'hidden' : ''; }
+      const lain = ((o.l === 1 && !S.tingkat) || o.l === 3) && !!S.didalam && S.mode === 'follow'; if (o.lain !== lain) { o.lain = lain; o.tag.style.visibility = lain ? 'hidden' : ''; }
       const ringkas = !!o.jauh && !o.obj.userData.sikap; o.obj.visible = !lain && !ringkas; if (ringkas && !o.sed) o.sed = sederhana(o); if (o.sed) { o.sed.visible = ringkas && !lain; o.sed.position.set(o.x, y, o.z); }
       o.obj.position.set(o.x, y, o.z); o.obj.rotation.y = o.d;
       if (!ringkas) o.obj.userData.gerak(o.walk, o.laju, dt, Math.hypot(o.x - camera.position.x, o.z - camera.position.z));

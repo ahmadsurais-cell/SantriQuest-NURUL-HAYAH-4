@@ -165,7 +165,7 @@ export function createRealtime(config, db) {
       if (jarak > 12) c.lompat = 15; else if (c.lompat > 0) c.lompat -= jarak;
       c.walked = (c.walked || 0) + jauh;   // lompatan jauh tidak dihitung sebagai berjalan jauh
       c.x = Math.round(x * 100) / 100; c.z = Math.round(z * 100) / 100; c.d = Math.round(d * 100) / 100; c.m = m.m ? 1 : 0;
-      c.l = m.l === 1 || m.l === 2 ? m.l : 0;   // tingkat di gedung bertangga: 0 lantai bawah, 1 lantai atas, 2 di tangga
+      c.l = m.l === 1 || m.l === 2 || (m.l === 3 && c.atap) ? m.l : 0;   // tingkat di gedung bertangga: 0 lantai bawah, 1 lantai atas, 2 di tangga; 3 = atap masjid, hanya setelah memanjat tangganya
       dirty[c.world].add(c.me.id);
     } else if (m.t === 'aksi') pondok.pesan(c, m);
     else if (m.t === 'suara-atur') suara.atur(c, m);

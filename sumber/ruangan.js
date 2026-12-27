@@ -70,10 +70,10 @@ const DENAH = {
       [-2.2, -11.2, -2.2, -8.8, [[-10.7, -9.4, 'tinggi']], 1],
       [2.2, -11.2, 2.2, -8.8, [[-10.7, -9.4, 'tinggi']], 1]
     ],
-    /** Lantai keramik krem besar yang mengilap dan tiga saf karpet hijau bertepi bunga. */
+    /** Lantai keramik krem besar yang mengilap dan empat saf karpet hijau bertepi bunga. */
     gambar(g, X, Z, S, petak, hidup) {
       petak(-10, -8.8, 10, 11.2, '#e9e2d5', 'rgba(150,140,124,.5)', 0.66); petak(-2.2, -11.2, 2.2, -8.8, '#e9e2d5', 'rgba(150,140,124,.5)', 0.66);
-      if (!hidup) for (const z of [-8.71, -6.23, -4.99]) { // di game bersama, sajadahnya benda yang bisa digulung (web/pondok.js)
+      if (!hidup) for (const z of [-8.71, -7.472, -6.234, -4.996]) { // di game bersama, sajadahnya benda yang bisa digulung (web/pondok.js)
         const x0 = -9.9, x1 = 9.9, d = 1.238, t = 0.17; g.fillStyle = '#0e5a40'; g.fillRect(X(x0), Z(z), (x1 - x0) * S, d * S);
         g.fillStyle = 'rgba(150,200,160,.5)'; for (let j = 0, v = z + 0.26; v < z + d - 0.2; v += 0.09, j++) for (let x = x0 + 0.1 + (j % 2) * 0.09; x < x1 - 0.05; x += 0.18) g.fillRect(X(x), Z(v), S * 0.022, S * 0.022);
         for (const v of [z, z + d - t]) { g.fillStyle = '#14201b'; g.fillRect(X(x0), Z(v), (x1 - x0) * S, t * S); g.fillStyle = '#d8cda8'; g.fillRect(X(x0), Z(v + 0.012), (x1 - x0) * S, S * 0.014); g.fillRect(X(x0), Z(v + t - 0.026), (x1 - x0) * S, S * 0.014);
@@ -83,12 +83,12 @@ const DENAH = {
     },
     isi(T, hidup) {
       // Mihrab: lemari kitab, meja kecil, dan podium kayu
-      T.lemariKitab(-1.42, -9.5, 0); T.mejaKecil(-0.35, -10.75, 0); T.podium(1.4, -9.3);
+      T.lemariKitab(-1.42, -9.5, 0, hidup ? 1 : 2); T.mejaKecil(-0.35, -10.75, 0); T.alatHadroh(-1.475, -10.77); if (!hidup) for (const u of [-0.1, 0.1]) T.quranRebah(-0.35 + u, -10.75); T.podium(1.4, -9.3);
       T.rakHitam(-9.45, 9, Math.PI / 2); if (hidup) return;   // selebihnya bisa dipindah, jadi digambar web/pondok.js menurut letaknya di server
       // Enam satir (pembatas saf), satu papan tulis beroda, tiga road barrier kecil, dan tumpukan gulungan sajadah. Letaknya sama dengan server/src/masjid.js.
       T.satir(-4.6, 9.2, Math.PI, 4.4, 3); T.satir(4.9, 9, Math.PI, 2.9, 2); T.satir(8.2, 6, -Math.PI / 2, 2.6, 2); T.satir(8.9, -5.6, -Math.PI / 2, 2.4, 1); for (const s of [-1, 1]) T.satir(s * 4.4, 6.4, Math.PI, 4.4, 3); T.papanTulis(-7.5, 5, Math.PI / 2, 1.5, 1);
       T.kerucut(-8.4, 7.6, '#f0602a'); T.kerucut(1.7, -3.1, '#8a62b8'); T.kerucut(9.2, 3.6, '#d98a94');
-      for (const [s, z, n] of [[1, 8.05, 4], [1, 9.4, 4], [-1, 4.95, 4], [-1, 6.3, 4], [1, -3.1, 3], [1, -1.75, 3], [-1, -3.1, 3], [-1, -1.75, 3]]) T.tumpukSajadah(s, z, n);
+      for (const [s, z] of [[1, 8.725], [-1, 5.625], [1, -2.425], [-1, -2.425]]) T.tumpukSajadah(s, z);
     },
     /** Hiasan yang menempel di dinding ke-i; ikut turun bersama dindingnya bila menghalangi pandangan. */
     tempel(i, P) {
@@ -360,19 +360,32 @@ root.buatRuangan = function (THREE, A) {
     };
     Object.assign(T, {
       /** Lemari kitab kayu merah tua berpintu kaca. */
-      lemariKitab(x, z, a) {
+      /** `quran`: rak tengahnya untuk Al-Qur'an. 1 = dikosongkan, Al-Qur'annya digambar web/pondok.js karena bisa diambil; 2 = digambar di sini. */
+      lemariKitab(x, z, a, quran) {
         const w = 1.3, d = 0.56, k = '#6f3420', t = '#57281a', P = (px, pz) => putar(x, z, a, px, pz), kt = (px, y, pz, kw, kh, kd, c) => { const [qx, qz] = P(px, pz); K.kotak(qx, y0 + y, qz, kw, kh, kd, c, a); };
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) kt(sx * (w / 2 - 0.05), 0, sz * (d / 2 - 0.05), 0.09, 0.14, 0.09, t);
         kt(0, 0.14, 0, w, 0.62, d, k); kt(0, 0.76, 0, w + 0.05, 0.05, d + 0.04, t); kt(0, 0.81, -d / 2 + 0.02, w - 0.06, 1.42, 0.04, '#3d1d13'); for (const s of [-1, 1]) kt(s * (w / 2 - 0.045), 0.81, 0, 0.07, 1.42, d - 0.06, k);
         kt(0, 2.23, 0, w + 0.03, 0.06, d, k); kt(0, 2.29, 0, w + 0.12, 0.08, d + 0.08, t); kt(0, 2.37, 0, w + 0.18, 0.05, d + 0.12, k);
         const wb = ['#e6dcc2', '#2f5fae', '#b0362a', '#0e7a4f', '#d9a441', '#efe9da'];
-        for (let r = 0; r < 3; r++) { kt(0, 0.82 + r * 0.46, 0, w - 0.1, 0.03, d - 0.08, t); for (let i = 0; i < 22; i++) if ((i * 5 + r * 3) % 11 < 9) kt(-w / 2 + 0.11 + i * (w - 0.22) / 21, 0.85 + r * 0.46, 0.03, 0.045, 0.26 + ((i * 7 + r) % 4) * 0.025, 0.3, wb[(i * i + r * 2) % 6]); }
+        for (let r = 0; r < 3; r++) { kt(0, 0.82 + r * 0.46, 0, w - 0.1, 0.03, d - 0.08, t); if (quran && r === 1) { if (quran > 1) for (let i = 0; i < 6; i++) { const u = -0.475 + i * 0.19; kt(u, 1.31, 0.14, 0.17, 0.235, 0.045, '#0b5a3b'); kt(u, 1.335, 0.1635, 0.13, 0.185, 0.003, '#d9b45a'); kt(u, 1.342, 0.165, 0.116, 0.171, 0.003, '#0b5a3b'); kt(u, 1.407, 0.1665, 0.045, 0.045, 0.003, '#d9b45a'); } continue; } for (let i = 0; i < 22; i++) if ((i * 5 + r * 3) % 11 < 9) kt(-w / 2 + 0.11 + i * (w - 0.22) / 21, 0.85 + r * 0.46, 0.03, 0.045, 0.26 + ((i * 7 + r) % 4) * 0.025, 0.3, wb[(i * i + r * 2) % 6]); }
         for (const s of [-1, 1]) { for (const q of [-0.275, 0.275]) kt(s * 0.31 + q, 0.81, d / 2 - 0.02, 0.055, 1.42, 0.04, k); kt(s * 0.31, 2.13, d / 2 - 0.02, 0.6, 0.1, 0.04, k); kt(s * 0.31, 0.81, d / 2 - 0.02, 0.6, 0.07, 0.04, k); kt(s * 0.31, 0.24, d / 2 + 0.008, 0.5, 0.42, 0.02, t); kt(s * 0.05, 1.4, d / 2 + 0.01, 0.025, 0.06, 0.03, '#d8b45c'); kt(s * 0.05, 0.5, d / 2 + 0.03, 0.03, 0.04, 0.03, '#d8b45c'); }
         const m = Math.abs(Math.sin(a)) > 0.7; halang(x, z, m ? d : w, m ? w : d);
       },
       mejaKecil(x, z, a) {
         const k = '#7a3d26'; K.kotak(x, y0 + 0.46, z, 0.86, 0.05, 0.46, k, a); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const [px, pz] = putar(x, z, a, sx * 0.38, sz * 0.18); K.kotak(px, y0, pz, 0.05, 0.46, 0.05, k, a); }
-        K.kotak(x - 0.18, y0 + 0.51, z, 0.3, 0.04, 0.22, '#e8dfc8', 0.2); K.kotak(x - 0.17, y0 + 0.55, z, 0.26, 0.035, 0.2, '#2f5fae', -0.1); K.tabung(x + 0.2, y0 + 0.51, z, 0.14, 0.18, 0.1, '#b98a55', 16); halang(x, z, 0.86, 0.46);
+        K.kotak(x, y0 + 0.51, z, 0.8, 0.012, 0.36, '#0e7a4f', a); for (const v of [-1, 1]) { const [px, pz] = putar(x, z, a, 0, v * 0.165); K.kotak(px, y0 + 0.518, pz, 0.8, 0.006, 0.015, '#d9b45a', a); } halang(x, z, 0.86, 0.46);   // taplak hijau, tempat menaruh Al-Qur'an
+      },
+      /** Al-Qur'an yang rebah di atas meja kecil; di game bersama digambar web/pondok.js karena bisa diambil. */
+      quranRebah(x, z) { K.kotak(x, y0 + 0.522, z, 0.17, 0.045, 0.235, '#0b5a3b'); K.kotak(x, y0 + 0.567, z, 0.13, 0.002, 0.185, '#d9b45a'); K.kotak(x, y0 + 0.569, z, 0.116, 0.002, 0.171, '#0b5a3b'); K.kotak(x, y0 + 0.571, z, 0.045, 0.002, 0.045, '#d9b45a', Math.PI / 4); },
+      /** Alat marawis dan hadroh di atas panggung kayu rendah: satu hajir, empat marawis, satu dumbuk, dan empat rebana. */
+      alatHadroh(x, z) {
+        const y = y0 + 0.12, kayu = '#7a3524', kulit = '#f1e4c6', emas = '#d8b45c'; K.kotak(x, y0, z, 1.15, 0.12, 0.66, '#5a3524', 0, '#7b4a30');
+        const hx = x - 0.32, hz = z - 0.06; K.tabung(hx, y, hz, 0.19, 0.235, 0.26, kayu, 24); K.tabung(hx, y + 0.26, hz, 0.235, 0.2, 0.26, kayu, 24); K.tabung(hx, y + 0.52, hz, 0.205, 0.2, 0.02, kulit, 24); for (const v of [0.02, 0.25, 0.48]) K.tabung(hx, y + v, hz, v === 0.25 ? 0.242 : 0.212, v === 0.25 ? 0.242 : 0.212, 0.022, emas, 24);
+        for (const [dx, dz, t] of [[0.04, -0.19, 0], [0.26, -0.19, 0], [0.04, -0.19, 1], [0.26, -0.19, 1]]) { const mx = x + dx, mz = z + dz, my = y + t * 0.2; K.tabung(mx, my, mz, 0.1, 0.088, 0.095, '#8a5230', 18); K.tabung(mx, my + 0.095, mz, 0.088, 0.1, 0.095, '#8a5230', 18); K.tabung(mx, my + 0.19, mz, 0.098, 0.094, 0.01, kulit, 18); for (const v of [0.012, 0.168]) K.tabung(mx, my + v, mz, 0.103, 0.103, 0.012, emas, 18); }
+        const dx = x + 0.46, dz = z - 0.15; K.tabung(dx, y, dz, 0.1, 0.05, 0.2, '#c9ccd0', 20); K.tabung(dx, y + 0.2, dz, 0.05, 0.12, 0.16, '#c9ccd0', 20); K.tabung(dx, y + 0.36, dz, 0.124, 0.12, 0.05, '#c9ccd0', 20); K.tabung(dx, y + 0.41, dz, 0.112, 0.11, 0.008, kulit, 20);
+        const rebana = (rx, rz, r, c) => { const p = (u, v, n) => [rx + u, y + r + v * 0.94 + n * 0.34, rz + n * 0.94 - v * 0.34], ruas = (n0, n1, q, w, g = 22) => K.batang(p(0, 0, n0), p(0, 0, n1), q, q, w, g); ruas(-0.03, 0.03, r, c); ruas(0.028, 0.034, r * 0.94, kulit); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.5; K.batang(p(Math.cos(a) * r, Math.sin(a) * r, -0.008), p(Math.cos(a) * r, Math.sin(a) * r, 0.008), 0.022, 0.022, emas, 8); } };
+        rebana(x - 0.02, z + 0.17, 0.14, kayu); rebana(x + 0.27, z + 0.17, 0.14, '#8a5230'); K.tabung(hx, y + 0.54, hz, 0.15, 0.15, 0.055, '#8a5230', 22); K.tabung(hx, y + 0.595, hz, 0.142, 0.142, 0.004, kulit, 22); K.tabung(hx, y + 0.6, hz, 0.14, 0.14, 0.055, kayu, 22); K.tabung(hx, y + 0.655, hz, 0.132, 0.132, 0.004, kulit, 22);
+        halang(x, z, 1.15, 0.66);
       },
       /** Podium kayu terang dengan kitab dan pengeras suara di atasnya. */
       podium(x, z) {
@@ -381,11 +394,11 @@ root.buatRuangan = function (THREE, A) {
         K.tabung(x + 0.26, y0 + 1.15, z - 0.14, 0.06, 0.05, 0.03, '#26282d', 12); K.batang([x + 0.26, y0 + 1.18, z - 0.14], [x + 0.16, y0 + 1.46, z - 0.02], 0.01, 0.01, '#26282d', 6); K.gumpal(x + 0.155, y0 + 1.48, z - 0.01, 0.035, 0.045, 0.035, '#3a3d44', 8, 6);
         halang(x, z, 0.72, 0.56);
       },
-      /** Tumpukan gulungan sajadah di dekat dinding: n gulungan di bawah, berkurang satu tiap tingkat. */
-      tumpukSajadah(s, z, n) {
+      /** Tumpukan enam gulungan sajadah di dekat dinding: tiga di bawah, dua di tengah, satu di atas. */
+      tumpukSajadah(s, z) {
         const rebah = (x, y, z0, z1, r, c) => K.batang([x, y, z0], [x, y, z1], r, r, c, 14);
-        for (let t = 0; t < (n === 4 ? 2 : 3); t++) for (let i = 0; i < n - t; i++) { const x = s * (9.74 - 0.14 * t - 0.28 * i), y = y0 + 0.14 + 0.2425 * t; rebah(x, y, z - 0.619, z + 0.619, 0.138, '#0e5a40'); for (const v of [-0.54, 0.54]) rebah(x, y, z + v - 0.08, z + v + 0.08, 0.14, '#14201b'); for (const v of [-1, 1]) [[0.11, '#e6dcc0'], [0.07, '#0e5a40'], [0.028, '#e6dcc0']].forEach(([r, c], k) => rebah(x, y, z + v * 0.619, z + v * (0.625 + k * 0.006), r, c)); }
-        halang(s * (9.88 - 0.14 * n), z, 0.28 * n, 1.238);
+        for (let t = 0; t < 3; t++) for (let i = 0; i < 3 - t; i++) { const x = s * (9.74 - 0.14 * t - 0.28 * i), y = y0 + 0.14 + 0.2425 * t; rebah(x, y, z - 1.238, z + 1.238, 0.138, '#0e5a40'); for (const v of [-1.159, 1.159]) rebah(x, y, z + v - 0.08, z + v + 0.08, 0.14, '#14201b'); for (const v of [-1, 1]) [[0.11, '#e6dcc0'], [0.07, '#0e5a40'], [0.028, '#e6dcc0']].forEach(([r, c], k) => rebah(x, y, z + v * 1.238, z + v * (1.244 + k * 0.006), r, c)); }
+        halang(s * 9.46, z, 0.84, 2.476);
       },
       papanTulis(x, z, a, w, n) { T.satir(x, z, a, w, n, 1); },
       /** Satir atau pembatas saf: panel putih beroda berbingkai hitam, n panel. Dengan `tulis` menjadi papan tulis: ada penghapusnya. */
@@ -604,7 +617,8 @@ root.buatRuangan = function (THREE, A) {
       const satu = D => { const K = new Kumpul(), { T, benda } = perabot(K, K, K, K, K, 0, D.lt == null ? null : K); isiD(D, T); return pecahan(D).concat((D.halang || []).map(p => ({ ...p, luar: 1 }))).map(p => ke(p, p.r || (p.luar ? R_LUAR : R_DALAM), D.lt)).concat(benda.map(p => ke(p, R_ISI, D.lt))); };
       return D0.atas ? satu(D0).concat(satu(D0.atas), D0.halangTangga.map(p => ke(p, p.r, 2))) : satu(D0);
     },
-    /** Tingkat pemain sekarang: 0 lantai bawah (atau di luar), 1 lantai atas, 2 di tangga. */ get tingkat() { return lt; },
+    /** Tingkat pemain sekarang: 0 lantai bawah (atau di luar), 1 lantai atas, 2 di tangga. */ get tingkat() { return API.atap ? 3 : lt; },
+    /** Pemain sedang di atas atap masjid, setelah memanjat tangga (web/pondok.js). */ atap: false,
     /** Dipanggil setiap langkah: pindah tingkat mengikuti tempat pemain di tangga, tanpa jeda. */
     langkah() { const b = bertingkat(); if (!b) { lt = 0; return; } const q = lokal(b, A.player.x, A.player.z); lt = denahOf(b).pindahTingkat(lt, q.x, q.z); },
     /** Naik atau turun tangga dari tempat pemain, atau null bila tangganya jauh. */
@@ -612,6 +626,7 @@ root.buatRuangan = function (THREE, A) {
     lewatTangga(t) { const D = denahOf(t.b); return t.naik ? API.jalur(t.b, D.dekatTurun.x, D.dekatTurun.z + 0.2, 1) : API.jalur(t.b, D.dekatNaik.x, D.dekatNaik.z + 0.5, 0); },
     /** Tinggi lantai di titik itu: teras dan ruangan gedung yang bisa dimasuki sedikit lebih tinggi dari tanah. `l` = tingkat (lantai atas atau tangga). */
     tinggi(x, z, l) {
+      if (l === 3) { const b = A.L().buildings.find(q => q.id === 'masjid'); if (!b || !root.SQTangga) return 0; const q = lokal(b, x, z); return root.SQTangga.tinggi(q.x, q.z) * (b.h || 5.2) / 5.2; }
       if (l) for (const b of A.L().buildings) { const D = denahOf(b); if (!D || !D.atas) continue; const q = lokal(b, x, z); if (Math.abs(q.x) < D.w / 2 + 0.3 && Math.abs(q.z) < D.d / 2 + 0.3) return D.tinggiTingkat(q.x, q.z, l); }
       for (const b of A.L().buildings) {
         if (!isiDenah(b) && !(A.kompleks && A.kompleks.alas(b))) continue; const D = denahOf(b), teras = D ? null : A.kompleks && A.kompleks.alas(b); if ((!D && !teras) || Math.abs(b.x - x) > b.w + b.d || Math.abs(b.z - z) > b.w + b.d) continue;
